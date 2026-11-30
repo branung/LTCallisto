@@ -48,6 +48,12 @@ CD3DSkelMesh::~CD3DSkelMesh()
 // ------------------------------------------------------------------------
 void CD3DSkelMesh::CalcUsedNodes( Model *pModel )
 {
+	// Bone sets exist only on the direct path. Load_MP reads none, so the loop below would replace
+	// the file's used node list with an empty one, no node would be evaluated, and every palette
+	// entry would be an unevaluated matrix. With nothing to compute from, keep the file's list
+	if (m_iBoneSetCount == 0)
+		return;
+
 	std::set<uint32> node_set ;
 	std::vector<uint32> node_list ;
 
@@ -98,6 +104,329 @@ void CD3DSkelMesh::CalcUsedNodes( Model *pModel )
 	}
 }
 
+
+// Splits a mesh across several palette-sized draws so it stays on hardware vertex processing.
+// D3D9's indexed vertex blending addresses D3DTS_WORLDMATRIX(i) with a per-vertex byte, and
+// MaxVertexBlendMatrixIndex bounds i. A piece naming a node past it falls to software vertex
+// processing, which cost NOLF 35.9ms of a 36.2ms frame. Shipped LTB models were partitioned at
+// export, but model_abc.cpp emits one render object per ABC piece, skinned against as many nodes
+// as the artist used.
+// So triangles are gathered into groups whose union of nodes fits the palette, the vertex data is
+// rebuilt de-indexed per group with node bytes rewritten to slot numbers, and Render walks the
+// groups. A mesh that already fits is left exactly as it was, and one triangle naming more nodes
+// than the palette holds leaves the mesh on software.
+bool CD3DSkelMesh::PartitionBonePalette()
+{
+	if (!g_CV_BonePalettePartition)
+		return false;
+	if (m_eRenderMethod != eD3DRenderMatrixPalettes)
+		return false;
+	if (m_bNonFixPipeData)			// A vertex shader addresses its own constants
+		return false;
+	if (!m_pVertData[0] || !m_pIndexData || !m_iPolyCount)
+		return false;
+
+	// Only the single-stream case. Nothing that reaches here has a second one
+	if (m_VertStreamFlags[1] || m_VertStreamFlags[2] || m_VertStreamFlags[3])
+		return false;
+
+	const uint32 nCap = (uint32)g_Device.GetDeviceCaps()->MaxVertexBlendMatrixIndex;
+
+	// Already inside the cap, BeginRender's own test. m_iMaxBone is the highest slot addressed
+	// whether or not the file re-indexed its bones, so shipped re-indexed meshes are left alone
+	if (m_iMaxBone <= nCap)
+		return false;
+
+	uint32 nSlots = nCap + 1;
+	if (nSlots > kMaxPaletteSlots)
+		nSlots = kMaxPaletteSlots;	// Using fewer slots than offered is always safe
+	if (nSlots < 2)
+		return false;
+
+	// De-indexing costs three vertices per triangle, and the index buffer is 16-bit
+	const uint32 nNewVerts = m_iPolyCount * 3;
+	if (nNewVerts > 65535)
+		return false;
+
+	uint32 iVertFlags = 0, iVertexSize = 0, iUVSets = 0;
+	bool bNonFix = false;
+	GetVertexFlags_and_Size(m_VertType, m_VertStreamFlags[0], iVertFlags, iVertexSize, iUVSets, bNonFix);
+	if (!iVertexSize)
+		return false;
+
+	// The node bytes sit in the last beta slot: position, (m_iMaxBonesPerVert - 1) float weights,
+	// then four bytes (D3DFVF_LASTBETA_UBYTE4)
+	const uint32 iIndexOffset = sizeof(float) * 3 + sizeof(float) * (m_iMaxBonesPerVert - 1);
+	if (iIndexOffset + 4 > iVertexSize)
+		return false;
+
+	const uint8*  pSrcVerts = m_pVertData[0];
+	const uint16* pSrcIdx   = (const uint16*)m_pIndexData;
+
+	// Pass one: which nodes each triangle names, held for the whole mesh so the grouping sweep
+	// doesn't recompute it
+	uint8* pTriBones = NULL;			// kMaxBonesPerTri per triangle
+	uint8* pTriBoneCount = NULL;
+	uint16* pTriGroup = NULL;			// Group id, 0xFFFF until assigned
+	LT_MEM_TRACK_ALLOC(pTriBones = new uint8[m_iPolyCount * kMaxBonesPerTri], LT_MEM_TYPE_RENDERER);
+	LT_MEM_TRACK_ALLOC(pTriBoneCount = new uint8[m_iPolyCount], LT_MEM_TYPE_RENDERER);
+	LT_MEM_TRACK_ALLOC(pTriGroup = new uint16[m_iPolyCount], LT_MEM_TYPE_RENDERER);
+	if (!pTriBones || !pTriBoneCount || !pTriGroup)
+	{
+		delete[] pTriBones; delete[] pTriBoneCount; delete[] pTriGroup;
+		return false;
+	}
+
+	bool bOK = true;
+	for (uint32 iTri = 0; iTri < m_iPolyCount && bOK; ++iTri)
+	{
+		uint8* pBones = pTriBones + iTri * kMaxBonesPerTri;
+		uint32 nTriBones = 0;
+		pTriGroup[iTri] = 0xFFFF;
+
+		for (uint32 c = 0; c < 3 && bOK; ++c)
+		{
+			const uint32 iVert = pSrcIdx[iTri * 3 + c];
+			if (iVert >= m_iVertCount)
+			{
+				bOK = false;
+				break;
+			}
+			const uint8* pIdx = pSrcVerts + iVert * iVertexSize + iIndexOffset;
+			for (uint32 k = 0; k < m_iMaxBonesPerVert && k < 4; ++k)
+			{
+				const uint8 nBone = m_bReIndexedBones
+					? (uint8)m_pReIndexedBoneList[pIdx[k]]
+					: pIdx[k];
+				uint32 j = 0;
+				for (; j < nTriBones; ++j)
+				{
+					if (pBones[j] == nBone)
+						break;
+				}
+				if (j == nTriBones)
+				{
+					if (nTriBones == kMaxBonesPerTri)
+					{
+						bOK = false;			// Can't happen: 3 verts x 4 nodes
+						break;
+					}
+					pBones[nTriBones++] = nBone;
+				}
+			}
+		}
+
+		// A triangle that alone exceeds the palette can't be drawn under any grouping
+		if (nTriBones > nSlots)
+			bOK = false;
+
+		pTriBoneCount[iTri] = (uint8)nTriBones;
+	}
+
+	if (!bOK)
+	{
+		delete[] pTriBones; delete[] pTriBoneCount; delete[] pTriGroup;
+		return false;
+	}
+
+	// Pass two: fill each group before opening the next. Not in triangle order, because an ABC
+	// piece's triangles are not bone-coherent: taking them in order made 88 groups for a
+	// 1,000-triangle body, and sweeping every remaining triangle makes 9
+	uint32 nGroups = 0;
+	uint32 nGroupCap = 8;
+	PaletteGroup* pGroups = NULL;
+	LT_MEM_TRACK_ALLOC(pGroups = new PaletteGroup[nGroupCap], LT_MEM_TYPE_RENDERER);
+	if (!pGroups)
+	{
+		delete[] pTriBones; delete[] pTriBoneCount; delete[] pTriGroup;
+		return false;
+	}
+
+	uint32 nAssigned = 0;
+	uint32 iScanFrom = 0;
+	while (nAssigned < m_iPolyCount)
+	{
+		if (nGroups == nGroupCap)
+		{
+			PaletteGroup* pBigger = NULL;
+			LT_MEM_TRACK_ALLOC(pBigger = new PaletteGroup[nGroupCap * 2], LT_MEM_TYPE_RENDERER);
+			if (!pBigger)
+			{
+				delete[] pGroups; delete[] pTriBones; delete[] pTriBoneCount; delete[] pTriGroup;
+				return false;
+			}
+			memcpy(pBigger, pGroups, sizeof(PaletteGroup) * nGroups);
+			delete[] pGroups;
+			pGroups = pBigger;
+			nGroupCap *= 2;
+		}
+
+		PaletteGroup& grp = pGroups[nGroups];
+		memset(&grp, 0, sizeof(PaletteGroup));
+
+		// Everything before iScanFrom is assigned
+		while (iScanFrom < m_iPolyCount && pTriGroup[iScanFrom] != 0xFFFF)
+			++iScanFrom;
+
+		for (uint32 iTri = iScanFrom; iTri < m_iPolyCount; ++iTri)
+		{
+			if (pTriGroup[iTri] != 0xFFFF)
+				continue;
+
+			const uint8* pBones = pTriBones + iTri * kMaxBonesPerTri;
+			const uint32 nTriBones = pTriBoneCount[iTri];
+
+			uint32 nWould = grp.nBones;
+			for (uint32 t = 0; t < nTriBones; ++t)
+			{
+				uint32 j = 0;
+				for (; j < grp.nBones; ++j)
+				{
+					if (grp.aBone[j] == pBones[t])
+						break;
+				}
+				if (j == grp.nBones)
+					++nWould;
+			}
+			if (nWould > nSlots)
+				continue;
+
+			for (uint32 t = 0; t < nTriBones; ++t)
+			{
+				uint32 j = 0;
+				for (; j < grp.nBones; ++j)
+				{
+					if (grp.aBone[j] == pBones[t])
+						break;
+				}
+				if (j == grp.nBones)
+					grp.aBone[grp.nBones++] = pBones[t];
+			}
+
+			pTriGroup[iTri] = (uint16)nGroups;
+			grp.iPolyCount++;
+			grp.iVertCount += 3;
+			++nAssigned;
+		}
+
+		// The seed triangle always fits an empty group, so this can't happen
+		if (grp.iPolyCount == 0)
+		{
+			delete[] pGroups; delete[] pTriBones; delete[] pTriBoneCount; delete[] pTriGroup;
+			return false;
+		}
+		++nGroups;
+
+		// 0xFFFF is the unassigned marker
+		if (nGroups >= 0xFFFF)
+		{
+			delete[] pGroups; delete[] pTriBones; delete[] pTriBoneCount; delete[] pTriGroup;
+			return false;
+		}
+	}
+
+	delete[] pTriBones;
+	delete[] pTriBoneCount;
+
+	if (nGroups == 0)
+	{
+		delete[] pGroups; delete[] pTriGroup;
+		return false;
+	}
+
+	// Rebuild the vertex data de-indexed, in group order, with each vertex's node bytes rewritten
+	// to its group's slots. Built in fresh buffers, so every refusal above leaves the mesh untouched
+	uint8* pNewVerts = NULL;
+	LT_MEM_TRACK_ALLOC(pNewVerts = new uint8[iVertexSize * nNewVerts], LT_MEM_TYPE_RENDERER);
+	uint8* pNewIdx = NULL;
+	LT_MEM_TRACK_ALLOC(pNewIdx = new uint8[sizeof(uint16) * nNewVerts], LT_MEM_TYPE_RENDERER);
+	if (!pNewVerts || !pNewIdx)
+	{
+		delete[] pGroups;
+		delete[] pTriGroup;
+		delete[] pNewVerts;
+		delete[] pNewIdx;
+		return false;
+	}
+
+	uint16* pNewIdx16 = (uint16*)pNewIdx;
+	uint32 iOut = 0;
+	for (uint32 g = 0; g < nGroups; ++g)
+	{
+		PaletteGroup& grp = pGroups[g];
+		grp.iFirstVert  = iOut;
+		grp.iStartIndex = iOut;
+
+		for (uint32 iTri = 0; iTri < m_iPolyCount; ++iTri)
+		{
+			if (pTriGroup[iTri] != g)
+				continue;
+			for (uint32 c = 0; c < 3; ++c)
+			{
+				const uint32 iSrcVert = pSrcIdx[iTri * 3 + c];
+				uint8* pDst = pNewVerts + iOut * iVertexSize;
+				memcpy(pDst, pSrcVerts + iSrcVert * iVertexSize, iVertexSize);
+
+				uint8* pIdx = pDst + iIndexOffset;
+				for (uint32 k = 0; k < 4; ++k)
+				{
+					// Slots past this vertex's own count get slot 0, a real matrix at zero weight
+					if (k >= m_iMaxBonesPerVert)
+					{
+						pIdx[k] = 0;
+						continue;
+					}
+					const uint8 nBone = m_bReIndexedBones
+						? (uint8)m_pReIndexedBoneList[pIdx[k]]
+						: pIdx[k];
+					uint8 nSlot = 0;
+					for (uint32 j = 0; j < grp.nBones; ++j)
+					{
+						if (grp.aBone[j] == nBone)
+						{
+							nSlot = (uint8)j;
+							break;
+						}
+					}
+					pIdx[k] = nSlot;
+				}
+
+				pNewIdx16[iOut] = (uint16)iOut;
+				++iOut;
+			}
+		}
+	}
+	delete[] pTriGroup;
+
+	delete[] m_pVertData[0];
+	delete[] m_pIndexData;
+	m_pVertData[0] = pNewVerts;
+	m_pIndexData   = pNewIdx;
+	m_iVertCount   = nNewVerts;
+
+	// The groups carry real node indices, so the file's re-index list must not apply again
+	if (m_pReIndexedBoneList)
+	{
+		delete[] m_pReIndexedBoneList;
+		m_pReIndexedBoneList = NULL;
+	}
+	m_bReIndexedBones = false;
+
+	// Kept in step for anything that reads them, including BeginRender's cap test
+	m_iMinBone = 0;
+	m_iMaxBone = 0;
+	for (uint32 g = 0; g < nGroups; ++g)
+	{
+		if (pGroups[g].nBones > 0 && (pGroups[g].nBones - 1) > m_iMaxBone)
+			m_iMaxBone = pGroups[g].nBones - 1;
+	}
+
+	m_pPaletteGroups = pGroups;
+	m_nPaletteGroups = nGroups;
+
+	return true;
+}
+
 void CD3DSkelMesh::Reset()
 {
 	m_VBController.Reset();
@@ -126,6 +455,8 @@ void CD3DSkelMesh::Reset()
 	m_bNonFixPipeData	= false;
 	m_bReIndexedBones	= false;
 	m_pReIndexedBoneList= NULL;
+	m_nPaletteGroups	= 0;
+	m_pPaletteGroups	= NULL;
 
 	for (uint32 i = 0; i < 4; ++i)
 		m_pVertData[i] = NULL;
@@ -152,6 +483,12 @@ void CD3DSkelMesh::FreeAll()
 		delete[] m_pReIndexedBoneList;
 		m_pReIndexedBoneList = NULL;
 	}
+	if (m_pPaletteGroups)
+	{
+		delete[] m_pPaletteGroups;
+		m_pPaletteGroups = NULL;
+	}
+	m_nPaletteGroups = 0;
 	for (uint32 i = 0; i < 4; ++i)
 	{
 		if (m_pVertData[i])
@@ -301,6 +638,9 @@ bool CD3DSkelMesh::Load_MP(ILTStream& File)
 	// Read in pIndexList...
 	LT_MEM_TRACK_ALLOC(m_pIndexData = new uint8[sizeof(uint16) * m_iPolyCount * 3],LT_MEM_TYPE_RENDERER);
 	File.Read(m_pIndexData,sizeof(uint16) * m_iPolyCount * 3);
+
+	// Before the buffers are built, because this may rewrite the copies ReCreateObject uploads
+	PartitionBonePalette();
 
 	// Create the VBs and stuff...
 	ReCreateObject();
@@ -468,6 +808,26 @@ inline int32 CD3DSkelMesh::SetTransformsToBoneSet(BoneSetListItem* pBoneSet,DDMa
 	return (iCurrBone-1);
 }
 
+// The palette for one partition group: slot j takes the group's j'th node
+inline void CD3DSkelMesh::SetMatrixPaletteFromList(const uint8* pBones, uint32 nBones, DDMatrix* pTransforms)
+{
+	for (uint32 i = 0; i < nBones; ++i)
+		g_RenderStateMgr.SetTransform(D3DTS_WORLDMATRIX(i), &pTransforms[pBones[i]]);
+
+	SetVertexBlendForBonesPerVert();
+}
+
+inline void CD3DSkelMesh::SetVertexBlendForBonesPerVert()
+{
+	switch (m_iMaxBonesPerVert)
+	{
+		case 2 : PD3DDEVICE->SetRenderState(D3DRS_VERTEXBLEND,D3DVBF_1WEIGHTS); break;
+		case 3 : PD3DDEVICE->SetRenderState(D3DRS_VERTEXBLEND,D3DVBF_2WEIGHTS); break;
+		case 4 : PD3DDEVICE->SetRenderState(D3DRS_VERTEXBLEND,D3DVBF_3WEIGHTS); break;
+		default: PD3DDEVICE->SetRenderState(D3DRS_VERTEXBLEND,D3DVBF_DISABLE);  break;
+	}
+}
+
 inline uint32 CD3DSkelMesh::SetMatrixPalette(uint32 MinBone,uint32 MaxBone,DDMatrix* pTransforms)
 {
 	for (uint32 i=MinBone;i<=MaxBone;++i)
@@ -594,6 +954,21 @@ void CD3DSkelMesh::Render(ModelInstance *pInstance, DDMatrix* pD3DTransforms, CD
 		}
 		case eD3DRenderMatrixPalettes :
 		{
+			// A partitioned mesh is several palette-sized draws. PartitionBonePalette refuses a mesh with non-fixed-function data,
+			// so no shader constants apply here.
+			if (m_nPaletteGroups)
+			{
+				for (uint32 g = 0; g < m_nPaletteGroups; ++g)
+				{
+					const PaletteGroup& grp = m_pPaletteGroups[g];
+					SetMatrixPaletteFromList(grp.aBone, grp.nBones, pD3DTransforms);
+					m_VBController.Render(grp.iFirstVert, grp.iStartIndex,
+					                      grp.iVertCount, grp.iPolyCount);
+					IncFrameStat(eFS_ModelRender_NumSkeletalRenderObjects, 1);
+				}
+				break;
+			}
+
 			uint32 nNumActiveBones = SetMatrixPalette(m_iMinBone,m_iMaxBone,pD3DTransforms);
 
 			// Set the vertex shader constants.
@@ -675,8 +1050,9 @@ void CD3DSkelMesh::BeginRender(DDMatrix* pD3DTransforms, CD3DRenderStyle* pRende
 		// The cap limits the highest index, and these indices are absolute node indices.
 		// The old test used the span, so a piece with few but high bones drew nothing.
 		// The spec's halving for normals isn't applied: index 8 against a cap of 8 draws.
-		// Only converted ABC models take this path
-		if (m_iMaxBone > (uint32)g_Device.GetDeviceCaps()->MaxVertexBlendMatrixIndex)
+		// Only converted ABC models take this path. A partitioned mesh addresses only its group slots.
+		if (!m_nPaletteGroups &&
+		    m_iMaxBone > (uint32)g_Device.GetDeviceCaps()->MaxVertexBlendMatrixIndex)
 		{
 			bSoftwareProcessing = true;
 		}

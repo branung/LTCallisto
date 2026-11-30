@@ -123,6 +123,11 @@ RCONVAR(g_CV_StencilBitDepth, "StencilBitDepth", int, 0);
 RCONVAR(g_CV_ForceSwapEffectBlt, "ForceSwapEffectBlt", int, 0);
 RCONVAR(g_CV_AntiAliasFSOverSample, "AntiAliasFSOverSample", int, 0);
 RCONVAR(g_CV_ForceSWVertProcess, "ForceSWVertProcess", int, 0);
+
+// Splits a skinned mesh whose nodes run past the device's matrix palette into palette-sized draws
+// instead of software vertex processing (CD3DSkelMesh::PartitionBonePalette).
+// 0 is the old software fallback, not a neutral setting
+RCONVAR(g_CV_BonePalettePartition, "BonePalettePartition", int, 1);
 RCONVAR(g_CV_Dither, "Dither", int, 1);
 RCONVAR(g_CV_S3TCEnable, "S3TCEnable", int, 1);
 RCONVAR(g_CV_MaxTexAspectRatio, "MaxTexAspectRatio", int, 0);

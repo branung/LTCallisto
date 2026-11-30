@@ -1742,6 +1742,1587 @@ static bool abc_WriteLTB(const ABCModel &m, CLTBWriter &w)
 
 
 
+// ABC v12, the LithTech 2.x model format (NOLF, AVP2)
+//
+// It shares v6's section chain and nothing else: a "Pieces" section instead of "Geometry",
+// up to thirteen weighted nodes per vertex instead of one, and bind matrices stored in the file
+// instead of derived from animation 0. So it has its own reader, and the v6 path is untouched.
+
+// Jupiter's CD3DSkelMesh blends at most four bones per vertex (Load_MP asserts past that).
+// LT2 had no such limit, so the truncation below is a port decision
+#define ABC_V12_MAX_WEIGHTS   4
+
+// The corpus has up to 13. A larger count is refused rather than clamped
+#define ABC_V12_MAX_IN_FILE   64
+
+namespace
+{
+
+struct ABCV12Weight
+{
+	uint32  iNode;
+	float   vLoc[3];
+	float   fBias;
+};
+
+struct ABCV12Vert
+{
+	float   vPos[3];        // Already model space, unlike v6's node-local positions
+	float   vNormal[3];
+	uint16  nLODBlendVert;
+
+	uint8   nKept;                              // After truncation, 1..4
+	uint8   aNode[ABC_V12_MAX_WEIGHTS];
+	float   aBias[ABC_V12_MAX_WEIGHTS];         // Renormalized to sum 1
+};
+
+struct ABCV12Tri
+{
+	float   u[3], v[3];
+	uint16  idx[3];
+};
+
+struct ABCV12LOD
+{
+	uint32      nVerts, nTris;
+	ABCV12Vert *pVerts;
+	ABCV12Tri  *pTris;
+};
+
+struct ABCV12Piece
+{
+	char        szName[64];
+	uint16      nMaterial;
+	ABCV12LOD  *pLODs;
+	uint32      nLODs;
+	uint32      nVertsAllLODs;   // Every LOD's vertices, which sizes a v13 morph track
+	// 1 + the node whose v13 morph track animates this piece when it is emitted as a
+	// vertex-animated mesh (abcv12_ResolveMorph), else 0
+	uint32      nVANodePlus1;
+};
+
+struct ABCV12Node
+{
+	char    szName[64];
+	uint32  nChildren;
+	int32   iParent;    // -1 for the root. Pre-order, so always < this node
+};
+
+struct ABCV12Key
+{
+	uint32  nTime;
+	char    szString[128];
+};
+
+// One animation's bounding data, recorded against a child model.
+// Dimensions come before translation on disk, as Model::LoadAnimBindings reads them.
+struct ABCV12Binding
+{
+	char    szName[64];
+	float   vDims[3];
+	float   vTrans[3];
+};
+
+// A child model: another .abc whose animations this one borrows.
+// Child 0 is the model itself and has no name. The rest name animation libraries such as
+// basemodel.abc, which Jupiter loads by name and merges. A child that fails to load degrades
+// the parent instead of failing it.
+struct ABCV12Child
+{
+	char            szName[64];   // Empty for child 0
+	ABCV12Binding  *pBindings;
+	uint32          nBindings;
+};
+
+// An attachment point hung off a node. Rotation comes before location on disk
+struct ABCV12Socket
+{
+	char    szName[64];
+	uint32  iNode;
+	float   vRot[4];        // x, y, z, w, LTRotation's order too
+	float   vPos[3];
+};
+
+struct ABCV12Anim
+{
+	char        szName[64];
+	float       vDims[3];
+	uint32      nKeyFrames;
+	ABCV12Key  *pKeys;
+
+	// nNodes * nKeyFrames entries. ABC interleaves location and rotation per keyframe and
+	// the LTB wants all of a node's positions and then all its rotations, so they are split here
+	float      *pPos;       // 3 floats each
+	float      *pQuat;      // 4 floats each
+
+	// v13 vertex animation, per node: the piece a morph track names (0xFFFFFFFF on a skeletal
+	// track), and its positions, nKeyFrames x verts(piece) float3 in file order and node space.
+	// Both NULL below v13.
+	uint32     *pMorphPiece;
+	float     **ppMorph;
+};
+
+// One named weight set, a blend factor per node
+struct ABCV12WeightSet
+{
+	char   szName[64];
+	float *pWeights;
+	uint32 nWeights;
+};
+
+struct ABCV12Model
+{
+	ABCV12Model()  { memset(this, 0, sizeof(*this)); }
+	~ABCV12Model()
+	{
+		if (pPieces)
+		{
+			for (uint32 i = 0; i < nPieces; i++)
+			{
+				for (uint32 j = 0; j < pPieces[i].nLODs; j++)
+				{
+					delete[] pPieces[i].pLODs[j].pVerts;
+					delete[] pPieces[i].pLODs[j].pTris;
+				}
+				delete[] pPieces[i].pLODs;
+			}
+			delete[] pPieces;
+		}
+		if (pAnims)
+		{
+			for (uint32 i = 0; i < nAnims; i++)
+			{
+				delete[] pAnims[i].pKeys;
+				delete[] pAnims[i].pPos;
+				delete[] pAnims[i].pQuat;
+				if (pAnims[i].ppMorph)
+				{
+					for (uint32 n = 0; n < nNodes; n++)
+						delete[] pAnims[i].ppMorph[n];
+					delete[] pAnims[i].ppMorph;
+				}
+				delete[] pAnims[i].pMorphPiece;
+			}
+			delete[] pAnims;
+		}
+		if (pChildren)
+		{
+			for (uint32 i = 0; i < nChildren; i++)
+				delete[] pChildren[i].pBindings;
+			delete[] pChildren;
+		}
+		if (pWeightSets)
+		{
+			for (uint32 i = 0; i < nWeightSets; i++)
+				delete[] pWeightSets[i].pWeights;
+			delete[] pWeightSets;
+		}
+		delete[] pSockets;
+		delete[] pNodes;
+		delete[] pBindGlobals;
+	}
+
+	uint32    nVersion;
+	uint32    nLODCount;
+	uint32    nNodeCountDeclared;
+	// v13 only: the byte size of the vertex animation block in the Animation section, else 0.
+	// Kept but not consumed, because the section chain finds the next section.
+	uint32    nVertAnimDataSize;
+
+	// The header's LOD switch distances, one fewer than there are LODs.
+	// Jupiter never reads element 0 of its own array, so the writer puts a 0 in front of these.
+	float     aLODDists[64];
+	uint32    nLODDists;
+	char      szCommandString[256];
+	float     fInternalRadius;
+
+	// Model-space bind transforms read from the file. v6 derives them from animation 0's first
+	// keyframe because it stores nothing else, and v12 stores them, so use what the file says.
+	LTMatrix    *pBindGlobals;
+	ABCV12Node  *pNodes;        // Pre-order, parallel to pBindGlobals
+	uint32       nNodes;
+
+	ABCV12Piece *pPieces;
+	uint32       nPieces;
+
+	ABCV12Anim  *pAnims;
+	uint32       nAnims;
+
+	ABCV12Socket *pSockets;
+	uint32        nSockets;
+
+	// Named per-node blend weights from the end of the Nodes section, in the layout
+	// Model::LoadWeightSets reads, so they are copied rather than converted.
+	// NOLF's animator looks them up by name ("Upper", "Lower", "Null", "Morph0".."Morph100").
+	ABCV12WeightSet *pWeightSets;
+	uint32           nWeightSets;
+
+	ABCV12Child  *pChildren;     // At least one, [0] is the model itself
+	uint32        nChildren;
+};
+
+}  // namespace
+
+
+// Skinning check totals, gathered during the parse while the full weight list is in hand
+struct ABCV12Accum
+{
+	uint32 nOK, nOff, nOutOfRange, nDegenerate, nOverCap, nMaxWeights;
+	uint32 nZeroWeight;                   // v13 morph vertices, bound to node 0
+};
+
+
+// Does a vertex's stored position fall out of its own raw weights?
+//   pos == SUM M[node_k] . (loc_k, bias_k) / SUM w_k
+// It holds only if the node matrices are model-space bind transforms and the file's
+// positions are model space, so it tests both. Uses the weights before truncation.
+static void abcv12_CheckSkinning(const ABCV12Model &m, const ABCV12Weight *pW,
+                                 uint32 nW, const float *pPos, ABCV12Accum &acc)
+{
+	if (!m.pBindGlobals || !m.nNodes)
+		return;
+
+	double vAcc[3] = { 0.0, 0.0, 0.0 };
+	double w = 0.0;
+
+	for (uint32 k = 0; k < nW; k++)
+	{
+		if (pW[k].iNode >= m.nNodes)
+		{
+			acc.nOutOfRange++;
+			return;
+		}
+
+		const LTMatrix &M = m.pBindGlobals[pW[k].iNode];
+		const float *L = pW[k].vLoc;
+		const float  b = pW[k].fBias;
+
+		for (uint32 row = 0; row < 3; row++)
+		{
+			vAcc[row] += (double)M.m[row][0] * L[0] + (double)M.m[row][1] * L[1] +
+			             (double)M.m[row][2] * L[2] + (double)M.m[row][3] * b;
+		}
+		w += (double)M.m[3][0] * L[0] + (double)M.m[3][1] * L[1] +
+		     (double)M.m[3][2] * L[2] + (double)M.m[3][3] * b;
+	}
+
+	if (w > -1e-9 && w < 1e-9)
+	{
+		acc.nDegenerate++;
+		return;
+	}
+
+	double err = 0.0;
+	for (uint32 i = 0; i < 3; i++)
+	{
+		const double d = vAcc[i] / w - (double)pPos[i];
+		err += d * d;
+	}
+	err = sqrt(err);
+
+	double scale = sqrt((double)pPos[0] * pPos[0] + (double)pPos[1] * pPos[1] +
+	                    (double)pPos[2] * pPos[2]);
+	if (scale < 1.0)
+		scale = 1.0;
+
+	// The misses run to 2.8%, so anything from about 0.5% to 3% gives the same verdict
+	if (err / scale < 0.002)
+		acc.nOK++;
+	else
+		acc.nOff++;
+}
+
+
+// Header. The LOD distance count is a u16 followed by a 62-byte skip, as the engine reads it.
+// A u32 and a 60-byte skip consume the same bytes on every file that exists, but are not the format.
+// Info dword 9 is the LOD count, which must be the distance count + 1.
+static bool abcv12_ParseHeader(const uint8 *pData, uint32 len, ABCV12Model &m)
+{
+	const uint32 off = abc_FindSection(pData, len, "Header");
+	if (off == 0xFFFFFFFF)
+		return false;
+
+	CABCReader r(pData, len);
+	r.SeekTo(off);
+
+	m.nVersion = r.U32();
+	// NOLF's engine accepts 9 through 12, and no NOLF or AVP2 model is v13. v13 is what the
+	// LT2.x licensees shipped (Legends, Alcatraz, MM9 and others), and it differs from v12 in
+	// one header field and two Animation section fields. Anything above 13 is refused.
+	if (m.nVersion < 9 || m.nVersion > 13)
+		return false;
+
+	r.Skip(8);
+	m.nNodeCountDeclared = r.U32();
+	r.Skip(20);
+	const uint32 nLODCountInfo = r.U32();
+	r.Skip(4);
+	r.U32();                              // Weight set count
+	r.Skip(8);
+	// v13's extra field is not padding: the byte size of the vertex animation block
+	m.nVertAnimDataSize = (m.nVersion >= 13) ? r.U32() : 0;
+
+	r.Str(m.szCommandString, sizeof(m.szCommandString));
+
+	// Radius-like, but not the bind pose's bounding radius, so it is stored and not computed
+	m.fInternalRadius = r.F32();
+
+	const uint32 nLODDist = r.U16();
+	r.Skip(62);
+
+	if (r.Bad() || nLODDist >= 64)
+		return false;
+
+	m.nLODDists = nLODDist;
+	for (uint32 i = 0; i < nLODDist; i++)
+		m.aLODDists[i] = r.F32();
+
+	m.nLODCount = nLODDist + 1;
+	if (nLODCountInfo != m.nLODCount)
+		return false;
+
+	return !r.Bad();
+}
+
+
+// Nodes form a depth-first tree where each node declares its own child count.
+// Each contributes its model-space bind matrix in pre-order, so pBindGlobals[i] is node i.
+static bool abcv12_ParseNodeRec(CABCReader &r, ABCV12Model &m, uint32 &iNode,
+                                uint32 nDepth, int32 iParent)
+{
+	if (r.Bad() || nDepth > ABC_MAX_NODES || iNode >= m.nNodes)
+		return false;
+
+	const uint32 self = iNode;
+	m.pNodes[self].iParent = iParent;
+
+	r.Str(m.pNodes[self].szName, sizeof(m.pNodes[self].szName));
+	r.U16();                              // Index == pre-order position
+	// The ABC flag byte is not Jupiter's node flag, see abc_WriteNode
+	r.U8();
+
+	const uint8 *pMat = r.Raw(64);
+	if (!pMat)
+		return false;
+	memcpy(m.pBindGlobals[self].m, pMat, 64);
+	iNode++;
+
+	const uint32 nKids = r.U32();
+	if (r.Bad() || nKids > ABC_MAX_NODES)
+		return false;
+	m.pNodes[self].nChildren = nKids;
+
+	for (uint32 i = 0; i < nKids; i++)
+	{
+		if (!abcv12_ParseNodeRec(r, m, iNode, nDepth + 1, (int32)self))
+			return false;
+	}
+	return true;
+}
+
+
+static bool abcv12_ParseNodes(const uint8 *pData, uint32 len, ABCV12Model &m)
+{
+	const uint32 off = abc_FindSection(pData, len, "Nodes");
+	if (off == 0xFFFFFFFF)
+		return false;
+
+	if (!m.nNodeCountDeclared || m.nNodeCountDeclared > ABC_MAX_NODES)
+		return false;
+
+	m.nNodes = m.nNodeCountDeclared;
+	LT_MEM_TRACK_ALLOC(m.pBindGlobals = new LTMatrix[m.nNodes], LT_MEM_TYPE_MODEL);
+	LT_MEM_TRACK_ALLOC(m.pNodes = new ABCV12Node[m.nNodes], LT_MEM_TYPE_MODEL);
+	if (!m.pBindGlobals || !m.pNodes)
+		return false;
+	memset(m.pNodes, 0, sizeof(ABCV12Node) * m.nNodes);
+
+	CABCReader r(pData, len);
+	r.SeekTo(off);
+
+	uint32 iNode = 0;
+	if (!abcv12_ParseNodeRec(r, m, iNode, 0, -1))
+		return false;
+
+	// The tree must account for exactly the nodes the header declared
+	if (iNode != m.nNodes)
+		return false;
+
+	// The weight sets live inside this section, one blend factor per node each
+	const uint32 nSets = r.U32();
+	if (r.Bad() || nSets > 4096)
+		return false;
+
+	if (nSets)
+	{
+		LT_MEM_TRACK_ALLOC(m.pWeightSets = new ABCV12WeightSet[nSets], LT_MEM_TYPE_MODEL);
+		if (!m.pWeightSets)
+			return false;
+		memset(m.pWeightSets, 0, sizeof(ABCV12WeightSet) * nSets);
+	}
+
+	for (uint32 i = 0; i < nSets; i++)
+	{
+		ABCV12WeightSet &ws = m.pWeightSets[m.nWeightSets];
+		r.Str(ws.szName, sizeof(ws.szName));
+		const uint32 n = r.U32();
+		if (r.Bad() || n > ABC_MAX_NODES)
+			return false;
+
+		// Model::LoadWeightSets fails the whole model unless a set has one weight per node,
+		// so such a set is dropped here instead. No retail NOLF model has one
+		if (n != m.nNodes)
+		{
+			r.Skip(4 * n);
+			continue;
+		}
+
+		LT_MEM_TRACK_ALLOC(ws.pWeights = new float[n], LT_MEM_TYPE_MODEL);
+		if (!ws.pWeights)
+			return false;
+		for (uint32 k = 0; k < n; k++)
+			ws.pWeights[k] = r.F32();
+		ws.nWeights = n;
+		m.nWeightSets++;
+	}
+
+	return !r.Bad();
+}
+
+
+// Keeps the ABC_V12_MAX_WEIGHTS largest biases and renormalizes them to sum 1.
+// D3D blending implies the last weight as 1 minus the others, while the file's biases are a
+// homogeneous w the engine divides through by, and need not sum to 1.
+static void abcv12_Truncate(const ABCV12Weight *pW, uint32 nW, ABCV12Vert &v)
+{
+	uint32 aPick[ABC_V12_MAX_WEIGHTS];
+	uint32 nPick = 0;
+
+	for (uint32 i = 0; i < nW; i++)
+	{
+		if (nPick < ABC_V12_MAX_WEIGHTS)
+		{
+			aPick[nPick++] = i;
+			continue;
+		}
+		// Replace the smallest kept bias, if this one beats it
+		uint32 iMin = 0;
+		for (uint32 k = 1; k < nPick; k++)
+		{
+			if (pW[aPick[k]].fBias < pW[aPick[iMin]].fBias)
+				iMin = k;
+		}
+		if (pW[i].fBias > pW[aPick[iMin]].fBias)
+			aPick[iMin] = i;
+	}
+
+	float fSum = 0.0f;
+	for (uint32 k = 0; k < nPick; k++)
+		fSum += pW[aPick[k]].fBias;
+
+	v.nKept = (uint8)nPick;
+	for (uint32 k = 0; k < nPick; k++)
+	{
+		v.aNode[k] = (uint8)pW[aPick[k]].iNode;
+		v.aBias[k] = (fSum > 1e-9f || fSum < -1e-9f)
+		           ? pW[aPick[k]].fBias / fSum
+		           : (k == 0 ? 1.0f : 0.0f);
+	}
+	for (uint32 k = nPick; k < ABC_V12_MAX_WEIGHTS; k++)
+	{
+		v.aNode[k] = v.nKept ? v.aNode[0] : 0;
+		v.aBias[k] = 0.0f;
+	}
+}
+
+
+// Pieces. The section's leading u32 is a weight count, not a vertex count.
+// Vertex positions are already model space, so unlike v6 they are not multiplied by a bind
+// global: the renderer applies AnimGlobal * inverse(BindGlobal) per bone and needs the bind
+// pose position, which is what the file stores.
+static bool abcv12_ParsePieces(const uint8 *pData, uint32 len, ABCV12Model &m,
+                               ABCV12Accum &acc)
+{
+	const uint32 off = abc_FindSection(pData, len, "Pieces");
+	if (off == 0xFFFFFFFF)
+		return false;
+
+	CABCReader r(pData, len);
+	r.SeekTo(off);
+
+	r.U32();                              // Weight count, unused
+	const uint32 nPieces = r.U32();
+	if (r.Bad() || nPieces > 1024)
+		return false;
+
+	// Zero pieces is legal. About a tenth of the models are animation libraries with no geometry
+	if (nPieces == 0)
+		return !r.Bad();
+
+	LT_MEM_TRACK_ALLOC(m.pPieces = new ABCV12Piece[nPieces], LT_MEM_TYPE_MODEL);
+	if (!m.pPieces)
+		return false;
+	memset(m.pPieces, 0, sizeof(ABCV12Piece) * nPieces);
+	m.nPieces = nPieces;
+
+	ABCV12Weight aW[ABC_V12_MAX_IN_FILE];
+
+	for (uint32 p = 0; p < nPieces; p++)
+	{
+		ABCV12Piece &pc = m.pPieces[p];
+
+		pc.nMaterial = r.U16();
+		r.F32();                          // Specular power
+		r.F32();                          // Specular scale
+		if (m.nVersion > 9)
+			r.F32();                      // LOD weight
+
+		// A count with 4 bytes skipped per entry, not padding. It is 0 in every demo piece
+		r.Skip(4 * r.U16());
+
+		r.Str(pc.szName, sizeof(pc.szName));
+		if (r.Bad())
+			return false;
+
+		LT_MEM_TRACK_ALLOC(pc.pLODs = new ABCV12LOD[m.nLODCount], LT_MEM_TYPE_MODEL);
+		if (!pc.pLODs)
+			return false;
+		memset(pc.pLODs, 0, sizeof(ABCV12LOD) * m.nLODCount);
+		pc.nLODs = m.nLODCount;
+
+		// Every LOD is kept. They are laid out back to back with no offset to skip by,
+		// and none in either game is empty
+		for (uint32 lod = 0; lod < m.nLODCount; lod++)
+		{
+			ABCV12LOD &L = pc.pLODs[lod];
+
+			const uint32 nTris = r.U32();
+			if (r.Bad() || nTris > ABC_MAX_VERTS)
+				return false;
+
+			const bool bKeep = true;
+			if (bKeep && nTris)
+			{
+				LT_MEM_TRACK_ALLOC(L.pTris = new ABCV12Tri[nTris], LT_MEM_TYPE_MODEL);
+				if (!L.pTris)
+					return false;
+				L.nTris = nTris;
+			}
+
+			for (uint32 t = 0; t < nTris; t++)
+			{
+				// A face is 30 bytes: three corners of f32 u, f32 v, u16 index
+				for (uint32 c = 0; c < 3; c++)
+				{
+					const float fU = r.F32();
+					const float fV = r.F32();
+					const uint16 iV = r.U16();
+					if (bKeep && L.pTris)
+					{
+						L.pTris[t].u[c] = fU;
+						L.pTris[t].v[c] = fV;
+						L.pTris[t].idx[c] = iV;
+					}
+				}
+			}
+
+			const uint32 nVerts = r.U32();
+			if (r.Bad() || nVerts > ABC_MAX_VERTS)
+				return false;
+			pc.nVertsAllLODs += nVerts;
+
+			if (bKeep && nVerts)
+			{
+				LT_MEM_TRACK_ALLOC(L.pVerts = new ABCV12Vert[nVerts], LT_MEM_TYPE_MODEL);
+				if (!L.pVerts)
+					return false;
+				L.nVerts = nVerts;
+			}
+
+			for (uint32 i = 0; i < nVerts; i++)
+			{
+				const uint32 nW = r.U16();
+				const uint16 nBlend = r.U16();
+				if (r.Bad() || nW > ABC_V12_MAX_IN_FILE)
+					return false;
+				// A vertex with no weight is how v13 stores a morph model, whose positions per
+				// keyframe are in the Animation section. Below v13 no model has one, so it is refused
+				if (nW == 0 && m.nVersion < 13)
+					return false;
+				if (nW == 0)
+					acc.nZeroWeight++;
+
+				for (uint32 k = 0; k < nW; k++)
+				{
+					// The node index comes first on disk
+					aW[k].iNode   = r.U32();
+					aW[k].vLoc[0] = r.F32();
+					aW[k].vLoc[1] = r.F32();
+					aW[k].vLoc[2] = r.F32();
+					aW[k].fBias   = r.F32();
+				}
+
+				float vPos[3], vNrm[3];
+				vPos[0] = r.F32(); vPos[1] = r.F32(); vPos[2] = r.F32();
+				vNrm[0] = r.F32(); vNrm[1] = r.F32(); vNrm[2] = r.F32();
+				if (r.Bad())
+					return false;
+
+				if (nW > acc.nMaxWeights)
+					acc.nMaxWeights = nW;
+				if (nW > ABC_V12_MAX_WEIGHTS)
+					acc.nOverCap++;
+
+				// On the raw weights, before truncation, and on every LOD
+				abcv12_CheckSkinning(m, aW, nW, vPos, acc);
+
+				if (bKeep && L.pVerts)
+				{
+					ABCV12Vert &v = L.pVerts[i];
+					memcpy(v.vPos, vPos, sizeof(vPos));
+					memcpy(v.vNormal, vNrm, sizeof(vNrm));
+					// Uninitialized exporter memory in most single-LOD models, so not to be trusted then
+					v.nLODBlendVert = nBlend;
+					abcv12_Truncate(aW, nW, v);
+					if (nW == 0)
+					{
+						// The v13 morph vertex: a full weight on node 0, so the blend keeps
+						// the stored position instead of scaling it by zero
+						v.nKept    = 1;
+						v.aNode[0] = 0;
+						v.aBias[0] = 1.0f;
+					}
+				}
+			}
+		}
+
+		// Indices are per piece LOD, so each must be in range for its own LOD's vertices
+		for (uint32 lod = 0; lod < pc.nLODs; lod++)
+		{
+			const ABCV12LOD &L = pc.pLODs[lod];
+			for (uint32 t = 0; t < L.nTris; t++)
+			{
+				for (uint32 c = 0; c < 3; c++)
+				{
+					if (L.pTris[t].idx[c] >= L.nVerts)
+						return false;
+				}
+			}
+		}
+	}
+
+	return !r.Bad();
+}
+
+
+// Animations. A transform is 28 bytes, f32 location[3] then f32 quaternion[4].
+// Two fields are version dependent: an i32 from v11 and the interpolation time from v12,
+// so in v9 the value after the name is the keyframe count.
+// v13 adds 8 bytes to each keyframe transform and a dword before each node track. The dword is
+// 0xFFFFFFFF on a skeletal track, otherwise a piece index: the track is vertex-animated (morph),
+// and each keyframe's transform is followed by a position for every vertex of that piece over
+// all its LODs.
+static bool abcv12_ParseAnims(const uint8 *pData, uint32 len, ABCV12Model &m)
+{
+	const uint32 off = abc_FindSection(pData, len, "Animation");
+	if (off == 0xFFFFFFFF)
+		return false;
+
+	CABCReader r(pData, len);
+	r.SeekTo(off);
+
+	const uint32 nAnims = r.U32();
+	if (r.Bad() || nAnims > 4096)
+		return false;
+	if (nAnims == 0)
+		return !r.Bad();
+
+	LT_MEM_TRACK_ALLOC(m.pAnims = new ABCV12Anim[nAnims], LT_MEM_TYPE_MODEL);
+	if (!m.pAnims)
+		return false;
+	memset(m.pAnims, 0, sizeof(ABCV12Anim) * nAnims);
+	m.nAnims = nAnims;
+
+	for (uint32 a = 0; a < nAnims; a++)
+	{
+		ABCV12Anim &an = m.pAnims[a];
+
+		an.vDims[0] = r.F32();
+		an.vDims[1] = r.F32();
+		an.vDims[2] = r.F32();
+		r.Str(an.szName, sizeof(an.szName));
+
+		if (m.nVersion >= 11)
+			r.U32();                      // Unnamed i32
+		if (m.nVersion >= 12)
+			r.U32();                      // Interpolation time
+
+		const uint32 nKeys = r.U32();
+		if (r.Bad() || nKeys > 65535)
+			return false;
+		an.nKeyFrames = nKeys;
+
+		if (nKeys)
+		{
+			LT_MEM_TRACK_ALLOC(an.pKeys = new ABCV12Key[nKeys], LT_MEM_TYPE_MODEL);
+			if (!an.pKeys)
+				return false;
+			memset(an.pKeys, 0, sizeof(ABCV12Key) * nKeys);
+		}
+
+		for (uint32 k = 0; k < nKeys; k++)
+		{
+			an.pKeys[k].nTime = r.U32();
+			r.Str(an.pKeys[k].szString, sizeof(an.pKeys[k].szString));
+		}
+		if (r.Bad())
+			return false;
+
+		if (nKeys && m.nNodes)
+		{
+			const size_t n = (size_t)m.nNodes * nKeys;
+			LT_MEM_TRACK_ALLOC(an.pPos  = new float[n * 3], LT_MEM_TYPE_MODEL);
+			LT_MEM_TRACK_ALLOC(an.pQuat = new float[n * 4], LT_MEM_TYPE_MODEL);
+			if (!an.pPos || !an.pQuat)
+				return false;
+		}
+		if (m.nVersion >= 13 && m.nNodes)
+		{
+			LT_MEM_TRACK_ALLOC(an.pMorphPiece = new uint32[m.nNodes], LT_MEM_TYPE_MODEL);
+			LT_MEM_TRACK_ALLOC(an.ppMorph = new float*[m.nNodes], LT_MEM_TYPE_MODEL);
+			if (!an.pMorphPiece || !an.ppMorph)
+				return false;
+			for (uint32 n = 0; n < m.nNodes; n++)
+			{
+				an.pMorphPiece[n] = 0xFFFFFFFF;
+				an.ppMorph[n] = LTNULL;
+			}
+		}
+
+		for (uint32 n = 0; n < m.nNodes; n++)
+		{
+			// v13's per-track dword, and the morph positions it may bring with it
+			uint32 nMorphVerts = 0;
+			float *pMorph = LTNULL;
+			if (m.nVersion >= 13)
+			{
+				const uint32 iPiece = r.U32();
+				if (iPiece != 0xFFFFFFFF)
+				{
+					if (iPiece >= m.nPieces)
+						return false;
+					nMorphVerts = m.pPieces[iPiece].nVertsAllLODs;
+					an.pMorphPiece[n] = iPiece;
+					if (nKeys && nMorphVerts)
+					{
+						LT_MEM_TRACK_ALLOC(an.ppMorph[n] = new float[(size_t)nKeys * nMorphVerts * 3],
+						                   LT_MEM_TYPE_MODEL);
+						if (!an.ppMorph[n])
+							return false;
+						pMorph = an.ppMorph[n];
+					}
+				}
+			}
+			for (uint32 k = 0; k < nKeys; k++)
+			{
+				const size_t iT = (size_t)n * nKeys + k;
+				float *pP = an.pPos  + iT * 3;
+				float *pQ = an.pQuat + iT * 4;
+
+				pP[0] = r.F32(); pP[1] = r.F32(); pP[2] = r.F32();
+				pQ[0] = r.F32(); pQ[1] = r.F32(); pQ[2] = r.F32(); pQ[3] = r.F32();
+				if (m.nVersion >= 13)
+				{
+					r.Skip(8);            // The rest of v13's 36-byte transform
+					for (uint32 v = 0; v < nMorphVerts; v++)
+					{
+						float *pv = pMorph + ((size_t)k * nMorphVerts + v) * 3;
+						pv[0] = r.F32(); pv[1] = r.F32(); pv[2] = r.F32();
+					}
+				}
+			}
+			if (r.Bad())
+				return false;
+		}
+	}
+
+	return !r.Bad();
+}
+
+
+// The v12 writer targets CD3DSkelMesh::Load_MP, the indexed matrix palette path. It switches on
+// bones per vertex, which exceeds four far more rarely than Load_RD's bones per triangle.
+
+// Vertex size for an indexed blend of n bones, as d3d_GetVertexSize computes it.
+// D3DFVF_LASTBETA_UBYTE4 reuses the last beta slot for the indices and adds no size.
+//   2 bones -> XYZB2 -> 5 floats + normal 3 + uv 2 = 40
+//   3 bones -> XYZB3 -> 6 + 3 + 2                  = 44
+//   4 bones -> XYZB4 -> 7 + 3 + 2                  = 48
+static uint32 abcv12_VertexSize(uint32 nBones)
+{
+	return 4 * ((3 + (nBones - 1) + 1) + 3 + 2);
+}
+
+
+// One piece LOD's render object.
+// De-indexed, three vertices per triangle as on the v6 path, because ABC keeps UVs per face corner.
+// Positions go through unchanged: the file already stores them in model space.
+static bool abcv12_WriteRenderObject(CLTBWriter &w, const ABCV12Model &m,
+                                     const ABCV12LOD &pc,
+                                     uint32 &nUsedNodesOut, uint8 *pUsedNodes)
+{
+	const uint32 nOutVerts = pc.nTris * 3;
+	if (nOutVerts == 0 || nOutVerts > 65535)
+		return false;
+
+	// Bones per vertex, at least two because Load_MP has no single-bone case and would refuse
+	// a rigid model. abcv12_Truncate already filled the spare slots with bone 0 at zero weight.
+	uint32 nMaxBones = 2;
+	uint32 iMinBone = 0xFFFFFFFF, iMaxBone = 0;
+
+	for (uint32 v = 0; v < pc.nVerts; v++)
+	{
+		const ABCV12Vert &vt = pc.pVerts[v];
+		if (vt.nKept > nMaxBones)
+			nMaxBones = vt.nKept;
+		for (uint32 k = 0; k < vt.nKept; k++)
+		{
+			if (vt.aNode[k] < iMinBone) iMinBone = vt.aNode[k];
+			if (vt.aNode[k] > iMaxBone) iMaxBone = vt.aNode[k];
+		}
+	}
+	if (iMinBone == 0xFFFFFFFF)
+		return false;
+	if (nMaxBones > ABC_V12_MAX_WEIGHTS)
+		return false;                     // Truncation should have prevented this
+
+	const uint32 nVSize = abcv12_VertexSize(nMaxBones);
+
+	// The distinct nodes this piece touches, for the used node list after the render object
+	uint8 aSeen[ABC_MAX_NODES];
+	memset(aSeen, 0, sizeof(aSeen));
+	nUsedNodesOut = 0;
+	for (uint32 v = 0; v < pc.nVerts; v++)
+	{
+		const ABCV12Vert &vt = pc.pVerts[v];
+		for (uint32 k = 0; k < vt.nKept; k++)
+		{
+			const uint8 n = vt.aNode[k];
+			if (!aSeen[n] && nUsedNodesOut < 255)
+			{
+				aSeen[n] = 1;
+				pUsedNodes[nUsedNodesOut++] = n;
+			}
+		}
+	}
+
+	w.U32(ABC_RO_SKELMESH);
+
+	const uint32 sizeOffset = w.Size();
+	w.U32(0);                             // iObjSize, patched below
+	const uint32 payloadStart = w.Size();
+
+	w.U32(nOutVerts);                     // m_iVertCount
+	w.U32(pc.nTris);                      // m_iPolyCount
+
+	// Load_MP doesn't use m_iMaxBonesPerTri, but it is written to agree
+	w.U32(nMaxBones);                     // m_iMaxBonesPerTri
+	w.U32(nMaxBones);                     // m_iMaxBonesPerVert
+
+	w.U8(0);                              // m_bReIndexedBones
+	w.U32(ABC_STREAM_FLAGS);
+	w.U32(0); w.U32(0); w.U32(0);
+
+	w.U8(1);                              // bUseMatrixPalettes, which selects Load_MP
+
+	// Without re-indexing, a stored bone index is the absolute node index
+	w.U32(iMinBone);                      // m_iMinBone
+	w.U32(iMaxBone);                      // m_iMaxBone
+
+	const uint32 dataStart = w.Size();
+
+	for (uint32 tri = 0; tri < pc.nTris; tri++)
+	{
+		const ABCV12Tri &f = pc.pTris[tri];
+		for (uint32 c = 0; c < 3; c++)
+		{
+			const ABCV12Vert &vt = pc.pVerts[f.idx[c]];
+
+			w.F32(vt.vPos[0]); w.F32(vt.vPos[1]); w.F32(vt.vPos[2]);
+
+			// n-1 explicit weights, D3D implies the last
+			for (uint32 k = 0; k + 1 < nMaxBones; k++)
+				w.F32(k < vt.nKept ? vt.aBias[k] : 0.0f);
+
+			// D3DFVF_LASTBETA_UBYTE4: four bone indices in the last beta slot
+			for (uint32 k = 0; k < 4; k++)
+				w.U8(k < vt.nKept ? vt.aNode[k] : vt.aNode[0]);
+
+			w.F32(vt.vNormal[0]); w.F32(vt.vNormal[1]); w.F32(vt.vNormal[2]);
+			w.F32(f.u[c]); w.F32(f.v[c]);
+		}
+	}
+
+	for (uint32 i = 0; i < nOutVerts; i++)
+		w.U16((uint16)i);
+
+	// Load_MP reads no bone sets
+
+	// The stride the engine computes from m_iMaxBonesPerVert must match what was written
+	if (w.Size() - dataStart != nVSize * nOutVerts + 2 * nOutVerts)
+		return false;
+
+	w.PatchU32(sizeOffset, w.Size() - payloadStart);
+
+	return !w.Bad();
+}
+
+
+// v13 vertex animation.
+// A morph piece becomes a CD3DVAMesh on its node, as the v6 path does for LT1's deformation
+// nodes, and the node's channel in every animation becomes a vertex channel.
+// The positions are in the node's own space, and Jupiter gives a vertex channel node an identity
+// local, so the node's local is baked into them. Only a morph node with no children and no morph
+// ancestor is admitted, where the bake reduces to that local; the engine applies the ancestors.
+// An animation where the node is skeletal still gets a vertex channel: the stored positions
+// under that animation's local, a constant channel.
+
+// The node local a v13 track records at keyframe k, as a matrix (location, then the
+// quaternion x, y, z, w through quat_ConvertToMatrix, written out as abc_FoldTrack does)
+static void abcv12_TrackLocal(const ABCV12Anim &an, uint32 n, uint32 k, LTMatrix &M)
+{
+	const float *p = an.pPos  + ((size_t)n * an.nKeyFrames + k) * 3;
+	const float *q = an.pQuat + ((size_t)n * an.nKeyFrames + k) * 4;
+	const float s  = 2.0f / (q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3]);
+	const float xs = q[0]*s, ys = q[1]*s, zs = q[2]*s;
+	const float wx = q[3]*xs, wy = q[3]*ys, wz = q[3]*zs;
+	const float xx = q[0]*xs, xy = q[0]*ys, xz = q[0]*zs;
+	const float yy = q[1]*ys, yz = q[1]*zs;
+	const float zz = q[2]*zs;
+	M.Identity();
+	M.m[0][0] = 1.0f - (yy + zz);  M.m[0][1] = xy - wz;           M.m[0][2] = xz + wy;
+	M.m[1][0] = xy + wz;           M.m[1][1] = 1.0f - (xx + zz);  M.m[1][2] = yz - wx;
+	M.m[2][0] = xz - wy;           M.m[2][1] = yz + wx;           M.m[2][2] = 1.0f - (xx + yy);
+	M.SetTranslation(p[0], p[1], p[2]);
+}
+
+// Which pieces are emitted as vertex-animated meshes, and on which node. A piece qualifies when
+// exactly one node's morph track names it in every animation where that node has one, that node
+// names no other piece, has no children and no morph ancestor, and the piece has one LOD.
+// Anything else stays rigid and draws the bind pose.
+static void abcv12_ResolveMorph(ABCV12Model &m)
+{
+	for (uint32 p = 0; p < m.nPieces; p++)
+		m.pPieces[p].nVANodePlus1 = 0;
+	if (m.nVersion < 13 || !m.pAnims || !m.nNodes)
+		return;
+
+	for (uint32 p = 0; p < m.nPieces; p++)
+	{
+		ABCV12Piece &pc = m.pPieces[p];
+		int32 iNode = -1;
+		bool bOK = true;
+		for (uint32 a = 0; a < m.nAnims && bOK; a++)
+		{
+			const ABCV12Anim &an = m.pAnims[a];
+			if (!an.pMorphPiece)
+				continue;
+			for (uint32 n = 0; n < m.nNodes; n++)
+			{
+				if (an.pMorphPiece[n] != p)
+					continue;
+				if (iNode < 0)
+					iNode = (int32)n;
+				else if (iNode != (int32)n)
+					bOK = false;
+			}
+		}
+		if (iNode < 0 || !bOK)
+			continue;
+
+		for (uint32 a = 0; a < m.nAnims && bOK; a++)
+		{
+			const ABCV12Anim &an = m.pAnims[a];
+			if (an.pMorphPiece && an.pMorphPiece[iNode] != 0xFFFFFFFF &&
+			    an.pMorphPiece[iNode] != p)
+				bOK = false;
+		}
+		if (pc.nLODs != 1 || !pc.pLODs || pc.pLODs[0].nVerts != pc.nVertsAllLODs ||
+		    !pc.pLODs[0].nVerts || !pc.pLODs[0].nTris || !pc.pLODs[0].pVerts ||
+		    pc.pLODs[0].nVerts + 3 * pc.pLODs[0].nTris > 65535)
+			bOK = false;
+		if (m.pNodes[iNode].nChildren != 0)
+			bOK = false;
+		for (int32 q = m.pNodes[iNode].iParent; q >= 0 && bOK; q = m.pNodes[q].iParent)
+		{
+			for (uint32 a = 0; a < m.nAnims; a++)
+			{
+				if (m.pAnims[a].pMorphPiece && m.pAnims[a].pMorphPiece[q] != 0xFFFFFFFF)
+					bOK = false;
+			}
+		}
+		if (bOK)
+			pc.nVANodePlus1 = (uint32)iNode + 1;
+	}
+}
+
+// The emitted morph piece on node n, or -1
+static int32 abcv12_MorphPieceOfNode(const ABCV12Model &m, uint32 n)
+{
+	for (uint32 p = 0; p < m.nPieces; p++)
+	{
+		if (m.pPieces[p].nVANodePlus1 == n + 1)
+			return (int32)p;
+	}
+	return -1;
+}
+
+// A morph piece's vertex-animated render object, in CD3DVAMesh::Load's layout as
+// abc_WriteVertexAnimObject writes it for v6.
+// The undup run is the piece's vertices in file order, the order the morph track stores them and
+// UpdateVA indexes them. A vertex whose corners carry different UVs gets duplicates past the run,
+// each with a DupMap entry.
+static bool abcv12_WriteVAObject(CLTBWriter &w, const ABCV12LOD &L, uint32 iNode,
+                                 uint32 &nUsedNodesOut, uint8 *pUsedNodes)
+{
+	const uint32 nMD = L.nVerts, nTris = L.nTris;
+	const uint32 nMaxVerts = nMD + nTris * 3;
+	if (!nMD || !nTris || nMaxVerts > 65535)
+		return false;
+
+	float  *pOutVerts = LTNULL;
+	uint16 *pOutIdx = LTNULL, *pDupSrc = LTNULL, *pDupDst = LTNULL;
+	uint8  *pHasUV = LTNULL;
+	LT_MEM_TRACK_ALLOC(pOutVerts = new float[(size_t)nMaxVerts * 8], LT_MEM_TYPE_MODEL);
+	LT_MEM_TRACK_ALLOC(pOutIdx   = new uint16[(size_t)nTris * 3], LT_MEM_TYPE_MODEL);
+	LT_MEM_TRACK_ALLOC(pDupSrc   = new uint16[(size_t)nTris * 3], LT_MEM_TYPE_MODEL);
+	LT_MEM_TRACK_ALLOC(pDupDst   = new uint16[(size_t)nTris * 3], LT_MEM_TYPE_MODEL);
+	LT_MEM_TRACK_ALLOC(pHasUV    = new uint8[nMD], LT_MEM_TYPE_MODEL);
+	bool bOK = pOutVerts && pOutIdx && pDupSrc && pDupDst && pHasUV;
+
+	uint32 vOut = nMD, iOut = 0, nDup = 0;
+	if (bOK)
+	{
+		for (uint32 v = 0; v < nMD; v++)
+		{
+			const ABCV12Vert &vt = L.pVerts[v];
+			float *pv = pOutVerts + (size_t)v * 8;
+			pv[0] = vt.vPos[0];    pv[1] = vt.vPos[1];    pv[2] = vt.vPos[2];
+			pv[3] = vt.vNormal[0]; pv[4] = vt.vNormal[1]; pv[5] = vt.vNormal[2];
+			pv[6] = 0.0f;          pv[7] = 0.0f;
+			pHasUV[v] = 0;
+		}
+		for (uint32 t = 0; t < nTris && bOK; t++)
+		{
+			const ABCV12Tri &tri = L.pTris[t];
+			for (uint32 c = 0; c < 3; c++)
+			{
+				const uint32 slot = tri.idx[c];
+				if (slot >= nMD)
+				{
+					bOK = false;
+					break;
+				}
+				float *pBase = pOutVerts + (size_t)slot * 8;
+				if (!pHasUV[slot])
+				{
+					pBase[6] = tri.u[c];
+					pBase[7] = tri.v[c];
+					pHasUV[slot] = 1;
+					pOutIdx[iOut++] = (uint16)slot;
+				}
+				else if (pBase[6] == tri.u[c] && pBase[7] == tri.v[c])
+				{
+					pOutIdx[iOut++] = (uint16)slot;
+				}
+				else
+				{
+					float *pv = pOutVerts + (size_t)vOut * 8;
+					memcpy(pv, pBase, 6 * sizeof(float));
+					pv[6] = tri.u[c];
+					pv[7] = tri.v[c];
+					pDupSrc[nDup] = (uint16)slot;
+					pDupDst[nDup] = (uint16)vOut;
+					nDup++;
+					pOutIdx[iOut++] = (uint16)vOut;
+					vOut++;
+				}
+			}
+		}
+	}
+
+	if (bOK)
+	{
+		w.U32(ABC_RO_VAMESH);
+		const uint32 sizeOffset = w.Size();
+		w.U32(0);                             // iObjSize, patched below
+		const uint32 payloadStart = w.Size();
+
+		w.U32(vOut);                          // m_iVertCount
+		w.U32(nMD);                           // m_iUnDupVertCount
+		w.U32(nTris);                         // m_iPolyCount
+		w.U32(1);                             // m_iMaxBonesPerTri
+		w.U32(1);                             // m_iMaxBonesPerVert
+		w.U32(ABC_STREAM_FLAGS);
+		w.U32(0); w.U32(0); w.U32(0);
+		w.U32(iNode);                         // m_iAnimNodeIdx
+		w.U32(iNode);                         // m_iBoneEffector
+
+		w.Write(pOutVerts, (size_t)vOut * ABC_VERTEX_SIZE);
+		w.Write(pOutIdx, (size_t)nTris * 3 * sizeof(uint16));
+
+		w.U32(nDup);                          // m_iDupMapListCount
+		for (uint32 i = 0; i < nDup; i++)
+		{
+			w.U16(pDupSrc[i]);
+			w.U16(pDupDst[i]);
+		}
+		w.PatchU32(sizeOffset, w.Size() - payloadStart);
+
+		nUsedNodesOut = 1;
+		pUsedNodes[0] = (uint8)iNode;
+	}
+
+	delete[] pOutVerts; delete[] pOutIdx;
+	delete[] pDupSrc;   delete[] pDupDst;
+	delete[] pHasUV;
+	return bOK;
+}
+
+
+// The LTB image for a v12 model.
+// Unlike v6, the node matrices come from the file, and there is one piece per ABC piece.
+static bool abcv12_WriteLTB(const ABCV12Model &m, CLTBWriter &w)
+{
+	LTB_Header hdr;
+	memset(&hdr, 0, sizeof(hdr));
+	hdr.m_iFileType = LTB_D3D_MODEL_FILE;
+	hdr.m_iVersion = CD3D_LTB_LOAD_VERSION;
+	w.Write(&hdr, sizeof(hdr));
+
+	w.U32(MODEL_FILE_VERSION);
+
+	// A piece is emitted only if every LOD has geometry, because Jupiter requires each LOD's
+	// render object to load. No shipped piece fails this
+	uint32 nEmit = 0, nTotalTris = 0, nTotalVerts = 0, nTotalWeights = 0;
+	uint32 nTotalLODs = 0;
+	for (uint32 p = 0; p < m.nPieces; p++)
+	{
+		const ABCV12Piece &pc = m.pPieces[p];
+
+		bool bAll = (pc.nLODs > 0);
+		for (uint32 l = 0; l < pc.nLODs && bAll; l++)
+		{
+			if (!pc.pLODs[l].nTris || !pc.pLODs[l].nVerts)
+				bAll = false;
+		}
+		if (!bAll)
+			continue;
+
+		nEmit++;
+		nTotalLODs += pc.nLODs;
+		for (uint32 l = 0; l < pc.nLODs; l++)
+		{
+			const ABCV12LOD &L = pc.pLODs[l];
+			nTotalTris  += L.nTris;
+			// A morph piece's VA mesh is its undup run plus at most one duplicate per corner
+			nTotalVerts += pc.nVANodePlus1 ? (L.nVerts + L.nTris * 3) : L.nTris * 3;
+			for (uint32 v = 0; v < L.nVerts; v++)
+				nTotalWeights += L.pVerts[v].nKept;
+		}
+	}
+
+	// A morph node's channel is a vertex channel in every animation, which AnimNode::Load gives
+	// NULL pos and quat channels that take none of m_nAnimData. Its positions go in
+	// m_VertAnimDataSize instead.
+	uint32 nTotalKeyFrames = 0, nAnimData = 0, nVertAnimData = 0;
+	for (uint32 a = 0; a < m.nAnims; a++)
+	{
+		nTotalKeyFrames += m.pAnims[a].nKeyFrames;
+		for (uint32 n = 0; n < m.nNodes; n++)
+		{
+			const int32 iMP = abcv12_MorphPieceOfNode(m, n);
+			if (iMP >= 0)
+				nVertAnimData += m.pAnims[a].nKeyFrames *
+				                 m.pPieces[iMP].pLODs[0].nVerts * 3 * (uint32)sizeof(float);
+			else
+				nAnimData += m.pAnims[a].nKeyFrames *
+				             (uint32)(sizeof(LTVector) + sizeof(LTRotation));
+		}
+	}
+
+	uint32 nBindingStrings = 0;
+	for (uint32 i = 0; i < m.nChildren; i++)
+		nBindingStrings += m.pChildren[i].nBindings;
+
+	// Weight set names share the string table with node and animation names, and a short table
+	// fails the load
+	const uint32 nStrings = 2 + m.nNodes + m.nAnims + nTotalKeyFrames + 4 +
+	                        nEmit + m.nSockets + m.nChildren + nBindingStrings +
+	                        m.nWeightSets;
+	const uint32 nStringLen = 64 * nStrings;
+
+	w.U32(nTotalKeyFrames);              // m_nKeyFrames
+	w.U32(m.nAnims);                     // m_nParentAnims
+	w.U32(m.nNodes);                     // m_nNodes
+	w.U32(nEmit);                        // m_nPieces
+	w.U32(m.nChildren);                  // m_nChildModels
+	w.U32(nTotalTris);                   // m_nTris
+	w.U32(nTotalVerts);                  // m_nVerts
+	w.U32(nTotalWeights);                // m_nVertexWeights
+	w.U32(nTotalLODs);                   // m_nLODs
+	w.U32(m.nSockets);                   // m_nSockets
+	w.U32(m.nWeightSets);                // m_nWeightSets
+	w.U32(nStrings);                     // m_nStrings
+	w.U32(nStringLen);                   // m_StringLengths
+	w.U32(nVertAnimData);                // m_VertAnimDataSize, v13 morph pieces only
+	w.U32(nAnimData);                    // m_nAnimData
+
+	w.Str(m.szCommandString);
+
+	// Bounds, from the model-space vertex positions the file already carries
+	float lo[3] = {  1e30f,  1e30f,  1e30f };
+	float hi[3] = { -1e30f, -1e30f, -1e30f };
+	for (uint32 p = 0; p < m.nPieces; p++)
+	{
+		const ABCV12Piece &pc = m.pPieces[p];
+		for (uint32 l = 0; l < pc.nLODs; l++)
+		{
+			const ABCV12LOD &L = pc.pLODs[l];
+			for (uint32 v = 0; v < L.nVerts; v++)
+			{
+				for (uint32 i = 0; i < 3; i++)
+				{
+					const float c = L.pVerts[v].vPos[i];
+					if (c < lo[i]) lo[i] = c;
+					if (c > hi[i]) hi[i] = c;
+				}
+			}
+		}
+	}
+	if (lo[0] > hi[0])
+	{
+		lo[0] = lo[1] = lo[2] = 0.0f;
+		hi[0] = hi[1] = hi[2] = 0.0f;
+	}
+
+	float fRadius = 0.0f;
+	for (uint32 i = 0; i < 3; i++)
+	{
+		const float a = (float)fabs(lo[i]), b = (float)fabs(hi[i]);
+		const float mx = (a > b) ? a : b;
+		fRadius += mx * mx;
+	}
+	w.F32((float)sqrt(fRadius));
+
+	w.U32(0);                            // Num OBBs
+
+	// Pieces
+	w.U32(nEmit);
+	for (uint32 p = 0; p < m.nPieces; p++)
+	{
+		const ABCV12Piece &pc = m.pPieces[p];
+
+		bool bAll = (pc.nLODs > 0);
+		for (uint32 l = 0; l < pc.nLODs && bAll; l++)
+		{
+			if (!pc.pLODs[l].nTris || !pc.pLODs[l].nVerts)
+				bAll = false;
+		}
+		if (!bAll)
+			continue;
+
+		w.Str(pc.szName[0] ? pc.szName : "Piece");
+		w.U32(pc.nLODs);
+
+		// N distances for N LODs, where ModelPiece::GetLODFromDist never reads the first.
+		// ABC keeps them per model and LTB per piece, so every piece gets the same list.
+		w.F32(0.0f);
+		for (uint32 l = 0; l + 1 < pc.nLODs; l++)
+			w.F32(l < m.nLODDists ? m.aLODDists[l] : 0.0f);
+
+		w.U32(0);                        // Unused min LOD offset
+		w.U32(0);                        // Unused max LOD offset
+
+		// The piece's material index is its skin index: m_iTextures[n] indexes the instance's
+		// m_pSkins[] directly, so NOLF's two-skin characters drew the head with the body's skin
+		// when this was 0. Clamped to the skin array
+		int32 iSkin = (int32)pc.nMaterial;
+		if (iSkin < 0 || iSkin >= MAX_MODEL_TEXTURES)
+			iSkin = 0;
+
+		for (uint32 l = 0; l < pc.nLODs; l++)
+		{
+			w.U32(1);                    // m_nNumTextures
+			w.I32(iSkin); w.I32(0); w.I32(0); w.I32(0);
+			w.I32(0);                    // m_iRenderStyle
+			w.U8(0);                     // m_nRenderPriority
+
+			uint32 nUsed = 0;
+			uint8  aUsed[256];
+			if (pc.nVANodePlus1)
+			{
+				if (!abcv12_WriteVAObject(w, pc.pLODs[l], pc.nVANodePlus1 - 1, nUsed, aUsed))
+					return false;
+			}
+			else if (!abcv12_WriteRenderObject(w, m, pc.pLODs[l], nUsed, aUsed))
+				return false;
+
+			// m_UsedNodeListSize is a uint8
+			w.U8((uint8)nUsed);
+			for (uint32 i = 0; i < nUsed; i++)
+				w.U8(aUsed[i]);
+		}
+	}
+
+	// Nodes, in pre-order like the file, each with its model-space bind transform
+	for (uint32 n = 0; n < m.nNodes; n++)
+	{
+		w.Str(m.pNodes[n].szName);
+		w.U16((uint16)n);
+		w.U8(0);                         // See abc_WriteNode on the flag byte
+
+		for (uint32 i = 0; i < 4; i++)
+			for (uint32 j = 0; j < 4; j++)
+				w.F32(m.pBindGlobals[n].m[i][j]);
+
+		w.U32(m.pNodes[n].nChildren);
+	}
+
+	// Weight sets, in the same layout the ABC stores and Model::LoadWeightSets reads
+	w.U32(m.nWeightSets);
+	for (uint32 i = 0; i < m.nWeightSets; i++)
+	{
+		w.Str(m.pWeightSets[i].szName);
+		w.U32(m.pWeightSets[i].nWeights);
+		for (uint32 k = 0; k < m.pWeightSets[i].nWeights; k++)
+			w.F32(m.pWeightSets[i].pWeights[k]);
+	}
+
+	// Child models. Entry 0 is the model itself and has no name; the rest are filenames
+	// Jupiter loads through m_LoadChildFn, which brings them back through this converter
+	w.U32(m.nChildren);
+	for (uint32 i = 1; i < m.nChildren; i++)
+		w.Str(m.pChildren[i].szName);
+
+	// Animations
+	w.U32(m.nAnims);
+	for (uint32 a = 0; a < m.nAnims; a++)
+	{
+		const ABCV12Anim &an = m.pAnims[a];
+
+		w.F32(an.vDims[0]); w.F32(an.vDims[1]); w.F32(an.vDims[2]);
+		w.Str(an.szName);
+		w.U32(0);                        // Compression: none
+
+		// m_InterpolationMS is the cross-fade when switching to this animation, and the ABC's
+		// interpolation field is not that, so it is 0 as on the v6 path
+		w.U32(0);
+		w.U32(an.nKeyFrames);
+
+		for (uint32 k = 0; k < an.nKeyFrames; k++)
+		{
+			w.U32(an.pKeys[k].nTime);
+			w.Str(an.pKeys[k].szString);
+		}
+
+		for (uint32 n = 0; n < m.nNodes; n++)
+		{
+			const int32 iMP = abcv12_MorphPieceOfNode(m, n);
+			if (iMP >= 0)
+			{
+				// A morph node: the flag, then one length-prefixed float3 list per keyframe in the
+				// order UpdateVA indexes. Each position is the node's local at that keyframe applied
+				// to the track's position, or to the stored one where the node is skeletal.
+				const ABCV12LOD &L = m.pPieces[iMP].pLODs[0];
+				const float *pMorph = (an.ppMorph && an.pMorphPiece[n] == (uint32)iMP)
+				                      ? an.ppMorph[n] : LTNULL;
+				w.U8(1);
+				for (uint32 k = 0; k < an.nKeyFrames; k++)
+				{
+					LTMatrix M;
+					abcv12_TrackLocal(an, n, k, M);
+					w.U32(L.nVerts);
+					for (uint32 v = 0; v < L.nVerts; v++)
+					{
+						const float *pv = pMorph ? pMorph + ((size_t)k * L.nVerts + v) * 3
+						                         : L.pVerts[v].vPos;
+						LTVector vIn(pv[0], pv[1], pv[2]), vOut;
+						M.Apply(vIn, vOut);
+						w.F32(vOut.x); w.F32(vOut.y); w.F32(vOut.z);
+					}
+				}
+				continue;
+			}
+
+			w.U8(0);                     // Not a vertex animation
+
+			for (uint32 k = 0; k < an.nKeyFrames; k++)
+			{
+				const float *p = an.pPos + ((size_t)n * an.nKeyFrames + k) * 3;
+				w.F32(p[0]); w.F32(p[1]); w.F32(p[2]);
+			}
+			for (uint32 k = 0; k < an.nKeyFrames; k++)
+			{
+				const float *q = an.pQuat + ((size_t)n * an.nKeyFrames + k) * 4;
+				w.F32(q[0]); w.F32(q[1]); w.F32(q[2]); w.F32(q[3]);
+			}
+		}
+	}
+
+	// Sockets, as Model::LoadSockets reads them: node index, name, rotation, position and scale.
+	// ABC has no scale, and the identity is required because GetSocketTransform returns it as is.
+	w.U32(m.nSockets);
+	for (uint32 i = 0; i < m.nSockets; i++)
+	{
+		const ABCV12Socket &s = m.pSockets[i];
+
+		w.U32(s.iNode);
+		w.Str(s.szName);
+		w.F32(s.vRot[0]); w.F32(s.vRot[1]); w.F32(s.vRot[2]); w.F32(s.vRot[3]);
+		w.F32(s.vPos[0]); w.F32(s.vPos[1]); w.F32(s.vPos[2]);
+		w.F32(1.0f); w.F32(1.0f); w.F32(1.0f);
+	}
+
+	// Animation bindings, one block per child model. Model::LoadAnimBindings reads one per child,
+	// so the count must match the child count above
+	for (uint32 i = 0; i < m.nChildren; i++)
+	{
+		const ABCV12Child &c = m.pChildren[i];
+
+		w.U32(c.nBindings);
+		for (uint32 j = 0; j < c.nBindings; j++)
+		{
+			const ABCV12Binding &b = c.pBindings[j];
+			w.Str(b.szName);
+			w.F32(b.vDims[0]);  w.F32(b.vDims[1]);  w.F32(b.vDims[2]);
+			w.F32(b.vTrans[0]); w.F32(b.vTrans[1]); w.F32(b.vTrans[2]);
+		}
+	}
+
+	return !w.Bad();
+}
+
+
+// Sockets. The engine refuses a socket whose node is out of range, so the reader does too
+static bool abcv12_ParseSockets(const uint8 *pData, uint32 len, ABCV12Model &m)
+{
+	const uint32 off = abc_FindSection(pData, len, "Sockets");
+	if (off == 0xFFFFFFFF)
+		return true;                      // Optional
+
+	CABCReader r(pData, len);
+	r.SeekTo(off);
+
+	const uint32 nSockets = r.U32();
+	if (r.Bad() || nSockets > 4096)
+		return false;
+	if (nSockets == 0)
+		return !r.Bad();
+
+	LT_MEM_TRACK_ALLOC(m.pSockets = new ABCV12Socket[nSockets], LT_MEM_TYPE_MODEL);
+	if (!m.pSockets)
+		return false;
+	memset(m.pSockets, 0, sizeof(ABCV12Socket) * nSockets);
+	m.nSockets = nSockets;
+
+	for (uint32 i = 0; i < nSockets; i++)
+	{
+		ABCV12Socket &s = m.pSockets[i];
+
+		s.iNode = r.U32();
+		r.Str(s.szName, sizeof(s.szName));
+
+		s.vRot[0] = r.F32(); s.vRot[1] = r.F32();
+		s.vRot[2] = r.F32(); s.vRot[3] = r.F32();
+		s.vPos[0] = r.F32(); s.vPos[1] = r.F32(); s.vPos[2] = r.F32();
+
+		if (r.Bad() || s.iNode >= m.nNodes)
+			return false;
+	}
+
+	return !r.Bad();
+}
+
+
+// ChildModels and AnimBindings, read together because AnimBindings holds one count and array
+// per child model. The child's own bind pose in ChildModels is skipped, because Jupiter takes
+// it from the child's file.
+static bool abcv12_ParseChildren(const uint8 *pData, uint32 len, ABCV12Model &m)
+{
+	const uint32 offC = abc_FindSection(pData, len, "ChildModels");
+	if (offC == 0xFFFFFFFF)
+		return false;
+
+	CABCReader r(pData, len);
+	r.SeekTo(offC);
+
+	const uint32 nChildren = r.U32();
+	// Jupiter requires at least the model itself and caps at MAX_CHILD_MODELS
+	if (r.Bad() || nChildren == 0 || nChildren > MAX_CHILD_MODELS)
+		return false;
+
+	LT_MEM_TRACK_ALLOC(m.pChildren = new ABCV12Child[nChildren], LT_MEM_TYPE_MODEL);
+	if (!m.pChildren)
+		return false;
+	memset(m.pChildren, 0, sizeof(ABCV12Child) * nChildren);
+	m.nChildren = nChildren;
+
+	for (uint32 i = 0; i < nChildren; i++)
+	{
+		if (i > 0)
+			r.Str(m.pChildren[i].szName, sizeof(m.pChildren[i].szName));
+		r.U32();                          // Build number
+		r.Skip(28 * m.nNodes);            // The child's own bind pose
+		if (r.Bad())
+			return false;
+	}
+
+	// The bindings
+	const uint32 offB = abc_FindSection(pData, len, "AnimBindings");
+	if (offB == 0xFFFFFFFF)
+		return false;
+
+	r.SeekTo(offB);
+
+	for (uint32 i = 0; i < nChildren; i++)
+	{
+		ABCV12Child &c = m.pChildren[i];
+
+		const uint32 n = r.U32();
+		if (r.Bad() || n > 65535)
+			return false;
+		if (!n)
+			continue;
+
+		LT_MEM_TRACK_ALLOC(c.pBindings = new ABCV12Binding[n], LT_MEM_TYPE_MODEL);
+		if (!c.pBindings)
+			return false;
+		memset(c.pBindings, 0, sizeof(ABCV12Binding) * n);
+		c.nBindings = n;
+
+		for (uint32 j = 0; j < n; j++)
+		{
+			ABCV12Binding &b = c.pBindings[j];
+			r.Str(b.szName, sizeof(b.szName));
+			b.vDims[0]  = r.F32(); b.vDims[1]  = r.F32(); b.vDims[2]  = r.F32();
+			b.vTrans[0] = r.F32(); b.vTrans[1] = r.F32(); b.vTrans[2] = r.F32();
+		}
+		if (r.Bad())
+			return false;
+	}
+
+	return !r.Bad();
+}
+
+
+// True for an ABC v12-family image. v6 has a "Geometry" section and v12 a "Pieces" section
+static bool abcv12_IsV12Image(const uint8 *pData, uint32 len)
+{
+	return abc_FindSection(pData, len, "Pieces") != 0xFFFFFFFF;
+}
+
+
 // Entry points
 
 bool abc_IsABCFilename(const char *pFilename)
@@ -1779,6 +3360,32 @@ LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSi
 
 	LTRESULT dResult = LT_INVALIDDATA;
 
+	if (abcv12_IsV12Image(pFile, len))
+	{
+		ABCV12Model model;
+		ABCV12Accum acc;
+		memset(&acc, 0, sizeof(acc));
+
+		if (abcv12_ParseHeader(pFile, len, model) &&
+		    abcv12_ParseNodes(pFile, len, model) &&
+		    abcv12_ParsePieces(pFile, len, model, acc) &&
+		    abcv12_ParseAnims(pFile, len, model) &&
+		    abcv12_ParseSockets(pFile, len, model) &&
+		    abcv12_ParseChildren(pFile, len, model))
+		{
+			abcv12_ResolveMorph(model);
+			CLTBWriter w;
+			if (abcv12_WriteLTB(model, w))
+			{
+				*ppImage = w.Detach(pImageSize);
+				dResult = LT_OK;
+			}
+		}
+
+		delete[] pFile;
+		return dResult;
+	}
+
 	{
 		ABCModel model;
 
@@ -1797,6 +3404,61 @@ LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSi
 				*ppImage = w.Detach(pImageSize);
 				dResult = LT_OK;
 			}
+		}
+	}
+
+	delete[] pFile;
+	return dResult;
+}
+
+
+LTRESULT abc_CheckV12(ILTStream *pStream, ABCV12Stats *pStats)
+{
+	if (!pStream || !pStats)
+		return LT_INVALIDPARAMS;
+
+	memset(pStats, 0, sizeof(*pStats));
+
+	uint32 len = 0;
+	if (pStream->GetLen(&len) != LT_OK || len == 0)
+		return LT_INVALIDDATA;
+
+	uint8 *pFile = LTNULL;
+	LT_MEM_TRACK_ALLOC(pFile = new uint8[len], LT_MEM_TYPE_MODEL);
+	if (!pFile)
+		return LT_OUTOFMEMORY;
+
+	if (pStream->SeekTo(0) != LT_OK || pStream->Read(pFile, len) != LT_OK)
+	{
+		delete[] pFile;
+		return LT_INVALIDDATA;
+	}
+
+	LTRESULT dResult = LT_INVALIDDATA;
+
+	if (abcv12_IsV12Image(pFile, len))
+	{
+		ABCV12Model model;
+		ABCV12Accum acc;
+		memset(&acc, 0, sizeof(acc));
+
+		if (abcv12_ParseHeader(pFile, len, model) &&
+		    abcv12_ParseNodes(pFile, len, model) &&
+		    abcv12_ParsePieces(pFile, len, model, acc))
+		{
+			pStats->nOK          = acc.nOK;
+			pStats->nOff         = acc.nOff;
+			pStats->nOutOfRange  = acc.nOutOfRange;
+			pStats->nDegenerate  = acc.nDegenerate;
+			pStats->nOverCap     = acc.nOverCap;
+			pStats->nMaxWeights  = acc.nMaxWeights;
+			pStats->nZeroWeight  = acc.nZeroWeight;
+			pStats->nVerts       = acc.nOK + acc.nOff + acc.nOutOfRange +
+			                       acc.nDegenerate;
+			pStats->nPieces      = model.nPieces;
+			pStats->nNodes       = model.nNodes;
+			pStats->nVersion     = model.nVersion;
+			dResult = LT_OK;
 		}
 	}
 

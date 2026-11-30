@@ -74,7 +74,27 @@ private:
 // True if the filename ends in .abc (case-insensitive).
 bool abc_IsABCFilename(const char *pFilename);
 
-// Reads an ABC v6 model and produces the equivalent LTB image
+// What abc_CheckV12 reports, counted over vertices in every LOD of every piece
+struct ABCV12Stats
+{
+	uint32  nVerts;         // Vertices examined
+	uint32  nOK;            // Reconstructed from their own weights
+	uint32  nOff;           // Missed the tolerance
+	uint32  nOutOfRange;    // A weight named a node that doesn't exist
+	uint32  nDegenerate;    // Accumulated w was zero
+	uint32  nOverCap;       // More weights than Jupiter can blend
+	uint32  nMaxWeights;    // Most weights on any one vertex
+	uint32  nZeroWeight;    // v13 vertices with no weight (morph models), bound to node 0
+	uint32  nPieces;
+	uint32  nNodes;
+	uint32  nVersion;
+};
+
+// Parses an ABC v12-family model and checks each vertex against the skinning identity.
+// A test entry point that builds no LTB. Returns LT_INVALIDDATA if the image is not v12 or does not parse.
+LTRESULT abc_CheckV12(ILTStream *pStream, ABCV12Stats *pStats);
+
+// Reads an ABC v6 or v9-v13 model and produces the equivalent LTB image
 LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize);
 
 #endif  // __MODEL_ABC_H__
