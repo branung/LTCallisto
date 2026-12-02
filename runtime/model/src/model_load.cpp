@@ -776,14 +776,21 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 	// The stream owns and frees the image
 	CModelABCStream abcStream;
 
-	if (pFilename && abc_IsABCFilename(pFilename) && pRequest->m_pFile)
+	// So is an LT 2.5 licensee's .ltb, a section container of ABC v13 sections.
+	// It has the same extension as Jupiter's own LTB, so it is recognized by its content.
+	const bool bSectionedLTB = pFilename && pRequest->m_pFile &&
+	                           !abc_IsABCFilename(pFilename) &&
+	                           abc_IsSectionedLTB(pRequest->m_pFile);
+
+	if (pFilename && (abc_IsABCFilename(pFilename) || bSectionedLTB) && pRequest->m_pFile)
 	{
 		uint8 *pImage = LTNULL;
 		uint32 nImageSize = 0;
 
 		if (abc_BuildLTBImage(pRequest->m_pFile, &pImage, &nImageSize) != LT_OK)
 		{
-			setLoadErrorMsg(" unable to read LithTech 1.0 .abc model.\n");
+			setLoadErrorMsg(bSectionedLTB ? " unable to read sectioned (LT 2.5) .ltb model.\n"
+			                              : " unable to read LithTech 1.0 .abc model.\n");
 			return LT_INVALIDFILE;
 		}
 		abcStream.Init(pImage, nImageSize);

@@ -1787,6 +1787,7 @@ struct ABCV12LOD
 	uint32      nVerts, nTris;
 	ABCV12Vert *pVerts;
 	ABCV12Tri  *pTris;
+	uint16      nSkinPlus1; // 1 + this LOD's skin index, or 0 to use the piece's nMaterial. Only a compiled Die Hard piece sets it, and every LOD gets LOD 0's because retail draws them all with LOD 0's skin.
 };
 
 struct ABCV12Piece
@@ -1796,9 +1797,7 @@ struct ABCV12Piece
 	ABCV12LOD  *pLODs;
 	uint32      nLODs;
 	uint32      nVertsAllLODs;   // Every LOD's vertices, which sizes a v13 morph track
-	// 1 + the node whose v13 morph track animates this piece when it is emitted as a
-	// vertex-animated mesh (abcv12_ResolveMorph), else 0
-	uint32      nVANodePlus1;
+	uint32      nVANodePlus1; // 1 + the node whose v13 morph track animates this piece when it is emitted as a vertex-animated mesh (abcv12_ResolveMorph), else 0
 };
 
 struct ABCV12Node
@@ -2412,6 +2411,258 @@ static bool abcv12_ParsePieces(const uint8 *pData, uint32 len, ABCV12Model &m,
 	}
 
 	return !r.Bad();
+}
+
+
+// Die Hard: Nakatomi Plaza's compiled pieces.
+//
+// Die Hard ships every model as a section container: an "LTBHeader" section holding the
+// 20-byte LTB_Header, then Header, Pieces, Nodes, ChildModels, Animation, Sockets and
+// AnimBindings. Type 4 files (LTB_ABC_MODEL_FILE) are ABC v13 throughout. In type 1 files
+// (LTB_D3D_MODEL_FILE) every section but Pieces is still ABC v13, and the pieces hold the
+// renderer's own mesh records, so they are read here into the same model as any v13 one.
+//
+// For each piece: its name, then per LOD a u32 render object type and a mesh record. A record
+// is its u32 byte size, then a 0x60-byte material whose first skin slot (at 0x44) is the skin
+// index, then by type:
+//   4 rigid:    u32 verts, u32 tris, two u32s, u32 bone effector (the node every vertex follows).
+//   5 skeletal: u32 verts, u32 tris, u32 max bones per triangle, u32 max bones per vertex, u8
+//               matrix palette flag. With the flag, u32 min and max bone, and each vertex carries
+//               four bone indices; without it, the bones come from bone sets after the indices.
+//   6 and 7:    vertex-animated and null. Die Hard has none, so they are refused.
+// A vertex is its position, n-1 blend weights (the last is 1 minus their sum), the four index
+// bytes on the palette path, then the normal. The UVs follow as a stream of their own, one float
+// pair per vertex, then u16 triangle indices, then on the direct path a u32 count of 12-byte bone
+// sets (u16 first vertex, u16 vertex count, u8 bones[4], u32 first index). Palette indices name
+// nodes directly. Positions are in model space, as v12's are.
+static bool abcdh_IsD3DImage(const uint8 *pData, uint32 len)
+{
+	const uint32 off = abc_FindSection(pData, len, "LTBHeader");
+	return off != 0xFFFFFFFF && off < len && pData[off] == LTB_D3D_MODEL_FILE;
+}
+
+static bool abcdh_ParsePieces(const uint8 *pData, uint32 len, ABCV12Model &m,
+                              ABCV12Accum &acc)
+{
+	const uint32 off = abc_FindSection(pData, len, "Pieces");
+	if (off == 0xFFFFFFFF)
+		return false;
+
+	CABCReader r(pData, len);
+	r.SeekTo(off);
+
+	const uint32 nPieces = r.U32();
+	if (r.Bad() || nPieces > 1024)
+		return false;
+	if (nPieces == 0)
+		return true;
+
+	LT_MEM_TRACK_ALLOC(m.pPieces = new ABCV12Piece[nPieces], LT_MEM_TYPE_MODEL);
+	if (!m.pPieces)
+		return false;
+	memset(m.pPieces, 0, sizeof(ABCV12Piece) * nPieces);
+	m.nPieces = nPieces;
+
+	for (uint32 p = 0; p < nPieces; p++)
+	{
+		ABCV12Piece &pc = m.pPieces[p];
+		r.Str(pc.szName, sizeof(pc.szName));
+		if (r.Bad())
+			return false;
+
+		LT_MEM_TRACK_ALLOC(pc.pLODs = new ABCV12LOD[m.nLODCount], LT_MEM_TYPE_MODEL);
+		if (!pc.pLODs)
+			return false;
+		memset(pc.pLODs, 0, sizeof(ABCV12LOD) * m.nLODCount);
+		pc.nLODs = m.nLODCount;
+
+		for (uint32 lod = 0; lod < m.nLODCount; lod++)
+		{
+			ABCV12LOD &L = pc.pLODs[lod];
+
+			const uint32 nType  = r.U32();
+			const uint32 nSize  = r.U32();
+			const uint32 nStart = r.Pos();
+			if (r.Bad() || nSize > len - nStart)
+				return false;
+
+			r.Skip(0x44);
+			const int32 iSkin = (int32)r.U32();
+			r.Skip(0x60 - 0x48);
+			// Every LOD draws with LOD 0's skin
+			if (lod == 0)
+			{
+				L.nSkinPlus1 = (uint16)((iSkin >= 0 && iSkin < MAX_MODEL_TEXTURES) ? iSkin + 1 : 1);
+				pc.nMaterial = (uint16)(L.nSkinPlus1 - 1);
+			}
+			else
+			{
+				L.nSkinPlus1 = pc.pLODs[0].nSkinPlus1;
+			}
+
+			uint32 nVerts = 0, nTris = 0, nBlend = 0, iEffector = 0;
+			bool bIndexed = false;
+			if (nType == 4)
+			{
+				nVerts = r.U32();
+				nTris  = r.U32();
+				r.U32();
+				r.U32();
+				iEffector = r.U32();
+				if (iEffector >= m.nNodes)
+					return false;
+			}
+			else if (nType == 5)
+			{
+				nVerts = r.U32();
+				nTris  = r.U32();
+				const uint32 nPerTri  = r.U32();
+				const uint32 nPerVert = r.U32();
+				bIndexed = r.U8() != 0;
+				if (bIndexed)
+				{
+					r.U32();                          // min bone
+					r.U32();                          // max bone
+					if (nPerVert < 2 || nPerVert > 4)
+						return false;
+					nBlend = nPerVert - 1;
+				}
+				else
+				{
+					nBlend = (nPerTri >= 2 && nPerTri <= 4) ? nPerTri - 1 : 0;
+				}
+			}
+			else
+			{
+				return false;
+			}
+
+			if (r.Bad() || nVerts > ABC_MAX_VERTS || nTris > ABC_MAX_TRIS)
+				return false;
+
+			const uint32 nStride = 24 + nBlend * 4 + (bIndexed ? 4 : 0);
+			const uint8 *pV   = r.Raw(nVerts * nStride);
+			const uint8 *pUV  = r.Raw(nVerts * 8);
+			const uint8 *pIdx = r.Raw(nTris * 6);
+			const uint8 *pSets = LTNULL;
+			uint32 nSets = 0;
+			if (nType == 5 && !bIndexed)
+			{
+				nSets = r.U32();
+				if (nSets > ABC_MAX_VERTS)
+					return false;
+				pSets = r.Raw(nSets * 12);
+			}
+			if (r.Bad() || r.Pos() != nStart + nSize)
+				return false;
+
+			pc.nVertsAllLODs += nVerts;
+			if (nVerts)
+			{
+				LT_MEM_TRACK_ALLOC(L.pVerts = new ABCV12Vert[nVerts], LT_MEM_TYPE_MODEL);
+				if (!L.pVerts)
+					return false;
+				L.nVerts = nVerts;
+			}
+			if (nTris)
+			{
+				LT_MEM_TRACK_ALLOC(L.pTris = new ABCV12Tri[nTris], LT_MEM_TYPE_MODEL);
+				if (!L.pTris)
+					return false;
+				L.nTris = nTris;
+			}
+
+			uint32 iSet = 0;
+			for (uint32 i = 0; i < nVerts; i++)
+			{
+				const uint8 *q = pV + i * nStride;
+				float vPos[3], vNrm[3], aBlend[3];
+				memcpy(vPos, q, 12);
+				memcpy(aBlend, q + 12, nBlend * 4);
+				memcpy(vNrm, q + 12 + nBlend * 4 + (bIndexed ? 4 : 0), 12);
+
+				ABCV12Weight aW[ABC_V12_MAX_WEIGHTS];
+				uint32 nW = 0;
+				if (nType == 4)
+				{
+					aW[0].iNode = iEffector;
+					aW[0].fBias = 1.0f;
+					nW = 1;
+				}
+				else
+				{
+					const uint8 *pBones;
+					if (bIndexed)
+					{
+						pBones = q + 12 + nBlend * 4;
+					}
+					else
+					{
+						// The sets are contiguous and in vertex order
+						while (iSet < nSets &&
+						       i >= (uint32)*(const uint16 *)(pSets + iSet * 12) +
+						            *(const uint16 *)(pSets + iSet * 12 + 2))
+							iSet++;
+						if (iSet >= nSets || i < *(const uint16 *)(pSets + iSet * 12))
+							return false;
+						pBones = pSets + iSet * 12 + 4;
+					}
+
+					float fRest = 1.0f;
+					for (uint32 k = 0; k <= nBlend; k++)
+					{
+						const float f = (k < nBlend) ? aBlend[k] : fRest;
+						if (k < nBlend)
+							fRest -= aBlend[k];
+						if (pBones[k] == 0xFF)
+							continue;
+						if (pBones[k] >= m.nNodes)
+							return false;
+						aW[nW].iNode = pBones[k];
+						aW[nW].fBias = f;
+						nW++;
+					}
+					if (nW == 0)
+					{
+						aW[0].iNode = 0;
+						aW[0].fBias = 1.0f;
+						nW = 1;
+					}
+				}
+
+				ABCV12Vert &v = L.pVerts[i];
+				memcpy(v.vPos, vPos, sizeof(vPos));
+				memcpy(v.vNormal, vNrm, sizeof(vNrm));
+				v.nLODBlendVert = 0;
+				abcv12_Truncate(aW, nW, v);
+				acc.nOK++;
+			}
+
+			for (uint32 t = 0; t < nTris; t++)
+			{
+				for (uint32 c = 0; c < 3; c++)
+				{
+					const uint16 iV = *(const uint16 *)(pIdx + (t * 3 + c) * 2);
+					if (iV >= nVerts)
+						return false;
+					float uv[2];
+					memcpy(uv, pUV + iV * 8, 8);
+					L.pTris[t].idx[c] = iV;
+					L.pTris[t].u[c] = uv[0];
+					L.pTris[t].v[c] = uv[1];
+				}
+			}
+		}
+	}
+
+	return !r.Bad();
+}
+
+static bool abcv12_ParseAnyPieces(const uint8 *pData, uint32 len, ABCV12Model &m,
+                                  ABCV12Accum &acc)
+{
+	return abcdh_IsD3DImage(pData, len) ? abcdh_ParsePieces(pData, len, m, acc)
+	                                    : abcv12_ParsePieces(pData, len, m, acc);
 }
 
 
@@ -3046,13 +3297,14 @@ static bool abcv12_WriteLTB(const ABCV12Model &m, CLTBWriter &w)
 
 		// The piece's material index is its skin index: m_iTextures[n] indexes the instance's
 		// m_pSkins[] directly, so NOLF's two-skin characters drew the head with the body's skin
-		// when this was 0. Clamped to the skin array
-		int32 iSkin = (int32)pc.nMaterial;
-		if (iSkin < 0 || iSkin >= MAX_MODEL_TEXTURES)
-			iSkin = 0;
-
+		// when this was 0. A compiled Die Hard piece names it per LOD. Clamped to the skin array.
 		for (uint32 l = 0; l < pc.nLODs; l++)
 		{
+			int32 iSkin = pc.pLODs[l].nSkinPlus1 ? (int32)pc.pLODs[l].nSkinPlus1 - 1
+			                                     : (int32)pc.nMaterial;
+			if (iSkin < 0 || iSkin >= MAX_MODEL_TEXTURES)
+				iSkin = 0;
+
 			w.U32(1);                    // m_nNumTextures
 			w.I32(iSkin); w.I32(0); w.I32(0); w.I32(0);
 			w.I32(0);                    // m_iRenderStyle
@@ -3335,6 +3587,21 @@ bool abc_IsABCFilename(const char *pFilename)
 }
 
 
+bool abc_IsSectionedLTB(ILTStream *pStream)
+{
+	if (!pStream)
+		return false;
+
+	uint32 pos = 0;
+	pStream->GetPos(&pos);
+	uint8 a[11];
+	const bool bYes = pStream->SeekTo(0) == LT_OK && pStream->Read(a, sizeof(a)) == LT_OK &&
+	                  a[0] == 9 && a[1] == 0 && memcmp(a + 2, "LTBHeader", 9) == 0;
+	pStream->SeekTo(pos);
+	return bYes;
+}
+
+
 LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize)
 {
 	*ppImage = LTNULL;
@@ -3368,7 +3635,7 @@ LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSi
 
 		if (abcv12_ParseHeader(pFile, len, model) &&
 		    abcv12_ParseNodes(pFile, len, model) &&
-		    abcv12_ParsePieces(pFile, len, model, acc) &&
+		    abcv12_ParseAnyPieces(pFile, len, model, acc) &&
 		    abcv12_ParseAnims(pFile, len, model) &&
 		    abcv12_ParseSockets(pFile, len, model) &&
 		    abcv12_ParseChildren(pFile, len, model))
@@ -3444,7 +3711,7 @@ LTRESULT abc_CheckV12(ILTStream *pStream, ABCV12Stats *pStats)
 
 		if (abcv12_ParseHeader(pFile, len, model) &&
 		    abcv12_ParseNodes(pFile, len, model) &&
-		    abcv12_ParsePieces(pFile, len, model, acc))
+		    abcv12_ParseAnyPieces(pFile, len, model, acc))
 		{
 			pStats->nOK          = acc.nOK;
 			pStats->nOff         = acc.nOff;

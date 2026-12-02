@@ -74,6 +74,10 @@ private:
 // True if the filename ends in .abc (case-insensitive).
 bool abc_IsABCFilename(const char *pFilename);
 
+// True if the stream begins with an "LTBHeader" section, the LTB container Die Hard and the
+// other LT 2.5 licensees ship, which abc_BuildLTBImage reads. The stream's position is restored.
+bool abc_IsSectionedLTB(ILTStream *pStream);
+
 // What abc_CheckV12 reports, counted over vertices in every LOD of every piece
 struct ABCV12Stats
 {
@@ -94,7 +98,7 @@ struct ABCV12Stats
 // A test entry point that builds no LTB. Returns LT_INVALIDDATA if the image is not v12 or does not parse.
 LTRESULT abc_CheckV12(ILTStream *pStream, ABCV12Stats *pStats);
 
-// Reads an ABC v6 or v9-v13 model and produces the equivalent LTB image
+// Reads an ABC v6 or v9-v13 model, or a sectioned LT 2.5 .ltb, and produces the equivalent LTB image
 LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize);
 
 #endif  // __MODEL_ABC_H__
