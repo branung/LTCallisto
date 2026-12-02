@@ -457,7 +457,12 @@ void trk_ScanToKeyFrame(LTAnimTracker *pTracker, uint32 msDelta, bool bProcessKe
 
 	if(pTracker->m_CurKey >= (iEndKey+1) && (pTracker->m_Flags & AT_LOOPING))
 	{
-		pTracker->m_TimeRef.m_Cur.m_Time %= endTime;
+		// Some MM9 models loop an animation whose keys are all at 0 ms. 
+		// It is held at 0 - as a one key animation is - instead of dividing by zero.
+		if (endTime)
+			pTracker->m_TimeRef.m_Cur.m_Time %= endTime;
+		else
+			pTracker->m_TimeRef.m_Cur.m_Time = 0;
 		pTracker->m_CurKey = 0;
 	}
 

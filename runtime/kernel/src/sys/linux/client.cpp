@@ -68,8 +68,14 @@ static bool StartClient(ClientGlob *pGlob)
     resTree.push_back("SOUND.REZ");
 
     // The -rez archives from the command line, as on Windows. LT1 games pass theirs this way
-    for (uint32 i = 0; i + 1 < command_line_args->Argc() && resTree.size() < MAX_RESTREES; i++) {
+    for (uint32 i = 0; i + 1 < command_line_args->Argc(); i++) {
         if (strcasecmp(command_line_args->Argv(i), "-rez") == 0) {
+            // A dropped tree otherwise shows up later as a missing file, not a missing archive
+            if (resTree.size() >= MAX_RESTREES) {
+                DebugOut("-rez %s: dropped, more than %u resource trees\n",
+                         command_line_args->Argv(i + 1), (unsigned)MAX_RESTREES);
+                continue;
+            }
             resTree.push_back(command_line_args->Argv(i + 1));
         }
     }

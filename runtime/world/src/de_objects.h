@@ -521,7 +521,8 @@ public:
 	// if a pointer to model is going to be kept for long, add-ref please.
     Model*              GetModelDB()                            { return m_AnimTracker.GetModel(); }
 
-    bool                IsPieceHidden(uint32 index) const       { ASSERT(index < MAX_PIECES_PER_MODEL); return !!(m_HiddenPieces[index / 32] & (1 << (index % 32))); }
+    // A piece past the mask, from a model loaded under LT2_5ModelPieces, is never hidden
+    bool                IsPieceHidden(uint32 index) const       { return index < MAX_PIECES_PER_MODEL && !!(m_HiddenPieces[index / 32] & (1 << (index % 32))); }
 
     // Hidden skeleton nodes
     // The ABC loader emits one bone set per node

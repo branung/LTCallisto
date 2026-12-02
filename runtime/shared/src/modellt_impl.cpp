@@ -324,6 +324,10 @@ LTRESULT ILTModel::SetPieceHideStatus(HOBJECT pObj, HMODELPIECE hPiece, bool bHi
     CHECK_PARAMS2(pObj && pObj->m_ObjectType == OT_MODEL);
     pInst = ToModel(pObj);
 
+    // A piece past the mask, from a model loaded under LT2_5ModelPieces, is refused
+    if (hPiece >= MAX_PIECES_PER_MODEL)
+        ERR(1, LT_INVALIDPARAMS);
+
     bHidden = !!bHidden;
     if (bHidden == pInst->IsPieceHidden(hPiece))
     {

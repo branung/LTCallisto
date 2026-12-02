@@ -105,8 +105,14 @@ static bool StartClient(ClientGlob *pGlob)
 
     // Additional rez trees and directories from the command line
 	// Note: '-rez' passed after the others overrides the base game data
-    for (uint32 i = 0; i + 1 < command_line_args->Argc() && nResTrees < MAX_RESTREES; i++) {
+    for (uint32 i = 0; i + 1 < command_line_args->Argc(); i++) {
         if (stricmp(command_line_args->Argv(i), "-rez") == 0) {
+            // A dropped tree otherwise shows up later as a missing file, not a missing archive
+            if (nResTrees >= MAX_RESTREES) {
+                DebugOut("-rez %s: dropped, more than %u resource trees\n",
+                         command_line_args->Argv(i + 1), (unsigned)MAX_RESTREES);
+                continue;
+            }
             resTrees[nResTrees++] = command_line_args->Argv(i + 1);
         }
     }

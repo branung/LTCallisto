@@ -916,7 +916,9 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 	// go to pieces section of bin.
 	file >> nPieces;
 
-	if(nPieces > MAX_PIECES_PER_MODEL)
+	// LT2_5ModelPieces: LT 2.5 loads a model of any size. Pieces past the hide mask draw and cannot be hidden.
+	extern int32 g_bLT2_5ModelPieces;
+	if(nPieces > MAX_PIECES_PER_MODEL && !g_bLT2_5ModelPieces)
 	{
 		char szBuf[256];
 		sprintf(szBuf, "Error loading model %s: model pieces exceeds %d\n", pFilename, MAX_PIECES_PER_MODEL);
