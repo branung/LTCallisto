@@ -24,6 +24,9 @@ define_holder(IClientShell, i_client_shell);
 #include <algorithm>
 #include "lt1_vars.h"
 
+extern int32 g_bLT2ModelBlend;
+extern int32 g_bLT2ModelEnvMap;
+
 
 
 //---------------------------------------------------------------------------------
@@ -225,6 +228,53 @@ static bool HandleReallyCloseEnvMapPanning(ModelInstance* pInstance, CD3DRenderS
 // SQueuedPiece
 //---------------------------------------------------------------------------------
 
+// LT2's chrome frame. LT2 samples the chrome with LT1's scale and pan, but takes the normal as the
+// camera's rotation applied to the model's own normal, so the chrome holds still as the object turns.
+// D3D's normal has been turned by the object, so its rotation R is undone:
+//     ordinary      L = V R^T V^T
+//     really close  L = V R^T
+// A model with a NormalRef follows its mesh instead, L = I. The matrix is laid out for D3D's row
+// vectors, 3x3 only because the view carries the camera's translation.
+static void SetLT2EnvMapTextureTransform(ModelInstance* pInstance, bool bReallyClose, bool bNormalRef)
+{
+	const float fEnvScale = (g_CV_EnvScale.m_Val != 0.0f) ? (float)g_CV_EnvScale.m_Val : 1.0f;
+	const float S  = 0.5f / fEnvScale;
+	const float Ou = 0.5f + (float)g_CV_EnvPanSpeed.m_Val * g_ViewParams.m_Pos.x;
+	const float Ov = 0.5f + (float)g_CV_EnvPanSpeed.m_Val * g_ViewParams.m_Pos.z;
+
+	float L[3][3] = { {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f} };
+	if (!bNormalRef)
+	{
+		LTMatrix mRot;
+		pInstance->m_Rotation.ConvertToMatrix(mRot);
+		const LTMatrix& V = g_ViewParams.m_mView;
+
+		float VRt[3][3];		// V * R^T
+		for (int i = 0; i < 3; ++i)
+			for (int j = 0; j < 3; ++j)
+				VRt[i][j] = V.m[i][0] * mRot.m[j][0] + V.m[i][1] * mRot.m[j][1] + V.m[i][2] * mRot.m[j][2];
+
+		for (int i = 0; i < 3; ++i)
+			for (int j = 0; j < 3; ++j)
+				L[i][j] = bReallyClose
+					? VRt[i][j]
+					: VRt[i][0] * V.m[j][0] + VRt[i][1] * V.m[j][1] + VRt[i][2] * V.m[j][2];		// * V^T
+	}
+
+	D3DMATRIX M;
+	memset(&M, 0, sizeof(M));
+	float* m = (float*)&M;
+	for (int i = 0; i < 3; ++i)
+	{
+		m[i * 4 + 0] = L[0][i] * S;
+		m[i * 4 + 1] = L[1][i] * S;
+	}
+	m[12] = Ou;
+	m[13] = Ov;
+	m[15] = 1.0f;
+	PD3DDEVICE->SetTransform(D3DTS_TEXTURE0, &M);
+}
+
 CRenderModelPieceList::SQueuedPiece::SQueuedPiece()
 {
 	//nothing really needs to be initialized...so don't for performance
@@ -332,6 +382,8 @@ void CRenderModelPieceList::QueuePiece(ModelInstance* pInstance, ModelPiece* pPi
 	Info.m_pInstance			= pInstance;
 	Info.m_pTransforms			= pTransforms;
 	Info.m_pHookData			= pHookData;
+	Info.m_bLT2EnvFrame			= false;
+	Info.m_bNormalRef			= false;
 
 	//get the appropriate render style (or the backup one if none exists)
 	Info.m_pRenderStyle			= NULL;
@@ -365,7 +417,10 @@ void CRenderModelPieceList::QueuePiece(ModelInstance* pInstance, ModelPiece* pPi
 	}
 
 	// LT1's model environment map, with LT1's gate: EnvMapAll or the model's FLAG2_ENVMAP, EnvMapEnable, and a loaded texture.
-	if ((g_CV_EnvMapAll.m_Val || (pInstance->m_Flags2 & FLAG2_ENVMAP)) &&
+	// LT2's gate is the same with the flag in its first flags word's bit 5, which Jupiter names FLAG_ENVIRONMENTMAPONLY
+	// and reads nowhere else, so under LT2ModelEnvMap that bit means chrome too.
+	if ((g_CV_EnvMapAll.m_Val || (pInstance->m_Flags2 & FLAG2_ENVMAP) ||
+	     (g_bLT2ModelEnvMap && (pInstance->m_Flags & FLAG_ENVIRONMENTMAPONLY))) &&
 	    g_CV_EnvMapEnable.m_Val &&
 	    bTexture &&
 	    (pPiece->m_nNumTextures < MAX_PIECE_TEXTURES) &&
@@ -376,6 +431,10 @@ void CRenderModelPieceList::QueuePiece(ModelInstance* pInstance, ModelPiece* pPi
 	{
 		Info.m_TextureList[MAX_PIECE_TEXTURES - 1] = g_pSceneDesc->m_pEnvMapTexture;
 		Info.m_pRenderStyle = g_RenderStateMgr.GetEnvMapRenderStyle(Info.m_bReallyClose);
+
+		// LT2's frame, set per piece at draw time. The style's own matrix stays LT1's.
+		Info.m_bLT2EnvFrame	= g_bLT2ModelEnvMap != 0;
+		Info.m_bNormalRef	= pInstance->GetModelDB() && pInstance->GetModelDB()->m_bNormalRef;
 	}
 
 	//alright, the info is complete, put it on the list
@@ -498,10 +557,13 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 
 		// The alpha above only shows if the style blends.
 		// In LT1, alpha alone made a model translucent,
-		// so under LT1ObjectColor a non-blending, single pass render style blends and skips Z writes for this object
+		// so under LT1ObjectColor a non-blending, single pass render style blends and skips Z writes for this object.
+		// LT2 has the same rule, and LT2ModelBlend applies it without LT1's object color.
 		RenderPassOp OriginalRenderPass;
 		bool bOverrodeBlend = false;
-		if (g_bLT1ObjectColor && fAlpha < 0.99f &&
+		bool bOverrodeFogColor = false;
+		uint32 nOldFogColor = 0;
+		if ((g_bLT1ObjectColor || g_bLT2ModelBlend) && fAlpha < 0.99f &&
 			pCurrRenderStyle->GetRenderPassCount() == 1 &&
 			pCurrRenderStyle->GetRenderPass(0, &OriginalRenderPass) &&
 			OriginalRenderPass.BlendMode == RENDERSTYLE_NOBLEND)
@@ -519,6 +581,17 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 
 			OverrideRenderPass.ZBufferMode = RENDERSTYLE_ZRO;
 			bOverrodeBlend = pCurrRenderStyle->SetRenderPass(0, OverrideRenderPass);
+
+			// LT2 also forces the fog color, black for an additive object and white for a multiply one,
+			// so a distant additive beam does not brighten. It is put back after this object's pieces.
+			if (bOverrodeBlend && g_bLT2ModelBlend &&
+				(nFlags2 & (FLAG2_ADDITIVE | FLAG2_MULTIPLY)))
+			{
+				PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, (DWORD *)&nOldFogColor);
+				PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR,
+					(nFlags2 & FLAG2_ADDITIVE) ? 0u : 0xFFFFFFFFu);
+				bOverrodeFogColor = true;
+			}
 		}
 
 		RSD3DOptions rsD3DOptions;
@@ -749,6 +822,11 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 						IncFrameStat(eFS_ModelRender_ScaleSets, 1);
 					}
 
+					// LT2's chrome frame replaces the shared style's matrix for pass 0, the chrome.
+					// It is set last so nothing before the draw can put the style's matrix back.
+					if (nCurrPass == 0 && Piece.m_bLT2EnvFrame)
+						SetLT2EnvMapTextureTransform(Piece.m_pInstance, Piece.m_bReallyClose, Piece.m_bNormalRef);
+
 					//ok, we can finally render our piece
 					RenderModelPiece(Piece.m_pRenderPiece, Piece.m_pInstance, Piece.m_pTransforms, pCurrRenderStyle, nCurrPass);
 
@@ -779,6 +857,10 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 		if (bOverrodeBlend)
 		{
 			pCurrRenderStyle->SetRenderPass(0, OriginalRenderPass);
+		}
+		if (bOverrodeFogColor)
+		{
+			PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, nOldFogColor);
 		}
 
 	}

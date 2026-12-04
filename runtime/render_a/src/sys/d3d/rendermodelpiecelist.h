@@ -53,6 +53,11 @@ private:
 		//whether or not this is a really close piece
 		bool					m_bReallyClose;
 
+		// LT2's chrome frame, and whether the model resolved a NormalRef. Read per piece at draw
+		// time, because every chrome model shares the env-map render style.
+		bool					m_bLT2EnvFrame;
+		bool					m_bNormalRef;
+
 		//the priority of this piece
 		uint8					m_nRenderPriority;
 

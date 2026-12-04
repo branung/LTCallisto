@@ -12,14 +12,22 @@
 
 	Under LT1SpriteFlags FLAG_GLOWSPRITE and FLAG_SPRITEBIAS are sent too, as LT1's mask sent a sprite's glow and bias.
 	Shogo's level flares carry both
+
+	LT2's mask also carried bits 2 and 5, FLAG_SPRITEBIAS and FLAG_ENVIRONMENTMAP, so under LT2SpriteBias and
+	LT2ModelEnvMap a sprite biased or a model chromed on the server is on the client too.
 */
 
 #include "ltbasedefs.h"
 #include "lt1_vars.h"
 
+extern int32 g_bLT2ModelEnvMap;
+extern int32 g_bLT2SpriteBias;
+
 inline uint32 ClientFlagMask()
 {
 	return (uint32)CLIENT_FLAGMASK
+		| (g_bLT2ModelEnvMap ? (uint32)FLAG_ENVIRONMENTMAPONLY : 0u)
+		| (g_bLT2SpriteBias ? (uint32)FLAG_SPRITEBIAS : 0u)
 		| (g_bLT1AnimTransition ? (uint32)FLAG_ANIMTRANSITION : 0u)
 		| (g_bLT1SpriteFlags ? (uint32)(FLAG_GLOWSPRITE | FLAG_SPRITEBIAS) : 0u);
 }

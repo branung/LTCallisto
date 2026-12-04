@@ -2141,6 +2141,10 @@ DECompat maps LT1's FLAG_ENVIRONMENTMAP onto this bit.
     //! Only read at full alpha, as LT1's was.
    FLAG2_LT1MODELTINT		=		(1<<12),
 
+    //! LT2's FLAG2_CHROMAKEY, whose own bit is Jupiter's FLAG2_ADDITIVE. An opaque model that carries it
+    //! is alpha-tested, GREATER against its skin's AlphaRef or 0. Only read under LT2ModelChromaKey.
+   FLAG2_LT2CHROMAKEY		=		(1<<13),
+
 };
 
 /*!

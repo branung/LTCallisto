@@ -193,6 +193,28 @@ int32	g_bLT2_5ObjectLights = 0;
 // AVP2's power loader has 68. Both sides.
 int32	g_bLT2_5ModelPieces = 0;
 
+// A model with no render style of its own is alpha-tested by its skin's AlphaRef, as a world surface is.
+// Without it NOLF's masked foliage draws as solid quads.
+int32	g_bLT2ModelAlphaRef = 0;
+
+// An opaque model carrying FLAG2_LT2CHROMAKEY is drawn after the other solid models, alpha-tested GREATER
+// against its skin's AlphaRef or 0, as LT2 draws AVP2's aliens
+int32	g_bLT2ModelChromaKey = 0;
+
+// A model with an object alpha below 1 blends, FLAG2_ADDITIVE or FLAG2_MULTIPLY choosing the factors and the
+// fog color. LT1ObjectColor's blend without LT1's object color.
+int32	g_bLT2ModelBlend = 0;
+
+// A translucent WorldModel whose polygon 0 is SURF_ADDITIVE is drawn ONE/ONE with the fog color 0, as LT2 draws it
+int32	g_bLT2WorldModelAdditive = 0;
+
+// FLAG_SPRITEBIAS biases a FLAG_REALLYCLOSE sprite too, as LT2's does, and is sent to clients. Set on both client and server.
+int32	g_bLT2SpriteBias = 0;
+
+// A model whose first flags word carries bit 5, LT2's FLAG_ENVIRONMENTMAP, gets the chrome pass in LT2's frame,
+// and the bit is sent to clients. Set on both client and server.
+int32	g_bLT2ModelEnvMap = 0;
+
 // A world surface whose texture is a sprite (.spr) takes the sprite's frame 0 at load - as LT2's loader does - instead of trying the file as a DTX
 int32	g_bLT2SurfaceSprite = 0;
 
@@ -524,6 +546,12 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2_5ObjectLights", &g_bLT2_5ObjectLights),
 	EV_LONG("LT2_5ModelPieces", &g_bLT2_5ModelPieces),
 	EV_LONG("LT2SurfaceSprite", &g_bLT2SurfaceSprite),
+	EV_LONG("LT2ModelAlphaRef", &g_bLT2ModelAlphaRef),
+	EV_LONG("LT2ModelChromaKey", &g_bLT2ModelChromaKey),
+	EV_LONG("LT2ModelBlend", &g_bLT2ModelBlend),
+	EV_LONG("LT2WorldModelAdditive", &g_bLT2WorldModelAdditive),
+	EV_LONG("LT2SpriteBias", &g_bLT2SpriteBias),
+	EV_LONG("LT2ModelEnvMap", &g_bLT2ModelEnvMap),
 	EV_LONG("FullLightScale", &g_CV_FullLightScale),
 	EV_LONG("ForceClear", &g_CV_ForceClear),
 	EV_LONG("ModelTransitionMS", &g_CV_ModelTransitionMS),

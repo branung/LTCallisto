@@ -99,6 +99,9 @@ public:
 	void				SetBumpEnvMapMatrix(uint32 BumpEnvMapStage);
 	CD3DRenderStyle*	GetBackupRenderStyle()												{ return m_pBackupRenderStyle; }
 
+	// LT2's chroma-key model pass: while it is set, a backup-style piece is alpha-tested
+	void				SetLT2ChromaKeyPass(bool bOn)										{ m_bLT2ChromaKeyPass = bOn; }
+
 	// LT1's model environment map
 	CD3DRenderStyle*	GetEnvMapRenderStyle(bool bReallyClose);
 // NOTE: The texture list needs to change to be device independent...
@@ -108,6 +111,7 @@ private:
 	CD3DRenderStyle*	m_pBackupRenderStyle;
 	CD3DRenderStyle*	m_pEnvMapRenderStyle;	// World models
 	CD3DRenderStyle*	m_pEnvMapRenderStyleRC;	// FLAG_REALLYCLOSE models
+	bool				m_bLT2ChromaKeyPass;
 
 	// Current State...
 	D3DMATRIX			m_World[MAX_WORLDMATRIX];

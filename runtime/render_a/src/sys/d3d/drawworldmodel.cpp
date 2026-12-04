@@ -107,11 +107,33 @@ void d3d_DrawSolidWorldModel(const ViewParams& Params, LTObject *pObj)
 		PD3DDEVICE->SetRenderState(D3DRS_CULLMODE, nOldCull);
 }
 
+// Is polygon 0 SURF_ADDITIVE? LT2 draws such a translucent WorldModel ONE/ONE with the fog color 0.
+static bool d3d_IsLT2AdditiveWorldModel(const LTObject *pObj)
+{
+	const WorldModelInstance *pInstance = (const WorldModelInstance*)pObj;
+	const WorldBsp *pBsp = pInstance->GetOriginalBsp();
+	if (!pBsp || !pBsp->m_nPolies || !pBsp->m_Polies || !pBsp->m_Polies[0])
+		return false;
+
+	const Surface *pSurface = pBsp->m_Polies[0]->GetSurface();
+	return pSurface && ((pSurface->GetFlags() & SURF_ADDITIVE) != 0);
+}
+
 static void d3d_DrawTranslucentWorldModel(const ViewParams& Params, LTObject *pObj)
 {
 	CountAdder cTicks_WorldModel(g_pSceneDesc->m_pTicks_Render_WorldModels);
 
-	if(pObj->m_Flags2 & FLAG2_ADDITIVE)
+	extern int32 g_bLT2WorldModelAdditive;
+	if (g_bLT2WorldModelAdditive && d3d_IsLT2AdditiveWorldModel(pObj))
+	{
+		// LT2's factors, not the FLAG2_ADDITIVE branch's SRCALPHA/ONE below
+		StateSet ssSrcBlend(D3DRS_SRCBLEND, D3DBLEND_ONE);
+		StateSet ssDestBlend(D3DRS_DESTBLEND, D3DBLEND_ONE);
+		StateSet ssFogAddBlend(D3DRS_FOGCOLOR, 0);
+
+		d3d_DrawSolidWorldModel(Params, pObj);
+	}
+	else if(pObj->m_Flags2 & FLAG2_ADDITIVE)
 	{
 		//we are an additive world model, we need to set the blend mode to be such
 		//and render

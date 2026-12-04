@@ -9,6 +9,8 @@
 #include "common_draw.h"
 #include "renderstylelookuptables.h"
 
+extern int32 g_bLT2ModelAlphaRef;
+
 // EXTERNS
 //extern uint32 g_CurFrameCode;				// Current Frame Code (Frame Number)...
 
@@ -143,6 +145,7 @@ void CD3DRenderStateMgr::Reset()
 	m_pBackupRenderStyle		= nullptr;
 	m_pEnvMapRenderStyle		= nullptr;
 	m_pEnvMapRenderStyleRC		= nullptr;
+	m_bLT2ChromaKeyPass			= false;
 
 	for (uint32 l = 0; l < MAX_D3DLIGHTS; ++l) {
 		m_bLightEnable[l]		= false; }
@@ -167,7 +170,41 @@ bool CD3DRenderStateMgr::SetRenderStyleTextures(CD3DRenderStyle* pRenderStyle, u
 		}
 	}
 
-	PD3DDEVICE->SetRenderState(D3DRS_ALPHAREF,(uint32)RenderPass.AlphaRef);
+	// A piece on the backup style brought no style of its own, which is every LT1 and LT2 model.
+	// Under the LT2 knobs it takes its alpha test from its skin's AlphaRef, which d3d_SetTexture
+	// has just read, and a game that authored styles is never affected.
+	uint32 nAlphaRef = (uint32)RenderPass.AlphaRef;
+	if ((m_bLT2ChromaKeyPass || g_bLT2ModelAlphaRef) && (pRenderStyle == m_pBackupRenderStyle) &&
+		(RenderPass.AlphaTestMode == RENDERSTYLE_NOALPHATEST))
+	{
+		uint32 nTexAlphaRef = ALPHAREF_NONE;
+		if (pTextureList && pTextureList[0] && pTextureList[0]->m_pRenderData)
+			nTexAlphaRef = ((RTexture*)pTextureList[0]->m_pRenderData)->m_AlphaRef;
+
+		if (m_bLT2ChromaKeyPass)
+		{
+			// LT 2.5's chroma-key bracket: the test is on, GREATER against the skin's reference
+			// or 0, which cuts exactly the alpha-0 texels
+			nAlphaRef = (nTexAlphaRef != ALPHAREF_NONE) ? nTexAlphaRef : 0;
+			PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+			PD3DDEVICE->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
+		}
+		else if (nTexAlphaRef != ALPHAREF_NONE)
+		{
+			// GREATER, as LT2's model test and the world path both are
+			nAlphaRef = nTexAlphaRef;
+			PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+			PD3DDEVICE->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
+		}
+		else
+		{
+			// Backup-style pieces share one style, so a piece with no reference turns off what
+			// the piece before it turned on
+			PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+		}
+	}
+
+	PD3DDEVICE->SetRenderState(D3DRS_ALPHAREF, nAlphaRef);
 
 	//success
 	return true;

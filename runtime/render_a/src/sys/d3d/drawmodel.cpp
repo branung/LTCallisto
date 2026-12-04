@@ -9,6 +9,11 @@
 #include "rendermodelinfolist.h"
 #include "screenglowmgr.h"
 #include "lt1modelshadow.h"
+#include "d3d_renderstatemgr.h"
+
+#include <algorithm>
+
+extern int32 g_bLT2ModelChromaKey;
 
 // ---------------------------------------------------------------- //
 // External functions.
@@ -62,18 +67,59 @@ void d3d_ProcessModel(LTObject *pObject)
 	}
 }
 
-void d3d_DrawSolidModels(const ViewParams& Params)
+static bool d3d_IsNotLT2ChromaKey(const LTObject *pObject)
 {
-	BaseObjectSet *pSet = &d3d_GetVisibleSet()->m_SolidModels;
-	if(pSet->IsEmpty())
-		return;
+	return (pObject->m_Flags2 & FLAG2_LT2CHROMAKEY) == 0;
+}
 
+static void d3d_DrawSolidModelSet(const ViewParams& Params, BaseObjectSet *pSet)
+{
 	pSet->Draw(Params, d3d_QueueModel);
 
 	CRenderModelPieceList::GetSingleton().RenderPieceList(1.0f);
 
 	// LT1 draws each model's shadow right after the model
 	d3d_DrawLT1ModelShadows(Params, pSet);
+}
+
+void d3d_DrawSolidModels(const ViewParams& Params)
+{
+	BaseObjectSet *pSet = &d3d_GetVisibleSet()->m_SolidModels;
+	if(pSet->IsEmpty())
+		return;
+
+	if (!g_bLT2ModelChromaKey)
+	{
+		d3d_DrawSolidModelSet(Params, pSet);
+		return;
+	}
+
+	// LT 2.5 draws its chroma-key models after the other solid models, with the alpha test on.
+	// They stay in the solid set for its other readers and are moved to its end and drawn second.
+	LTObject **pBegin = pSet->m_pObjects;
+	const uint32 nAll = pSet->m_nObjects;
+	LTObject **pSplit = std::stable_partition(pBegin, pBegin + nAll, d3d_IsNotLT2ChromaKey);
+	const uint32 nPlain = (uint32)(pSplit - pBegin);
+
+	if (nPlain)
+	{
+		pSet->m_nObjects = nPlain;
+		d3d_DrawSolidModelSet(Params, pSet);
+	}
+
+	if (nPlain < nAll)
+	{
+		// The tail is moved to the front so the set can draw it. Nothing reads the order afterwards.
+		std::rotate(pBegin, pSplit, pBegin + nAll);
+		pSet->m_nObjects = nAll - nPlain;
+
+		g_RenderStateMgr.SetLT2ChromaKeyPass(true);
+		d3d_DrawSolidModelSet(Params, pSet);
+		g_RenderStateMgr.SetLT2ChromaKeyPass(false);
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+	}
+
+	pSet->m_nObjects = nAll;
 }
 
 void d3d_DrawGlowModels(const ViewParams& Params)
