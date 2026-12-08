@@ -118,6 +118,10 @@ LTRESULT input_GetManager(InputMgr **pMgr);
 void input_SaveBindings(FILE *fp);
 void input_sdl2_SaveBindings(FILE *fp);
 
+// The game controller's presses for the menus, as virtual-key codes
+void input_sdl2_PadMenuKeys(bool bMenuMode, uint32 *pDowns, int nMaxDowns, int *pnDowns,
+	uint32 *pUps, int nMaxUps, int *pnUps);
+
 #endif  // __INPUT_H__
 
 

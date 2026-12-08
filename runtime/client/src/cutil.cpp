@@ -40,6 +40,7 @@ define_holder(IClientFileMgr, client_file_mgr);
 
 //IClientShell game client shell object.
 #include "iclientshell.h"
+#include "sysinput.h"
 #include "lt1_vars.h"
 static IClientShell *i_client_shell;
 define_holder(IClientShell, i_client_shell);
@@ -156,6 +157,22 @@ static uint32 cutil_ShellKey(int nScancode)
 	return g_bLT1VirtualKeys ? sdl2_keycode_to_vkey(key) : (uint32)key;
 }
 
+// The pad's menu keys are virtual-key codes, so a Jupiter shell gets the SDL
+// keycodes for the arrows. Enter and Escape are the same in both.
+static uint32 cutil_PadShellKey(uint32 nVKey)
+{
+	if (g_bLT1VirtualKeys)
+		return nVKey;
+	switch (nVKey)
+	{
+	case 0x25: return (uint32)SDLK_LEFT;
+	case 0x26: return (uint32)SDLK_UP;
+	case 0x27: return (uint32)SDLK_RIGHT;
+	case 0x28: return (uint32)SDLK_DOWN;
+	}
+	return nVKey;
+}
+
 void CClientMgr::ForwardMessagesToScript()
 {
 	int i;
@@ -173,6 +190,17 @@ void CClientMgr::ForwardMessagesToScript()
 				i_client_shell->OnKeyUp(cutil_ShellKey(i));
 			}
 		}
+
+		// A game controller in the menus, delivered as key presses and never
+		// as held keys so a menu press cannot reach the bindings.
+        // "In a menu" is input switched off, which every game does while a menu is up.
+		uint32 aPadDowns[16], aPadUps[16];
+		int nPadDowns = 0, nPadUps = 0;
+		input_sdl2_PadMenuKeys(!m_bInputState, aPadDowns, 16, &nPadDowns, aPadUps, 16, &nPadUps);
+		for (i = 0; i < nPadDowns; i++)
+			i_client_shell->OnKeyDown(cutil_PadShellKey(aPadDowns[i]), 0);
+		for (i = 0; i < nPadUps; i++)
+			i_client_shell->OnKeyUp(cutil_PadShellKey(aPadUps[i]));
 		dsi_ClearKeyDowns();
 		dsi_ClearKeyUps();
 	}

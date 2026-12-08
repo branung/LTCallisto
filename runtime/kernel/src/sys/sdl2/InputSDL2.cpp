@@ -8,6 +8,7 @@
 #include "linuxdsys.h"
 #endif
 #include "sdl2_scancode_to_dinput.h"
+#include "concommand.h"
 #include <algorithm>
 #include <string>
 #include <unordered_map>
@@ -38,6 +39,8 @@ struct ISAction
 struct ISBinding
 {
 	char m_deviceName[32];
+	// The trigger name the binding was made with, reported as strRealName
+	char m_realName[INPUTNAME_LEN];
 	float m_ranges[2];
 	SDL2Key *m_pKey;
 	ISAction *m_pAction;
@@ -214,12 +217,407 @@ static int SDLScanCodeToKeyNum(SDL_Scancode sc)
 	return scanCodeToKeyNum[idx];
 }
 
+/*
+    Game controllers
+
+    This backend is the only input manager on every platform, so a game
+    controller is read here through SDL's game-controller layer, which gives
+    every Xbox, PlayStation and Switch pad the same layout and handles
+    plugging in and out.
+
+    It is presented the way DirectInput presented an Xbox pad, so the 1998
+    joystick code, menus and config files work unchanged:
+
+      - one device, "##joystick", also named "Joystick 1" and "##gamepad",
+        which exists whether or not a pad is plugged in, so bindings survive
+        unplugging and a pad plugged in mid-game starts working;
+      - DirectInput's object names: X-axis and Y-axis for the left stick,
+        Rx-axis and Ry-axis for the right, Z-axis for both triggers together,
+        Button 0..9 in XInput order (A B X Y LB RB Back Start LS RS), each
+        trigger alone, the guide button and the D-pad as buttons, and the
+        D-pad as POV 0;
+      - DirectInput's numbers: axes run 0..65535 centered at 32768, a POV
+        reads hundredths of a degree and 65535 at rest, rangescale maps an
+        axis as input_ScaleTrigger does, a range given high to low is
+        swapped, and an action whose code is -10000 or below adds the axis
+        into a console variable of its own name, reset every frame.
+
+    The D-pad, left stick, A, B and Start also drive the menus as key
+    presses; see input_sdl2_PadMenuKeys.
+*/
+#define SPECIAL_PAD_FIRST	-51000		// pad object i is SPECIAL_PAD_FIRST - i
+#define PAD_AXIS_MAX		65535.0f
+#define PAD_POV_CENTERED	65535.0f
+
+enum EPadKind { PADKIND_AXIS, PADKIND_TRIGGER, PADKIND_BUTTON, PADKIND_POV };
+
+enum
+{
+	PAD_LX, PAD_LY, PAD_Z, PAD_RX, PAD_RY, PAD_LT, PAD_RT,
+	PAD_A, PAD_B, PAD_X, PAD_Y, PAD_LB, PAD_RB, PAD_BACK, PAD_START, PAD_LS, PAD_RS,
+	PAD_GUIDE, PAD_MISC, PAD_DUP, PAD_DDOWN, PAD_DLEFT, PAD_DRIGHT,
+	PAD_POV,
+	PAD_NUM
+};
+
+struct PadObject
+{
+	const char	*m_pNames[5];		// [0] is the name reported and saved
+	uint32		m_nControlType;
+	EPadKind	m_eKind;
+	int			m_nSDL;				// SDL_GameControllerAxis / Button, or -1
+};
+
+static const PadObject g_PadObjects[PAD_NUM] =
+{
+	{ { "X-axis", "X Axis", "LeftX" },						CONTROLTYPE_XAXIS,	PADKIND_AXIS,	 SDL_CONTROLLER_AXIS_LEFTX },
+	{ { "Y-axis", "Y Axis", "LeftY" },						CONTROLTYPE_YAXIS,	PADKIND_AXIS,	 SDL_CONTROLLER_AXIS_LEFTY },
+	{ { "Z-axis", "Z Axis" },								CONTROLTYPE_ZAXIS,	PADKIND_AXIS,	 -1 },
+	{ { "Rx-axis", "X Rotation", "U-axis", "RightX" },		CONTROLTYPE_RXAXIS,	PADKIND_AXIS,	 SDL_CONTROLLER_AXIS_RIGHTX },
+	{ { "Ry-axis", "Y Rotation", "V-axis", "RightY" },		CONTROLTYPE_RYAXIS,	PADKIND_AXIS,	 SDL_CONTROLLER_AXIS_RIGHTY },
+	{ { "Left Trigger", "LT" },								CONTROLTYPE_SLIDER,	PADKIND_TRIGGER, SDL_CONTROLLER_AXIS_TRIGGERLEFT },
+	{ { "Right Trigger", "RT" },							CONTROLTYPE_SLIDER,	PADKIND_TRIGGER, SDL_CONTROLLER_AXIS_TRIGGERRIGHT },
+	{ { "Button 0", "A Button" },							CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_A },
+	{ { "Button 1", "B Button" },							CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_B },
+	{ { "Button 2", "X Button" },							CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_X },
+	{ { "Button 3", "Y Button" },							CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_Y },
+	{ { "Button 4", "Left Shoulder", "LB" },				CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_LEFTSHOULDER },
+	{ { "Button 5", "Right Shoulder", "RB" },				CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_RIGHTSHOULDER },
+	{ { "Button 6", "Back" },								CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_BACK },
+	{ { "Button 7", "Start" },								CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_START },
+	{ { "Button 8", "Left Stick" },							CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_LEFTSTICK },
+	{ { "Button 9", "Right Stick" },						CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_RIGHTSTICK },
+	{ { "Button 10", "Guide" },								CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_GUIDE },
+	{ { "Button 11", "Misc" },								CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 -1 },
+	{ { "Button 12", "DPad Up" },							CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_DPAD_UP },
+	{ { "Button 13", "DPad Down" },							CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_DPAD_DOWN },
+	{ { "Button 14", "DPad Left" },							CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_DPAD_LEFT },
+	{ { "Button 15", "DPad Right" },						CONTROLTYPE_BUTTON,	PADKIND_BUTTON,	 SDL_CONTROLLER_BUTTON_DPAD_RIGHT },
+	{ { "POV 0", "Hat Switch", "D-Pad" },					CONTROLTYPE_POV,	PADKIND_POV,	 -1 },
+};
+
+// The binding table's handle on each pad object.  m_Scale is the "scale"
+// half of DirectInput's trigger scaling; the range scale is below.
+static SDL2Key g_PadKeys[PAD_NUM];
+
+// DirectInput's per-trigger range scale for an axis whose data runs
+// 0..65535.  The values are kept as given so they can be saved.
+struct PadRangeScale
+{
+	bool	m_bSet;
+	float	m_fMin, m_fMax, m_fPreCenter;
+	float	m_fMult, m_fOffset;
+	float	m_fMultLo, m_fOffsetLo, m_fMultHi, m_fOffsetHi, m_fCenter;
+};
+static PadRangeScale g_PadRange[PAD_NUM];
+
+static ConsoleState		*g_pPadConsole = LTNULL;
+static SDL_GameController *g_pPad = LTNULL;
+static float			g_PadRaw[PAD_NUM];		// this frame, in DirectInput units
+static bool				g_bPadLatched = false;	// buttons held across a menu exit
+static bool				g_bPadTracking = false;
+static float			g_PadTrackPrev[PAD_NUM];
+
+extern int32 g_CV_JoystickDisable;
+
+static int input_sdl2_PadIndex(const SDL2Key *pKey)
+{
+	if (pKey < &g_PadKeys[0] || pKey >= &g_PadKeys[PAD_NUM])
+		return -1;
+	return (int)(pKey - &g_PadKeys[0]);
+}
+
+static bool input_sdl2_IsPadDevice(const char *pDeviceName)
+{
+	return pDeviceName && stricmp(pDeviceName, "##joystick") == 0;
+}
+
+static SDL2Key* input_sdl2_FindPadKey(const char *pName)
+{
+	if (!pName)
+		return LTNULL;
+	if (pName[0] == '#' && pName[1] == '#')
+		pName += 2;
+
+	for (int i = 0; i < PAD_NUM; ++i)
+	{
+		for (int n = 0; n < 5 && g_PadObjects[i].m_pNames[n]; ++n)
+		{
+			if (stricmp(pName, g_PadObjects[i].m_pNames[n]) == 0)
+				return &g_PadKeys[i];
+		}
+	}
+
+	// "##pov 0", the hat's DirectInput index name
+	if (strnicmp(pName, "pov", 3) == 0)
+		return &g_PadKeys[PAD_POV];
+
+	return LTNULL;
+}
+
+static void input_sdl2_PadSetRange(int i, float fMin, float fMax, float fPreCenter)
+{
+	// input_ScaleTrigger with a data range of 0..65535
+	PadRangeScale &r = g_PadRange[i];
+	const float fDataMin = 0.0f, fDataMax = PAD_AXIS_MAX;
+
+	r.m_bSet = true;
+	r.m_fMin = fMin;
+	r.m_fMax = fMax;
+	r.m_fPreCenter = fPreCenter;
+
+	r.m_fMult = (fMin - fMax) / (fDataMin - fDataMax);
+	r.m_fOffset = fMin - (r.m_fMult * fDataMin);
+
+	if (fPreCenter != 0.0f)
+	{
+		float fDataCenter = ((fDataMax - fDataMin) / 2.0f) + fDataMin + fPreCenter;
+		float fRangeCenter = ((fMax - fMin) / 2.0f) + fMin;
+
+		float fHi = fDataCenter - fDataMax;
+		r.m_fMultHi = (fHi != 0.0f) ? (fRangeCenter - fMax) / fHi : 1.0f;
+		r.m_fOffsetHi = fRangeCenter - (r.m_fMultHi * fDataCenter);
+
+		float fLo = fDataMin - fDataCenter;
+		r.m_fMultLo = (fLo != 0.0f) ? (fMin - fRangeCenter) / fLo : 1.0f;
+		r.m_fOffsetLo = fMin - (r.m_fMultLo * fDataMin);
+
+		r.m_fCenter = fDataCenter;
+	}
+}
+
+// A pad object's value as DirectInput would have handed it to a binding
+static float input_sdl2_PadValue(int i)
+{
+	float v = g_PadRaw[i];
+	const PadObject &obj = g_PadObjects[i];
+
+	if (obj.m_eKind == PADKIND_AXIS || obj.m_eKind == PADKIND_TRIGGER)
+	{
+		v = LTCLAMP(v, 0.0f, PAD_AXIS_MAX);
+		const PadRangeScale &r = g_PadRange[i];
+		if (r.m_bSet)
+		{
+			if (r.m_fPreCenter != 0.0f)
+				v = (v <= r.m_fCenter) ? r.m_fOffsetLo + r.m_fMultLo * v : r.m_fOffsetHi + r.m_fMultHi * v;
+			else
+				v = r.m_fOffset + r.m_fMult * v;
+		}
+	}
+	if (obj.m_eKind != PADKIND_POV)
+		v *= g_PadKeys[i].m_Scale;
+	return v;
+}
+
+static bool input_sdl2_PadButtonHeld(int i)
+{
+	const PadObject &obj = g_PadObjects[i];
+	if (obj.m_eKind == PADKIND_BUTTON)
+		return g_PadRaw[i] != 0.0f;
+	if (obj.m_eKind == PADKIND_TRIGGER)
+		return g_PadRaw[i] > PAD_AXIS_MAX * 0.25f;
+	return false;
+}
+
+static void input_sdl2_PadInitKeys()
+{
+	for (int i = 0; i < PAD_NUM; ++i)
+	{
+		g_PadKeys[i].m_pName = g_PadObjects[i].m_pNames[0];
+		g_PadKeys[i].key = (SDL_Keycode)(SPECIAL_PAD_FIRST - i);
+		g_PadKeys[i].m_Scale = 1.0f;
+		memset(&g_PadRange[i], 0, sizeof(g_PadRange[i]));
+	}
+}
+
+static const char* input_sdl2_PadVar(const char *pName)
+{
+	if (!g_pPadConsole)
+		return LTNULL;
+	LTCommandVar *pVar = cc_FindConsoleVar(g_pPadConsole, pName);
+	return (pVar && pVar->pStringVal) ? pVar->pStringVal : LTNULL;
+}
+
+// One controller's values for every pad object but the hat, in DirectInput units
+static void input_sdl2_PadRead(SDL_GameController *pPad, float *pRaw)
+{
+	for (int i = 0; i < PAD_NUM; ++i)
+	{
+		const PadObject &obj = g_PadObjects[i];
+		switch (obj.m_eKind)
+		{
+		case PADKIND_AXIS:
+			if (obj.m_nSDL >= 0)
+			{
+				pRaw[i] = (float)SDL_GameControllerGetAxis(pPad, (SDL_GameControllerAxis)obj.m_nSDL) + 32768.0f;
+			}
+			else
+			{
+				// DirectInput's Z for an XInput pad: the left trigger above the
+				// center, the right one below it.
+				float fLT = (float)SDL_GameControllerGetAxis(pPad, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+				float fRT = (float)SDL_GameControllerGetAxis(pPad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+				pRaw[i] = 32768.0f + (fLT - fRT);
+			}
+			break;
+		case PADKIND_TRIGGER:
+			pRaw[i] = (float)SDL_GameControllerGetAxis(pPad, (SDL_GameControllerAxis)obj.m_nSDL) * 2.0f;
+			break;
+		case PADKIND_BUTTON:
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+			if (obj.m_nSDL < 0)
+			{
+				pRaw[i] = SDL_GameControllerGetButton(pPad, SDL_CONTROLLER_BUTTON_MISC1) ? 1.0f : 0.0f;
+				break;
+			}
+#else
+			if (obj.m_nSDL < 0) { pRaw[i] = 0.0f; break; }
+#endif
+			pRaw[i] = SDL_GameControllerGetButton(pPad, (SDL_GameControllerButton)obj.m_nSDL) ? 1.0f : 0.0f;
+			break;
+		case PADKIND_POV:
+			break;
+		}
+	}
+}
+
+// Opens the first game controller, closes one that went away, and reads this
+// frame's values into g_PadRaw.  Answers whether a pad is there.
+static bool input_sdl2_PadPoll()
+{
+	// No pad before input is initialized, so -noinput never reads one
+	if (!g_pPadConsole)
+		return false;
+
+	if (g_CV_JoystickDisable)
+	{
+		if (g_pPad)
+		{
+			SDL_GameControllerClose(g_pPad);
+			g_pPad = LTNULL;
+		}
+		return false;
+	}
+
+	if (g_pPad && !SDL_GameControllerGetAttached(g_pPad))
+	{
+		dsi_ConsolePrint("Gamepad: %s disconnected", SDL_GameControllerName(g_pPad) ? SDL_GameControllerName(g_pPad) : "controller");
+		SDL_GameControllerClose(g_pPad);
+		g_pPad = LTNULL;
+	}
+
+	if (!g_pPad)
+	{
+		// Throttled because SDL's device scan is not free
+		static uint32 s_nNextScanMS = 0;
+		uint32 nNow = SDL_GetTicks();
+		if (nNow >= s_nNextScanMS)
+		{
+			s_nNextScanMS = nNow + 1000;
+			for (int i = 0; i < SDL_NumJoysticks(); ++i)
+			{
+				if (!SDL_IsGameController(i))
+					continue;
+				g_pPad = SDL_GameControllerOpen(i);
+				if (g_pPad)
+				{
+					dsi_ConsolePrint("Gamepad: %s connected", SDL_GameControllerName(g_pPad) ? SDL_GameControllerName(g_pPad) : "controller");
+					break;
+				}
+			}
+		}
+		if (!g_pPad)
+			return false;
+	}
+
+	input_sdl2_PadRead(g_pPad, g_PadRaw);
+
+	// The hat, from the D-pad buttons: 0 up, 9000 right, 18000 down, 27000
+	// left, the diagonals between, 65535 at rest
+	{
+		int x = (g_PadRaw[PAD_DRIGHT] != 0.0f) - (g_PadRaw[PAD_DLEFT] != 0.0f);
+		int y = (g_PadRaw[PAD_DDOWN] != 0.0f) - (g_PadRaw[PAD_DUP] != 0.0f);
+		static const float kPov[3][3] =
+		{
+			{ 31500.0f,  0.0f,             4500.0f },		// up-left, up, up-right
+			{ 27000.0f,  PAD_POV_CENTERED, 9000.0f },		// left, rest, right
+			{ 22500.0f, 18000.0f,         13500.0f },		// down-left, down, down-right
+		};
+		g_PadRaw[PAD_POV] = kPov[y + 1][x + 1];
+	}
+
+	if (g_bPadLatched)
+	{
+		bool bAny = false;
+		for (int i = 0; i < PAD_NUM; ++i)
+			bAny = bAny || input_sdl2_PadButtonHeld(i);
+		if (!bAny)
+			g_bPadLatched = false;
+	}
+
+	return true;
+}
+
+// One pad binding's contribution to a frame, by DirectInput's rules for an
+// absolute axis, a push button and a POV
+static void input_sdl2_PadBinding(ISBinding *pBinding, int iPad, uint8 *pActionsOn,
+	float axisOffsets[3], std::unordered_map<ISAction*, float> &convars)
+{
+	const PadObject &obj = g_PadObjects[iPad];
+	int nCode = pBinding->m_pAction->m_Code;
+
+	// A button still held from the menu press that closed the menu does not
+	// reach the game until it is let go
+	if (g_bPadLatched && (obj.m_eKind == PADKIND_BUTTON || obj.m_eKind == PADKIND_TRIGGER))
+		return;
+
+	float v = input_sdl2_PadValue(iPad);
+	bool bRange = pBinding->m_ranges[0] != 0.0f || pBinding->m_ranges[1] != 0.0f;
+
+	if (obj.m_eKind == PADKIND_BUTTON)
+	{
+		if (nCode >= 0 && g_PadRaw[iPad] != 0.0f)
+			pActionsOn[nCode] |= 1;
+		return;
+	}
+
+	// A trigger alone bound with no range is a button, on past a quarter of
+	// its pull.  DirectInput never turns on a 0 to 0 range on an axis, and
+	// NOLF2 binds every control that way.  The triggers alone are this
+	// backend's own controls, so no 1998 config binds them.
+	if (obj.m_eKind == PADKIND_TRIGGER && !bRange && nCode >= 0)
+	{
+		if (g_PadRaw[iPad] > PAD_AXIS_MAX * 0.25f)
+			pActionsOn[nCode] |= 1;
+		return;
+	}
+
+	if (nCode <= -10000)
+	{
+		convars[pBinding->m_pAction] += v;
+		return;
+	}
+	if (nCode < 0)
+	{
+		if (obj.m_eKind != PADKIND_POV && nCode >= -3)
+			axisOffsets[-nCode - 1] += v;
+		return;
+	}
+	if (bRange && v >= pBinding->m_ranges[0] && v <= pBinding->m_ranges[1])
+		pActionsOn[nCode] |= 1;
+}
+
 SDL2Key* input_sdl2_FindKey(const char *pName, const char* deviceName, float rangelow, float rangehigh)
 {
 	uint32 i;
 	int testCode;
 	int dik;
 	SDL_Scancode scancode;
+
+	// The joystick's triggers are the pad's and never fall through to the
+	// keyboard and mouse names below, which would bind the mouse
+	if (input_sdl2_IsPadDevice(deviceName))
+		return input_sdl2_FindPadKey(pName);
 
 	if (stricmp(deviceName, "##mouse") == 0)
 	{
@@ -306,6 +704,9 @@ bool input_sdl2_init(InputMgr *pMgr, ConsoleState *pState)
 	}
 	g_click_state[0] = g_click_state[1] = 0;
 	g_mousewheel = 0;
+
+	g_pPadConsole = pState;
+	input_sdl2_PadInitKeys();
 	return true;
 }
 
@@ -319,6 +720,12 @@ void input_sdl2_term(InputMgr *pMgr)
 
 	g_sdl2_bindings.clear();
 	g_sdl2_actions.clear();
+
+	if (g_pPad)
+	{
+		SDL_GameControllerClose(g_pPad);
+		g_pPad = LTNULL;
+	}
 }
 
 bool input_sdl2_IsInitted(InputMgr *pMgr)
@@ -329,7 +736,8 @@ bool input_sdl2_IsInitted(InputMgr *pMgr)
 void input_sdl2_ListDevices(InputMgr *pMgr)
 {
 	dsi_ConsolePrint("SIMULATED INPUT ------------------");
-	dsi_ConsolePrint("Only devices are keyboard and mouse");
+	dsi_ConsolePrint("Devices: ##keyboard, ##mouse, ##joystick");
+	dsi_ConsolePrint("- ##joystick: %s", g_pPad && SDL_GameControllerName(g_pPad) ? SDL_GameControllerName(g_pPad) : "no game controller connected");
 }
 
 long input_sdl2_PlayJoystickEffect(InputMgr *pMgr, const char* strEffectName, float x, float y)
@@ -346,9 +754,33 @@ void input_sdl2_ReadInput(InputMgr *pMgr, uint8 *pActionsOn, float axisOffsets[3
 
 	axisOffsets[0] = axisOffsets[1] = axisOffsets[2] = 0.0f;
 
+	// The pad's console variable actions are written from zero every frame,
+	// so a stick let go reads 0
+	std::unordered_map<ISAction*, float> padConvars;
+	bool bPad = input_sdl2_PadPoll();
+
+	// PadConnected says whether a pad is attached now, because the joystick
+	// device is reported either way.  Never saved, and absent under -noinput.
+	static int s_nPadConnected = -1;
+	if (g_pPadConsole && (bPad ? 1 : 0) != s_nPadConnected)
+	{
+		s_nPadConnected = bPad ? 1 : 0;
+		cc_SetConsoleVariable(g_pPadConsole, "PadConnected", bPad ? "1" : "0");
+	}
+
 	for (auto &pBinding: g_sdl2_bindings)
 	{
 		float value = 0.0f;
+
+		int iPad = input_sdl2_PadIndex(pBinding->m_pKey);
+		if (iPad >= 0)
+		{
+			if (pBinding->m_pAction->m_Code <= -10000)
+				padConvars[pBinding->m_pAction] += 0.0f;
+			if (bPad)
+				input_sdl2_PadBinding(pBinding, iPad, pActionsOn, axisOffsets, padConvars);
+			continue;
+		}
 
 		switch(pBinding->m_pKey->key)
 		{
@@ -399,10 +831,21 @@ void input_sdl2_ReadInput(InputMgr *pMgr, uint8 *pActionsOn, float axisOffsets[3
 			axisOffsets[2] += value;
 			break;
 		default:
-			pActionsOn[pBinding->m_pAction->m_Code] |= (uint8)value;
+			// A code of -10000 or below names a console variable, not a slot
+			if (pBinding->m_pAction->m_Code >= 0)
+				pActionsOn[pBinding->m_pAction->m_Code] |= (uint8)value;
 			break;
 
 		}
+	}
+
+	for (auto &cv : padConvars)
+	{
+		if (!g_pPadConsole)
+			break;
+		char szValue[32];
+		LTSNPrintF(szValue, sizeof(szValue), "%f", (double)cv.second);
+		cc_SetConsoleVariable(g_pPadConsole, cv.first->m_Name, szValue);
 	}
 }
 
@@ -446,6 +889,12 @@ static const char *input_sdl2_CanonicalDeviceName(const char *pDeviceName)
 {
 	if (!pDeviceName)
 		return pDeviceName;
+
+	// The pad answers to every name a game has used for a joystick, including
+	// DirectInput's "Joystick 1" that LT1 configs bind
+	if (stricmp(pDeviceName, "##gamepad") == 0 || stricmp(pDeviceName, "gamepad") == 0 ||
+		strnicmp(pDeviceName, "joystick", 8) == 0)
+		return "##joystick";
 
 	// Already in the '##' spelling or a device this doesn't know
 	if (pDeviceName[0] == '#' && pDeviceName[1] == '#')
@@ -530,6 +979,15 @@ bool input_sdl2_AddBinding(InputMgr *pMgr,
 	SDL2Key *pKey = input_sdl2_FindKey(pTriggerName, pDeviceName, rangeLow, rangeHigh);
 	if(!pKey)
 		return false;
+
+	// DirectInput stores a pad range low to high, and LT1 configs write the
+	// negative half of an axis high to low
+	if (input_sdl2_PadIndex(pKey) >= 0 && rangeLow > rangeHigh)
+	{
+		float fSwap = rangeLow;
+		rangeLow = rangeHigh;
+		rangeHigh = fSwap;
+	}
     auto bind = std::find_if(g_sdl2_bindings.begin(),g_sdl2_bindings.end(),
 		[pAction, pDeviceName](auto b) { return (b->m_pAction == pAction && !stricmp(b->m_deviceName, pDeviceName)); }
 	);
@@ -553,6 +1011,7 @@ bool input_sdl2_AddBinding(InputMgr *pMgr,
 	pBinding->m_pKey = pKey;
 	pBinding->m_pAction = pAction;
 	strcpy(pBinding->m_deviceName, pDeviceName);
+	LTStrCpy(pBinding->m_realName, pTriggerName ? pTriggerName : "", sizeof(pBinding->m_realName));
 	pBinding->m_ranges[0] = rangeLow;
 	pBinding->m_ranges[1] = rangeHigh;
 
@@ -562,10 +1021,22 @@ bool input_sdl2_AddBinding(InputMgr *pMgr,
 
 bool input_sdl2_ScaleTrigger(InputMgr *pMgr, const char *pDeviceName, const char *pTriggerName, float scale, float fRangeScaleMin, float fRangeScaleMax, float fRangeScalePreCenterOffset )
 {
+	pDeviceName = input_sdl2_CanonicalDeviceName(pDeviceName);
 	SDL2Key *pKey = input_sdl2_FindKey(pTriggerName, pDeviceName, fRangeScaleMin, fRangeScaleMax);
 
 	if(pKey)
 	{
+		int iPad = input_sdl2_PadIndex(pKey);
+		if (iPad >= 0)
+		{
+			// As input_ScaleTrigger, the scale is clamped and a range of 0..0
+			// keeps the range scale the trigger already has
+			pKey->m_Scale = LTCLAMP(scale, -500.0f, 500.0f);
+			if ((fRangeScaleMin != 0.0f || fRangeScaleMax != 0.0f) &&
+				(g_PadObjects[iPad].m_eKind == PADKIND_AXIS || g_PadObjects[iPad].m_eKind == PADKIND_TRIGGER))
+				input_sdl2_PadSetRange(iPad, fRangeScaleMin, fRangeScaleMax, fRangeScalePreCenterOffset);
+			return true;
+		}
 		pKey->m_Scale = scale;
 		return true;
 	}
@@ -577,13 +1048,25 @@ bool input_sdl2_ScaleTrigger(InputMgr *pMgr, const char *pDeviceName, const char
 
 void make_keyboard_binding(DeviceBinding* pBinding, ISBinding *bind)
 {
+	LTStrCpy( pBinding->strRealName, bind->m_realName, sizeof(pBinding->strRealName) );
 	LTStrCpy( pBinding->strDeviceName, "Keyboard", sizeof(pBinding->strDeviceName) );
 	LTStrCpy( pBinding->strTriggerName, bind->m_pKey->m_pName, sizeof(pBinding->strTriggerName) );
 	pBinding->m_nObjectId = (uint32)bind->m_pKey->key;
 }
 
+void make_joystick_binding(DeviceBinding* pBinding, ISBinding *bind)
+{
+	LTStrCpy( pBinding->strRealName, bind->m_realName, sizeof(pBinding->strRealName) );
+	LTStrCpy( pBinding->strDeviceName, "##joystick", sizeof(pBinding->strDeviceName) );
+	LTStrCpy( pBinding->strTriggerName, bind->m_pKey->m_pName, sizeof(pBinding->strTriggerName) );
+	pBinding->m_nObjectId = (uint32)input_sdl2_PadIndex(bind->m_pKey);
+	pBinding->pActionHead->nRangeLow = bind->m_ranges[0];
+	pBinding->pActionHead->nRangeHigh = bind->m_ranges[1];
+}
+
 void make_mouse_binding(DeviceBinding* pBinding, ISBinding *bind)
 {
+	LTStrCpy( pBinding->strRealName, bind->m_realName, sizeof(pBinding->strRealName) );
 	LTStrCpy( pBinding->strDeviceName, "Mouse", sizeof(pBinding->strDeviceName) );
 	LTStrCpy( pBinding->strTriggerName, bind->m_pKey->m_pName, sizeof(pBinding->strTriggerName) );
 	switch (bind->m_pKey->key) {
@@ -613,6 +1096,12 @@ DeviceBinding* input_sdl2_GetDeviceBindings ( uint32 nDevice )
 {
 	DeviceBinding* pBindingsHead = nullptr;
 
+	// The keyboard, the mouse and the pad, which answers for both the joystick
+	// and the gamepad device types.  Any other device has no bindings.
+	bool bPadDevice = (nDevice == DEVICETYPE_JOYSTICK || nDevice == DEVICETYPE_GAMEPAD);
+	if (nDevice != DEVICETYPE_MOUSE && nDevice != DEVICETYPE_KEYBOARD && !bPadDevice)
+		return nullptr;
+
 	for (auto &cur_bind: g_sdl2_bindings)
 	{
 		if (nDevice == DEVICETYPE_MOUSE && stricmp(cur_bind->m_deviceName, "##mouse"))
@@ -620,6 +1109,10 @@ DeviceBinding* input_sdl2_GetDeviceBindings ( uint32 nDevice )
 			continue;
 		}
 		if (nDevice == DEVICETYPE_KEYBOARD && stricmp(cur_bind->m_deviceName, "##keyboard"))
+		{
+			continue;
+		}
+		if (bPadDevice && stricmp(cur_bind->m_deviceName, "##joystick"))
 		{
 			continue;
 		}
@@ -644,6 +1137,9 @@ DeviceBinding* input_sdl2_GetDeviceBindings ( uint32 nDevice )
 			break;
 		case DEVICETYPE_KEYBOARD:
 			 make_keyboard_binding(pBinding, cur_bind);
+			break;
+		default:
+			make_joystick_binding(pBinding, cur_bind);
 			break;
 		}
 
@@ -745,6 +1241,43 @@ void input_sdl2_SaveBindings(FILE *fp)
 			fprintf(fp, "scale \"##mouse\" \"##y-axis\" %f\n", g_Keys[i].m_Scale);
 		}
 	}
+
+	// The pad, one rangebind per trigger carrying every action because
+	// rangebind clears the trigger first, then the scales that were set
+	bool bPadHeader = false;
+	for (int iPad = 0; iPad < PAD_NUM; ++iPad)
+	{
+		char szLine[1024];
+		LTSNPrintF(szLine, sizeof(szLine), "rangebind \"##joystick\" \"%s\"", g_PadKeys[iPad].m_pName);
+		bool bAny = false;
+		for (auto &cur_bind : g_sdl2_bindings)
+		{
+			if (cur_bind->m_pKey != &g_PadKeys[iPad] || stricmp(cur_bind->m_deviceName, "##joystick"))
+				continue;
+			char szAct[160];
+			LTSNPrintF(szAct, sizeof(szAct), " %f %f \"%s\"",
+				cur_bind->m_ranges[0], cur_bind->m_ranges[1], cur_bind->m_pAction->m_Name);
+			LTStrCat(szLine, szAct, sizeof(szLine));
+			bAny = true;
+		}
+		if (!bAny)
+			continue;
+		if (!bPadHeader)
+		{
+			fprintf(fp, "\nenabledevice \"##joystick\"\n");
+			bPadHeader = true;
+		}
+		fprintf(fp, "%s\n", szLine);
+	}
+	for (int iPad = 0; iPad < PAD_NUM; ++iPad)
+	{
+		const PadRangeScale &r = g_PadRange[iPad];
+		if (!r.m_bSet && g_PadKeys[iPad].m_Scale == 1.0f)
+			continue;
+		fprintf(fp, "rangescale \"##joystick\" \"%s\" %f %f %f %f\n", g_PadKeys[iPad].m_pName,
+			g_PadKeys[iPad].m_Scale, r.m_bSet ? r.m_fMin : 0.0f, r.m_bSet ? r.m_fMax : 0.0f,
+			r.m_bSet ? r.m_fPreCenter : 0.0f);
+	}
 }
 
 void input_sdl2_FreeDeviceBindings ( DeviceBinding* pBindings )
@@ -779,6 +1312,15 @@ bool input_sdl2_StartDeviceTrack(InputMgr *pMgr, uint32 nDeviceFlags, uint32 nBu
 	for (size_t i = 0; i < 3; i++)
 	{
 		g_track_prev_click[i] = dsi_GetSDLMouseDown((uint32)i);
+	}
+
+	// The pad is tracked from what it holds now, and the menu keys stand down
+	// meanwhile so the press being bound does not also act on the menu
+	g_bPadTracking = (nDeviceFlags & (DEVICETYPE_JOYSTICK | DEVICETYPE_GAMEPAD)) != 0;
+	if (g_bPadTracking)
+	{
+		input_sdl2_PadPoll();
+		memcpy(g_PadTrackPrev, g_PadRaw, sizeof(g_PadTrackPrev));
 	}
 	return true;
 }
@@ -848,6 +1390,50 @@ bool input_sdl2_TrackDevice(DeviceInput *pInputArray, uint32 *pnInOut)
 		LTStrCpy(pInputArray[cnt].m_ControlName, g_Keys[g_mousewheel > 0 ? 4 : 5].m_pName, sizeof(pInputArray[cnt].m_ControlName) );
 		cnt++;
 	}
+
+	// The pad: a button that went down, or a stick or trigger pushed past half
+	// way from rest
+	if (g_bPadTracking && input_sdl2_PadPoll())
+	{
+		uint32 nCap = *pnInOut;
+		for (i = 0; i < PAD_NUM && (nCap == 0 || cnt < nCap); i++)
+		{
+			const PadObject &obj = g_PadObjects[i];
+			bool bNow = false, bPrev = false;
+			switch (obj.m_eKind)
+			{
+			case PADKIND_BUTTON:
+				bNow = g_PadRaw[i] != 0.0f;
+				bPrev = g_PadTrackPrev[i] != 0.0f;
+				break;
+			case PADKIND_AXIS:
+				bNow = fabsf(g_PadRaw[i] - 32768.0f) > 16384.0f;
+				bPrev = fabsf(g_PadTrackPrev[i] - 32768.0f) > 16384.0f;
+				break;
+			case PADKIND_TRIGGER:
+				bNow = g_PadRaw[i] > 32768.0f;
+				bPrev = g_PadTrackPrev[i] > 32768.0f;
+				break;
+			case PADKIND_POV:
+				break;
+			}
+			if (!bNow || bPrev)
+				continue;
+
+			pInputArray[cnt].m_DeviceType = DEVICETYPE_JOYSTICK;
+			LTStrCpy(pInputArray[cnt].m_DeviceName, "##joystick", sizeof(pInputArray[cnt].m_DeviceName));
+			// A trigger is reported as a button, because bound with no range
+			// it acts as one and binding screens take only buttons and keys
+			pInputArray[cnt].m_ControlType = (obj.m_eKind == PADKIND_TRIGGER) ? CONTROLTYPE_BUTTON : obj.m_nControlType;
+			pInputArray[cnt].m_ControlCode = 0;
+			pInputArray[cnt].m_nObjectId = (uint32)i;
+			pInputArray[cnt].m_InputValue = (uint32)g_PadRaw[i];
+			LTStrCpy(pInputArray[cnt].m_ControlName, obj.m_pNames[0], sizeof(pInputArray[cnt].m_ControlName));
+			cnt++;
+		}
+		memcpy(g_PadTrackPrev, g_PadRaw, sizeof(g_PadTrackPrev));
+	}
+
 	memcpy(g_track_prev_key, g_key_state, sizeof(g_track_prev_key));
 	memcpy(g_track_prev_click, g_click_state, sizeof(g_track_prev_click));
 
@@ -857,13 +1443,43 @@ bool input_sdl2_TrackDevice(DeviceInput *pInputArray, uint32 *pnInOut)
 
 bool input_sdl2_EndDeviceTrack()
 {
+	g_bPadTracking = false;
 	return true;
 }
 
 DeviceObject* input_sdl2_GetDeviceObjects ( uint32 nDeviceFlags )
 {
+	DeviceObject *pHead = LTNULL;
+	DeviceObject *pTail = LTNULL;
+
+	// The pad's objects, with DirectInput's 0..65535 for an axis or a trigger
+	if (nDeviceFlags & (DEVICETYPE_JOYSTICK | DEVICETYPE_GAMEPAD))
+	{
+		for (int i = 0; i < PAD_NUM; ++i)
+		{
+			DeviceObject *pObj = new DeviceObject;
+			if (!pObj)
+				break;
+			memset(pObj, 0, sizeof(DeviceObject));
+			pObj->m_DeviceType = DEVICETYPE_JOYSTICK;
+			LTStrCpy(pObj->m_DeviceName, "##joystick", sizeof(pObj->m_DeviceName));
+			pObj->m_ObjectType = g_PadObjects[i].m_nControlType;
+			LTStrCpy(pObj->m_ObjectName, g_PadObjects[i].m_pNames[0], sizeof(pObj->m_ObjectName));
+			pObj->m_nObjectId = (uint32)i;
+			bool bRanged = g_PadObjects[i].m_eKind == PADKIND_AXIS || g_PadObjects[i].m_eKind == PADKIND_TRIGGER;
+			pObj->m_RangeLow = 0.0f;
+			pObj->m_RangeHigh = bRanged ? PAD_AXIS_MAX : 0.0f;
+			pObj->m_pNext = LTNULL;
+			if (pTail)
+				pTail->m_pNext = pObj;
+			else
+				pHead = pObj;
+			pTail = pObj;
+		}
+	}
+
 	if ((nDeviceFlags & DEVICETYPE_MOUSE) == 0)
-		return LTNULL;
+		return pHead;
 
 	struct SObjectDesc
 	{
@@ -880,9 +1496,6 @@ DeviceObject* input_sdl2_GetDeviceObjects ( uint32 nDeviceFlags )
 		{ CONTROLTYPE_BUTTON, "Button 1", 3 },
 		{ CONTROLTYPE_BUTTON, "Button 2", 6 },
 	};
-
-	DeviceObject *pHead = LTNULL;
-	DeviceObject *pTail = LTNULL;
 
 	for (uint32 i = 0; i < sizeof(kMouseObjects) / sizeof(kMouseObjects[0]); ++i)
 	{
@@ -930,6 +1543,14 @@ bool input_sdl2_GetDeviceName ( uint32 nDeviceType, char* pStrBuffer, uint32 nBu
 	case DEVICETYPE_MOUSE:
 		LTStrCpy( pStrBuffer, "##mouse", nBufferSize );
 		break;
+	case DEVICETYPE_JOYSTICK:
+	case DEVICETYPE_GAMEPAD:
+		// There whether or not a pad is plugged in, unless JoystickDisable
+		// takes it away as it did DirectInput's
+		if (g_CV_JoystickDisable)
+			return false;
+		LTStrCpy( pStrBuffer, "##joystick", nBufferSize );
+		break;
 	default:
 		return false;
 		break;
@@ -943,10 +1564,149 @@ bool input_sdl2_IsDeviceEnabled ( const char* pDeviceName )
 	return true;
 }
 
+// The name shown to a player for a pad object, by its index in g_PadObjects.
+// Games still bind with DirectInput's names, so these are only for display.
+static const char *g_aPadDisplayNames[PAD_NUM] =
+{
+	"Left Stick X", "Left Stick Y", "Triggers", "Right Stick X", "Right Stick Y",
+	"Left Trigger", "Right Trigger",
+	"A", "B", "X", "Y", "Left Bumper", "Right Bumper", "Back", "Start",
+	"Left Stick Click", "Right Stick Click", "Guide", "Misc",
+	"D-Pad Up", "D-Pad Down", "D-Pad Left", "D-Pad Right",
+	"D-Pad",
+};
+
+// A device object's name for display, which NOLF2's Controls screen shows a
+// pad binding by
 static bool input_sdl2_GetDeviceObjectName( char const* pszDeviceName, uint32 nDeviceObjectId,
 	char* pszDeviceObjectName, uint32 nDeviceObjectNameLen )
 {
-	return true;
+	if (!pszDeviceObjectName || nDeviceObjectNameLen == 0)
+		return false;
+	pszDeviceObjectName[0] = '\0';
+
+	if (pszDeviceName && input_sdl2_IsPadDevice(input_sdl2_CanonicalDeviceName(pszDeviceName)) &&
+		nDeviceObjectId < (uint32)PAD_NUM)
+	{
+		LTStrCpy(pszDeviceObjectName, g_aPadDisplayNames[nDeviceObjectId], nDeviceObjectNameLen);
+		return true;
+	}
+	return false;
+}
+
+/*
+    The pad in the menus
+
+    Every game drives its menus from OnKeyDown, so the pad's presses are
+    handed to the caller as virtual-key codes, which it delivers as key
+    events.  They never set the held-key state the bindings read, so a D-pad
+    press in a menu cannot also walk the player.
+
+    In a menu, which is the engine's input switched off, the D-pad and the
+    left stick are the arrow keys, repeating while held, and A and B are
+    PadMenuA and PadMenuB.  Start is PadMenuStart everywhere because it opens
+    the menu in play.  Each is a console variable holding one or more
+    virtual-key codes, Enter (13) for A and Escape (27) for B and Start by
+    default.
+
+    A button still held when a menu closes is latched until it is let go, so
+    the A that chose "resume" does not also jump the player.
+*/
+static void input_sdl2_PadVKs(const char *pVar, const char *pDefault, uint32 *pOut, int nMax, int *pn)
+{
+	const char *p = input_sdl2_PadVar(pVar);
+	if (!p)
+		p = pDefault;
+	while (*p && *pn < nMax)
+	{
+		while (*p == ' ' || *p == ',')
+			++p;
+		if (!isdigit((unsigned char)*p))
+			break;
+		pOut[(*pn)++] = (uint32)atoi(p);
+		while (isdigit((unsigned char)*p))
+			++p;
+	}
+}
+
+void input_sdl2_PadMenuKeys(bool bMenuMode, uint32 *pDowns, int nMaxDowns, int *pnDowns,
+	uint32 *pUps, int nMaxUps, int *pnUps)
+{
+	*pnDowns = 0;
+	*pnUps = 0;
+
+	enum { MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_A, MK_B, MK_START, MK_NUM };
+	static bool s_bHeld[MK_NUM];
+	static uint32 s_nSent[MK_NUM][4];
+	static int s_nNumSent[MK_NUM];
+	static uint32 s_nRepeatMS[MK_NUM];
+	static bool s_bWasMenu = false;
+
+	bool bPad = input_sdl2_PadPoll() && !g_bPadTracking;
+
+	bool bNow[MK_NUM] = { false };
+	if (bPad)
+	{
+		bNow[MK_UP]    = g_PadRaw[PAD_DUP]    != 0.0f || g_PadRaw[PAD_LY] < 32768.0f - 16384.0f;
+		bNow[MK_DOWN]  = g_PadRaw[PAD_DDOWN]  != 0.0f || g_PadRaw[PAD_LY] > 32768.0f + 16384.0f;
+		bNow[MK_LEFT]  = g_PadRaw[PAD_DLEFT]  != 0.0f || g_PadRaw[PAD_LX] < 32768.0f - 16384.0f;
+		bNow[MK_RIGHT] = g_PadRaw[PAD_DRIGHT] != 0.0f || g_PadRaw[PAD_LX] > 32768.0f + 16384.0f;
+		bNow[MK_A]     = g_PadRaw[PAD_A]      != 0.0f;
+		bNow[MK_B]     = g_PadRaw[PAD_B]      != 0.0f;
+		bNow[MK_START] = g_PadRaw[PAD_START]  != 0.0f;
+	}
+
+	// Leaving a menu with a button still down holds it back from the game
+	if (s_bWasMenu && !bMenuMode && bPad)
+	{
+		for (int i = 0; i < PAD_NUM; ++i)
+		{
+			if (input_sdl2_PadButtonHeld(i))
+				g_bPadLatched = true;
+		}
+	}
+	s_bWasMenu = bMenuMode;
+
+	static const uint32 kArrows[4] = { 0x26, 0x28, 0x25, 0x27 };	// VK_UP DOWN LEFT RIGHT
+	uint32 nNowMS = SDL_GetTicks();
+
+	for (int k = 0; k < MK_NUM; ++k)
+	{
+		// Only Start acts outside a menu
+		bool bActive = bNow[k] && (bMenuMode || k == MK_START);
+
+		if (bActive && !s_bHeld[k])
+		{
+			s_nNumSent[k] = 0;
+			if (k < MK_A)
+				s_nSent[k][s_nNumSent[k]++] = kArrows[k];
+			else if (k == MK_A)
+				input_sdl2_PadVKs("PadMenuA", "13", s_nSent[k], 4, &s_nNumSent[k]);
+			else if (k == MK_B)
+				input_sdl2_PadVKs("PadMenuB", "27", s_nSent[k], 4, &s_nNumSent[k]);
+			else
+				input_sdl2_PadVKs("PadMenuStart", "27", s_nSent[k], 4, &s_nNumSent[k]);
+
+			for (int n = 0; n < s_nNumSent[k] && *pnDowns < nMaxDowns; ++n)
+				pDowns[(*pnDowns)++] = s_nSent[k][n];
+			s_nRepeatMS[k] = nNowMS + 400;
+			s_bHeld[k] = true;
+		}
+		else if (bActive && s_bHeld[k] && k < MK_A && nNowMS >= s_nRepeatMS[k])
+		{
+			// A direction held down repeats, as a held arrow key does
+			if (*pnDowns < nMaxDowns)
+				pDowns[(*pnDowns)++] = kArrows[k];
+			s_nRepeatMS[k] = nNowMS + 120;
+		}
+		else if (!bActive && s_bHeld[k])
+		{
+			for (int n = 0; n < s_nNumSent[k] && *pnUps < nMaxUps; ++n)
+				pUps[(*pnUps)++] = s_nSent[k][n];
+			s_nNumSent[k] = 0;
+			s_bHeld[k] = false;
+		}
+	}
 }
 
 InputMgr g_InputSDL2Mgr =
