@@ -59,6 +59,9 @@ public:
 		return LT_OK;
 	}
 
+	// The source was a v66/v70 (LT2) world
+	bool m_bLT2Source = false;
+
 private:
 
 	virtual ~CWorldV56Stream() { delete[] m_pData; }
@@ -281,5 +284,13 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen)
 		PublishLightAnims(anims);
 	}
 
-	return new CWorldV56Stream(pImage, nImageSize);
+	CWorldV56Stream *pStream = new CWorldV56Stream(pImage, nImageSize);
+	pStream->m_bLT2Source = bV66;
+	return pStream;
+}
+
+bool world_v66_StreamIsLT2(ILTStream *pStream)
+{
+	CWorldV56Stream *p = dynamic_cast<CWorldV56Stream *>(pStream);
+	return p && p->m_bLT2Source;
 }

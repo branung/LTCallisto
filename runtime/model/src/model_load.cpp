@@ -775,6 +775,7 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 	// An LT1 ABC model is expanded into the LTB image this function reads.
 	// The stream owns and frees the image
 	CModelABCStream abcStream;
+	bool bLT2ABC = false;
 
 	// So is an LT 2.5 licensee's .ltb, a section container of ABC v13 sections.
 	// It has the same extension as Jupiter's own LTB, so it is recognized by its content.
@@ -787,7 +788,7 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 		uint8 *pImage = LTNULL;
 		uint32 nImageSize = 0;
 
-		if (abc_BuildLTBImage(pRequest->m_pFile, &pImage, &nImageSize) != LT_OK)
+		if (abc_BuildLTBImage(pRequest->m_pFile, &pImage, &nImageSize, &bLT2ABC) != LT_OK)
 		{
 			setLoadErrorMsg(bSectionedLTB ? " unable to read sectioned (LT 2.5) .ltb model.\n"
 			                              : " unable to read LithTech 1.0 .abc model.\n");
@@ -1111,6 +1112,8 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 	if(file.ErrorStatus() != LT_OK)
 			{error_val = 28 ; goto Error;}
 
+	// LT2's VisRadius default, which the command string can then override
+	m_fLT2VisRadius = bLT2ABC ? 50.0f : -1.0f;
 	ParseCommandString();
 	SetNodeParentOffsets();
 	

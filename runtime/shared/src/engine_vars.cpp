@@ -218,6 +218,11 @@ int32	g_bLT2ModelEnvMap = 0;
 // A world surface whose texture is a sprite (.spr) takes the sprite's frame 0 at load - as LT2's loader does - instead of trying the file as a DTX
 int32	g_bLT2SurfaceSprite = 0;
 
+// LT2's model light law: the sun lerps from the ambient by N.L, and a light is accepted when |model - light| - VisRadius
+// < radius, blends a cone from inner to outer color, and adds color * (1 - d^2/r^2) * (L.N) with L fixed per model.
+// Drawn exactly by a vertex shader where the mesh allows, otherwise as one directional light per light. Client side.
+int32	g_bLT2ModelLights = 0;
+
 int32	g_CV_MasterPaletteMode = 2;
 
 int32	g_CV_ModelTransitionMS = 200;
@@ -552,6 +557,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2WorldModelAdditive", &g_bLT2WorldModelAdditive),
 	EV_LONG("LT2SpriteBias", &g_bLT2SpriteBias),
 	EV_LONG("LT2ModelEnvMap", &g_bLT2ModelEnvMap),
+	EV_LONG("LT2ModelLights", &g_bLT2ModelLights),
 	EV_LONG("FullLightScale", &g_CV_FullLightScale),
 	EV_LONG("ForceClear", &g_CV_ForceClear),
 	EV_LONG("ModelTransitionMS", &g_CV_ModelTransitionMS),

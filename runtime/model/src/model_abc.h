@@ -98,7 +98,9 @@ struct ABCV12Stats
 // A test entry point that builds no LTB. Returns LT_INVALIDDATA if the image is not v12 or does not parse.
 LTRESULT abc_CheckV12(ILTStream *pStream, ABCV12Stats *pStats);
 
-// Reads an ABC v6 or v9-v13 model, or a sectioned LT 2.5 .ltb, and produces the equivalent LTB image
-LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize);
+// Reads an ABC v6 or v9-v13 model, or a sectioned LT 2.5 .ltb, and produces the equivalent LTB image.
+// *pbLT2, when given, says whether the source was the LT2 family (v12 and on) rather than LT1's v6.
+LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize,
+                           bool *pbLT2 = LTNULL);
 
 #endif  // __MODEL_ABC_H__

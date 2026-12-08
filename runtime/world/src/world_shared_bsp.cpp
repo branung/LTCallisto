@@ -9,6 +9,7 @@
 #include "world_blocker_data.h"
 #include "world_particle_blocker_data.h"
 #include "world_blind_object_data.h"
+#include "world_convert.h"
 #include "ltproperty.h"
 #include "strtools.h"
 
@@ -451,7 +452,13 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
     // LT2_5ObjectLights: a light a LightGroup names is skipped, and BrightScale carries over like the fast flag
     extern int32 g_bLT2_5ObjectLights;
     const bool bLT25 = g_bLT2_5ObjectLights != 0;
+    // LT 2.2's builder (NOLF) reads no BrightScale or ObjectBrightScale, so a converted v66/v70 world that is not LT 2.5's
+    // keeps each light's color as given
+    const bool bLT22 = !bLT25 && world_v66_StreamIsLT2(pStream);
     float fLT25BrightScale = 1.0f;
+    // OuterColor, kept for the model lighting's cone blend and scaled by BrightScale.
+    // Like BrightScale it carries over to a light that omits it.
+    LTVector vLT25Outer(0.0f, 0.0f, 0.0f);
     std::vector<std::string> lt25_grouped;
     uint32 nObjectsPos = 0;
     pStream->GetPos(&nObjectsPos);
@@ -626,6 +633,10 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
 				{
 					fConvertToAmbient = *((float*)property_data);
 				}
+                else if (prop_code == PT_COLOR && strcmp(property_name, "OuterColor") == 0)
+                {
+                    vLT25Outer = *((LTVector*)property_data);
+                }
                 else if (prop_code == PT_COLOR && (strcmp(property_name, "LightColor") == 0 || strcmp(property_name, "InnerColor") == 0))
                 {
                     light_color.x = ((LTVector*)property_data)->x;
@@ -717,7 +728,9 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
 			{
 				// Factor the brightness into the light color, including the object lighting
 				// since these static lights are only used for object lighting
-				light_color *= brightscale * fObjectBrightScale;
+				const float fScale = bLT22 ? 1.0f : brightscale * fObjectBrightScale;
+				light_color *= fScale;
+				LTVector light_outer = vLT25Outer * fScale;
 
 				// Calc lighting attenuation co-effs...
 				light_attcoefs.x = light_attcoefs.x * powf(light_radius, light_exp.x);
@@ -736,6 +749,7 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
 
                         //fill in all the data we have read in.
                         light.m_Color				= light_color;
+                        light.m_OuterColor			= light_outer;
 						light.m_AttCoefs			= light_attcoefs;
                         light.m_Pos					= light_position;
                         light.m_Radius				= light_radius;

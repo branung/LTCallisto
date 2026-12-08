@@ -1805,6 +1805,7 @@ struct ABCV12Node
 	char    szName[64];
 	uint32  nChildren;
 	int32   iParent;    // -1 for the root. Pre-order, so always < this node
+	uint8   nFlags;     // LT2's ModelNode::m_Flags, as the file stores it
 };
 
 struct ABCV12Key
@@ -2097,8 +2098,9 @@ static bool abcv12_ParseNodeRec(CABCReader &r, ABCV12Model &m, uint32 &iNode,
 
 	r.Str(m.pNodes[self].szName, sizeof(m.pNodes[self].szName));
 	r.U16();                              // Index == pre-order position
-	// The ABC flag byte is not Jupiter's node flag, see abc_WriteNode
-	r.U8();
+	// The flag byte. In LT1's v6 it is not Jupiter's node flag (abc_WriteNode), but in the LT2 family it is the engine's.
+	// LT2's TransformMaker gives a MNODE_ROTATIONONLY node its bind offset from the parent, as Jupiter's does.
+	m.pNodes[self].nFlags = r.U8();
 
 	const uint8 *pMat = r.Raw(64);
 	if (!pMat)
@@ -3332,7 +3334,9 @@ static bool abcv12_WriteLTB(const ABCV12Model &m, CLTBWriter &w)
 	{
 		w.Str(m.pNodes[n].szName);
 		w.U16((uint16)n);
-		w.U8(0);                         // See abc_WriteNode on the flag byte
+		// LT2's MNODE_ROTATIONONLY, the one bit LT2's TransformMaker reads. Without it a NormalRef pose built from an
+		// animation whose keys move those nodes is not LT2's. Jupiter's bit 0 means something else, so the rest stay 0.
+		w.U8((uint8)(m.pNodes[n].nFlags & MNODE_ROTATIONONLY));
 
 		for (uint32 i = 0; i < 4; i++)
 			for (uint32 j = 0; j < 4; j++)
@@ -3602,10 +3606,13 @@ bool abc_IsSectionedLTB(ILTStream *pStream)
 }
 
 
-LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize)
+LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize,
+                           bool *pbLT2)
 {
 	*ppImage = LTNULL;
 	*pImageSize = 0;
+	if (pbLT2)
+		*pbLT2 = false;
 
 	if (!pStream)
 		return LT_INVALIDPARAMS;
@@ -3629,6 +3636,8 @@ LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSi
 
 	if (abcv12_IsV12Image(pFile, len))
 	{
+		if (pbLT2)
+			*pbLT2 = true;
 		ABCV12Model model;
 		ABCV12Accum acc;
 		memset(&acc, 0, sizeof(acc));

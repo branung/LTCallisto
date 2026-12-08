@@ -357,11 +357,13 @@ class StaticLight : public WorldTreeObj
 {
 public:
     StaticLight() : WorldTreeObj(WTObj_Light), m_eAttenuation(eAttenuation_Quartic), 
-					m_FOV(-1.0f), m_fConvertToAmbient(0.0f), m_pLightGroupColor(NULL), m_nLightGroupID(0) {}
+					m_FOV(-1.0f), m_fConvertToAmbient(0.0f), m_pLightGroupColor(NULL), m_nLightGroupID(0)
+				{ m_OuterColor.Init(0.0f, 0.0f, 0.0f); }
 
     LTVector				m_Pos;				// Position of the light
     float					m_Radius;			// Maximum radius of the light
     LTVector				m_Color;			// 0-255
+    LTVector				m_OuterColor;		// 0-255, the color at a cone light's edge, which LT2's model lighting blends to
     LTVector				m_Dir;				// Normalized direction vector for directional lights
     float					m_FOV;				// cos(fov/2)  -1 for omnidirectional lights
     LTVector				m_AttCoefs;			// Light Attenuation Co-Eff (A, B, C - in inverse quad equasion)...

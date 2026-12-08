@@ -79,4 +79,7 @@ typedef ILTStream *(*WorldV56OpenFn)(const char *pszName);
 // The caller still owns pSrc. pOpen may be NULL, in which case every texture is treated as 128x128.
 ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen);
 
+// True if pStream is a wrapped image converted from a v66/v70 (LT2) world
+bool world_v66_StreamIsLT2(ILTStream *pStream);
+
 #endif // __WORLD_CONVERT_H__

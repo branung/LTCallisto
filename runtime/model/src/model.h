@@ -1084,6 +1084,16 @@ public:
 	// Set when the model's 'NormalRef <node> <anim>' resolves both names
 	bool			m_bNormalRef;
 
+	// The NormalRef node and its model-space transform with <anim> posed at frame 0, not inverted.
+	// LT2 lights a NormalRef model in the frame of that node's world transform times this one.
+	uint32			m_iNormalRefNode;
+	LTMatrix		m_mNormalRef;
+
+	// LT2's own VisRadius for a model read from an LT2 ABC (v12 and on), -1 for any other model.
+	// LT2 keeps it at 50 unless the command string names "VisRadius <r>", where the LTB slot carries the converter's
+	// vertex-extent radius. LT2's model lighting reads it, and the culling keeps the LTB's.
+	float			m_fLT2VisRadius;
+
 // Sockets.
 public:
 

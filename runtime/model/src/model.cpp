@@ -5,6 +5,7 @@
 #include "bdefs.h"
 #include "model.h"
 #include "model_ops.h"
+#include "transformmaker.h"
 
 
 #ifdef DE_CLIENT_COMPILE		// RenderStruct for Destroying Render Objects...
@@ -565,9 +566,12 @@ Model::Model(LAlloc *pAlloc, LAlloc *pDefAlloc) :
 	m_RefCount = 0;
 
 	m_VisRadius = DEFAULT_MODEL_VIS_RADIUS;
+	m_fLT2VisRadius = -1.0f;
 
 	m_bShadowEnable = false;
 	m_bNormalRef = false;
+	m_iNormalRefNode = 0;
+	m_mNormalRef.Identity();
 	m_CommandString = "";
 
 	m_pRootNode = &m_DefaultRootNode;
@@ -966,13 +970,37 @@ void Model::ParseCommandString()
 				m_bShadowEnable = true;
 			}
 		}
+		else if(parse.m_nArgs == 2 && m_fLT2VisRadius >= 0.0f &&
+		        stricmp("VisRadius", parse.m_Args[0]) == 0)
+		{
+			// LT2's own radius, read with atof as LT2 reads it
+			m_fLT2VisRadius = (float)atof(parse.m_Args[1]);
+		}
 		else if(parse.m_nArgs >= 3 && stricmp("NormalRef", parse.m_Args[0]) == 0)
 		{
-			// LT2's 'NormalRef <node> <anim>' keyword, 
-			// which sets the switch only when node and animation both resolve
+			// LT2's 'NormalRef <node> <anim>' keyword, which sets the switch only when node and animation both resolve
+			// and a pose on the animation's frame 0 succeeds. It keeps the node's transform from that pose, not inverted.
 			uint32 iNode, iAnim;
-			m_bNormalRef = (FindNode(parse.m_Args[1], &iNode) != NULL) &&
-			               (FindAnim(parse.m_Args[2], &iAnim) != NULL);
+			m_bNormalRef = false;
+			if ((FindNode(parse.m_Args[1], &iNode) != NULL) &&
+			    (FindAnim(parse.m_Args[2], &iAnim) != NULL) && NumNodes() > 0)
+			{
+				TransformMaker maker;
+				LTMatrix mStart;
+				mStart.Identity();
+				LTMatrix *pPose = new LTMatrix[NumNodes()];
+				maker.m_Anims[0].Init(this, iAnim, 0, iAnim, 0, 0.0f);
+				maker.m_nAnims		= 1;
+				maker.m_pStartMat	= &mStart;
+				maker.m_pOutput		= pPose;
+				if (maker.SetupTransforms())
+				{
+					m_iNormalRefNode	= iNode;
+					m_mNormalRef		= pPose[iNode];
+					m_bNormalRef		= true;
+				}
+				delete[] pPose;
+			}
 		}
 	}
 }

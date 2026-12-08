@@ -18,6 +18,7 @@
 #include "d3d_renderstatemgr.h"
 #include "ltpixelshadermgr.h"
 #include "ltvertexshadermgr.h"
+#include "lt2modellightrender.h"
 #include "lteffectshadermgr.h"
 #include "rendertargetmgr.h"
 #include "d3d_renderworld.h"
@@ -170,6 +171,7 @@ bool CD3D_Device::ReleaseDevObjects(bool bFullRelease)
 
 	// free the vertex shaders
 	LTVertexShaderMgr::GetSingleton().FreeDeviceObjects();
+	LT2ModelLight_FreeDeviceObjects();
 
 	// Free the pixel shaders.
 	LTPixelShaderMgr::GetSingleton().FreeDeviceObjects();

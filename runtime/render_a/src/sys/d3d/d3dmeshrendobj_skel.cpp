@@ -13,6 +13,7 @@
 #include "de_objects.h"
 #include "LTShaderDeviceStateImp.h"
 #include "rendererconsolevars.h"
+#include "lt2modellightrender.h"
 #include "LTEffectImpl.h"
 #include "lteffectshadermgr.h"
 #include <set>
@@ -954,6 +955,27 @@ void CD3DSkelMesh::Render(ModelInstance *pInstance, DDMatrix* pD3DTransforms, CD
 		}
 		case eD3DRenderMatrixPalettes :
 		{
+			// LT2ModelLights: the same palette and draws, with the skinning and LT2's per-vertex lighting done by a shader.
+			// Only for the plain fixed-function mesh on hardware vertex processing, and LT2ModelLight_Begin declines any
+			// pass or instance it cannot draw exactly.
+			bool bLT2 = false;
+			if (!m_bSWVertProcessing && !m_pVertexShader && !m_bNonFixPipeData &&
+				!m_VertStreamFlags[1] && !m_VertStreamFlags[2] && !m_VertStreamFlags[3])
+			{
+				uint32 iVertFlags = 0, iVertexSize = 0, iUVSets = 0;
+				bool bNonFix = false;
+				GetVertexFlags_and_Size(m_VertType, m_VertStreamFlags[0], iVertFlags, iVertexSize, iUVSets, bNonFix);
+				uint32 nSlots = m_iMaxBone + 1;
+				if (m_nPaletteGroups)
+				{
+					nSlots = 0;
+					for (uint32 g = 0; g < m_nPaletteGroups; ++g)
+						nSlots = LTMAX(nSlots, m_pPaletteGroups[g].nBones);
+				}
+				bLT2 = LT2ModelLight_Begin(pInstance, pRenderStyle, iRenderPass, m_iMaxBonesPerVert,
+										   iVertexSize, iUVSets, nSlots);
+			}
+
 			// A partitioned mesh is several palette-sized draws. PartitionBonePalette refuses a mesh with non-fixed-function data,
 			// so no shader constants apply here.
 			if (m_nPaletteGroups)
@@ -961,11 +983,25 @@ void CD3DSkelMesh::Render(ModelInstance *pInstance, DDMatrix* pD3DTransforms, CD
 				for (uint32 g = 0; g < m_nPaletteGroups; ++g)
 				{
 					const PaletteGroup& grp = m_pPaletteGroups[g];
-					SetMatrixPaletteFromList(grp.aBone, grp.nBones, pD3DTransforms);
+					if (bLT2)
+						LT2ModelLight_SetPaletteSlots(pD3DTransforms, grp.aBone, grp.nBones);
+					else
+						SetMatrixPaletteFromList(grp.aBone, grp.nBones, pD3DTransforms);
 					m_VBController.Render(grp.iFirstVert, grp.iStartIndex,
 					                      grp.iVertCount, grp.iPolyCount);
 					IncFrameStat(eFS_ModelRender_NumSkeletalRenderObjects, 1);
 				}
+				if (bLT2)
+					LT2ModelLight_End(m_VBController.getVertexFormat(0));
+				break;
+			}
+
+			if (bLT2)
+			{
+				LT2ModelLight_SetPaletteRange(pD3DTransforms, m_iMinBone, m_iMaxBone,
+											  m_bReIndexedBones ? m_pReIndexedBoneList : NULL);
+				m_VBController.Render(0, 0, m_iVertCount, m_iPolyCount);
+				LT2ModelLight_End(m_VBController.getVertexFormat(0));
 				break;
 			}
 

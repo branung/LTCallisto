@@ -61,7 +61,72 @@ struct SStaticLightCallbackData
 {
 	ModelInstance*			m_pInstance;
 	CRelevantLightList*		m_pLightList;
+	LTVector				m_vModelPos;		// world position the model is lit at (LT2ModelLights)
+	SLT2ModelLighting*		m_pLT2;				// the shader's record, or NULL (LT2ModelLights)
+	uint32					m_nLT2Max;			// LT2's cap, min(MaxModelLights, 16)
 };
+
+extern int32 g_bLT2ModelLights;
+
+// The model radius LT2's lighting reads: LT2's own VisRadius for a model read from an LT2 ABC, and the LTB's VisRadius
+// for any other model or with LT2ModelLights off. LT2 reads it unscaled for the light acceptance and the static-light
+// box, and times max(scale) for the sun span.
+static float LT2ModelLightRadius(const Model* pModel)
+{
+	if (g_bLT2ModelLights && pModel->m_fLT2VisRadius >= 0.0f)
+		return pModel->m_fLT2VisRadius;
+	return pModel->m_VisRadius;
+}
+
+// LT2's model light law for one dynamic or static light (LT2ModelLights).
+// LT2 accepts a light when |model - light| - VisRadius < radius, blends a cone light from its inner to its outer color
+// by where the model stands in the cone, and adds color * (r^2 - |v - P|^2) * (L.N) per bind-pose vertex, with L the
+// direction from the model's origin to the light. With L fixed per model the law is a directional light, which is what
+// this builds for the fixed pipeline, with the falloff taken at the model's origin.
+// pLT2, when given, is the vertex shader's record. Every light that passes the acceptance test and the cone goes in,
+// including those the origin falloff drops, because the shader evaluates the falloff per vertex.
+static void LT2AddModelLight(CRelevantLightList& LightList, const LTVector& vModelPos,
+							  float fVisRadius, float fModelScale, bool bReallyClose,
+							  const LTVector& vLightPos, float fRadius, LTVector vColor,
+							  const LTVector& vOuterColor, const LTVector& vLightDir, float fFOV,
+							  SLT2ModelLighting* pLT2, uint32 nLT2Max)
+{
+	LTVector vDiff = vModelPos - vLightPos;
+	float fDist = vDiff.Mag();
+
+	if (!(fDist - fVisRadius < fRadius))
+		return;
+
+	if (fFOV > -1.0f && fFOV < 1.0f && fDist != 0.0f)
+	{
+		float fCos = (1.0f / fDist) * vDiff.Dot(vLightDir);
+		if (fCos < fFOV)
+			return;
+		float t = (1.0f - (fCos + 1.0f) * 0.5f) / (1.0f - (fFOV + 1.0f) * 0.5f);
+		vColor = vOuterColor * t + vColor * (1.0f - t);
+	}
+
+	if (pLT2)
+		pLT2->AddLight(vLightPos, fRadius, vColor, nLT2Max);
+
+	if (fDist == 0.0f || fRadius <= 0.0f)
+		return;                             // no direction to light from
+
+	float fDistModel = (fModelScale > 0.0f) ? fDist / fModelScale : fDist;
+	float fRadiusSqr = fRadius * fRadius;
+	float fFalloff = (fRadiusSqr - fDistModel * fDistModel) / fRadiusSqr;
+	if (fFalloff <= 0.0f)
+		return;
+
+	// The light travels from the light to the model
+	LTVector vDir = vDiff / fDist;
+	if (bReallyClose)
+		g_ViewParams.m_mView.Apply3x3(vDir);
+
+	CRenderLight RenderLight;
+	RenderLight.SetupDirLight(vDir, vColor * fFalloff, 0);
+	LightList.InsertLight(RenderLight, 0.0f);
+}
 
 
 // --------------------------------------------------------------- //
@@ -172,6 +237,25 @@ void ModelDraw::StaticLightCB(WorldTreeObj *pObj, void *pUser)
 		vColor.z *= pStaticLight->m_pLightGroupColor->z;
 	}
 
+	// LT2 has no early out for a dark light. It is accepted, and counts toward the cap, like any other.
+	if (g_bLT2ModelLights)
+	{
+		LTVector vOuter(pStaticLight->m_OuterColor);
+		if(pStaticLight->m_pLightGroupColor)
+		{
+			vOuter.x *= pStaticLight->m_pLightGroupColor->x;
+			vOuter.y *= pStaticLight->m_pLightGroupColor->y;
+			vOuter.z *= pStaticLight->m_pLightGroupColor->z;
+		}
+		ModelInstance *pInst = pData->m_pInstance;
+		LT2AddModelLight(*pData->m_pLightList, pData->m_vModelPos,
+						  LT2ModelLightRadius(pInst->GetModelDB()), pInst->m_Scale.x,
+						  (pInst->m_Flags & FLAG_REALLYCLOSE) != 0,
+						  pStaticLight->m_Pos, pStaticLight->m_Radius, vColor, vOuter,
+						  pStaticLight->m_Dir, pStaticLight->m_FOV, pData->m_pLT2, pData->m_nLT2Max);
+		return;
+	}
+
 	//early out if the light isn't going to contribute anything of value (fairly common when
 	//lightgroups are turned off)
 	if((vColor.x < 1.0f) && (vColor.y < 1.0f) && (vColor.z < 1.0f))
@@ -261,7 +345,8 @@ float ModelDraw::GetDirLightAmount(ModelInstance* pInstance, const LTVector& vIn
 	LTVector vLightUp = g_pStruct->m_GlobalLightDir.Cross(vRight);
 
 	// Apply the size of the model to the shadow direction
-	vLightUp *= pInstance->GetRadius();
+	vLightUp *= LT2ModelLightRadius(pInstance->GetModelDB()) *
+		LTMAX(pInstance->m_Scale.x, LTMAX(pInstance->m_Scale.y, pInstance->m_Scale.z));
 
 	// Get top/bottom light states
 	bool bTopInLight = CastRayAtSky(vInstancePosition + vLightUp, vDir);
@@ -350,12 +435,35 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 	LightList.SetObjectPos(vInstancePosition);
 	LightList.SetObjectDims(pInstance->GetDims());
 
+	// The vertex shader's record (LT2ModelLights): what LT2's SetupModelLight computes for this model, in world space
+	SLT2ModelLighting* pLT2 = NULL;
+	const uint32 nLT2Max = LTMIN((uint32)g_CV_MaxModelLights, (uint32)LT2MODELLIGHT_NUM_LIGHTS);
+	if (g_bLT2ModelLights)
+	{
+		CRenderModelInfoList& Infos = CRenderModelInfoList::GetSingleton();
+		if (pInstance->m_nRenderInfoIndex < Infos.GetNumQueuedModelInfo())
+		{
+			pLT2 = &Infos.GetLT2Lighting(pInstance->m_nRenderInfoIndex);
+			pLT2->Clear();
+		}
+	}
+
 	// If they don't want lighting, set the values for no lighting and skip out
 	if((g_CV_LightModels.m_Val == 0) || (HookData.m_ObjectFlags & FLAG_NOLIGHT))
 	{
 		LightList.AddAmbient(LTVector(255.0f, 255.0f, 255.0f));
+
+		// LT2 does the same for FLAG_NOLIGHT, ambient 255 and no lights, so the shader draws these models too
+		if (pLT2)
+		{
+			pLT2->m_bValid = true;
+			pLT2->m_vAmbient.Init(255.0f, 255.0f, 255.0f);
+		}
 		return;
 	}
+
+	if (pLT2)
+		pLT2->m_bValid = true;
 
 	//determine if we are in really close space
 	bool bReallyClose = (HookData.m_ObjectFlags & FLAG_REALLYCLOSE) != 0;
@@ -372,6 +480,8 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 
 	// Global directional light dir.
 	float fDirLightAmount = 0.0f;
+	bool bLT2Sun = false;          // LT2ModelLights: sun deferred to after the ambient
+	LTVector vLT2SunDir;
 
 	if (g_have_world && g_CV_ModelApplySun.m_Val && 
 		(g_pStruct->m_GlobalLightColor.x || g_pStruct->m_GlobalLightColor.y || g_pStruct->m_GlobalLightColor.z))
@@ -394,6 +504,13 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 			// Remember the result
 			pInstance->m_LastDirLightAmount = fDirLightAmount;
 		}
+
+		if (pLT2)
+		{
+			pLT2->m_vSunDir		= g_pStruct->m_GlobalLightDir;
+			pLT2->m_vSunColor	= g_pStruct->m_GlobalLightColor;
+			pLT2->m_fSunAmount	= fDirLightAmount;
+		}
 		
 		//setup the direction of the light
 		LTVector vDirLightDir = g_pStruct->m_GlobalLightDir;
@@ -406,8 +523,17 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 		LTVector vScaledLightColor = g_pStruct->m_GlobalLightColor * fDirLightAmount;
 
 		//add the directional light to the light list
-		RenderLight.SetupDirLight(vDirLightDir, vScaledLightColor, FLAG_CASTSHADOWS);
-		LightList.InsertLight(RenderLight, g_pStruct->m_GlobalLightConvertToAmbient);
+		if (g_bLT2ModelLights)
+		{
+			// LT2 lerps from the ambient to the sun color by N.L instead of adding the sun, so it goes in after the ambient
+			bLT2Sun = true;
+			vLT2SunDir = vDirLightDir;
+		}
+		else
+		{
+			RenderLight.SetupDirLight(vDirLightDir, vScaledLightColor, FLAG_CASTSHADOWS);
+			LightList.InsertLight(RenderLight, g_pStruct->m_GlobalLightConvertToAmbient);
+		}
 	}
 
 	// Ambient lighting
@@ -445,6 +571,26 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 		{
 			LightList.AddAmbient(vAmbientLight);
 		}
+
+		if (pLT2)
+			pLT2->m_vAmbient = vAmbientLight;
+
+		if (bLT2Sun)
+		{
+			// (sun - ambient) * amount by N.L on top of the ambient, so the lit side reaches the sun color.
+			// It goes negative where the grid outshines the sun, which D3D's light colors allow.
+			LTVector vSunTerm = (g_pStruct->m_GlobalLightColor - vAmbientLight) * fDirLightAmount;
+			RenderLight.SetupDirLight(vLT2SunDir, vSunTerm, FLAG_CASTSHADOWS);
+			LightList.InsertLight(RenderLight, g_pStruct->m_GlobalLightConvertToAmbient);
+			bLT2Sun = false;
+		}
+	}
+
+	if (bLT2Sun)
+	{
+		// No grid to read, so the ambient is zero and the lerp is the sum
+		RenderLight.SetupDirLight(vLT2SunDir, g_pStruct->m_GlobalLightColor * fDirLightAmount, FLAG_CASTSHADOWS);
+		LightList.InsertLight(RenderLight, g_pStruct->m_GlobalLightConvertToAmbient);
 	}
 
 
@@ -468,6 +614,15 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 		}
 
 		LTVector vColor((float)pSrcLight->m_ColorR, (float)pSrcLight->m_ColorG, (float)pSrcLight->m_ColorB);
+		if (g_bLT2ModelLights)
+		{
+			// LT2 passes a dynamic light through the same AddModelLight, with no cone
+			LT2AddModelLight(LightList, vInstancePosition, LT2ModelLightRadius(pInstance->GetModelDB()),
+							  pInstance->m_Scale.x, bReallyClose, pSrcLight->GetPos(),
+							  pSrcLight->m_LightRadius, vColor, LTVector(0.0f, 0.0f, 0.0f),
+							  LTVector(0.0f, 0.0f, 0.0f), -1.0f, pLT2, nLT2Max);
+			continue;
+		}
 		LTVector vAttCoeff(1.0f, 0.0f, 19.0f/(pSrcLight->m_LightRadius*pSrcLight->m_LightRadius));
 		RenderLight.SetupPointLight(vPos, vColor, vAttCoeff, pSrcLight->m_LightRadius, eAttenuation_D3D, 0);
 		LightList.InsertLight(RenderLight, 0.0f);
@@ -480,9 +635,12 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 		SStaticLightCallbackData CallbackData;
 		CallbackData.m_pInstance	= pInstance;
 		CallbackData.m_pLightList	= &LightList;
+		CallbackData.m_vModelPos	= vInstancePosition;
+		CallbackData.m_pLT2			= pLT2;
+		CallbackData.m_nLT2Max		= nLT2Max;
 
 		//figure out what radius to use for this model
-		float fModelRadius = pInstance->GetModelDB()->m_VisRadius;
+		float fModelRadius = LT2ModelLightRadius(pInstance->GetModelDB());
 
 		FindObjInfo foInfo;
 		foInfo.m_iObjArray = NOA_Lights;
@@ -630,6 +788,9 @@ void ModelDraw::QueueAllModelInfo()
 		{
 			//it is, steal the parent light list
 			InfoList.GetDeviceLightList(pInstance->m_nRenderInfoIndex) = InfoList.GetDeviceLightList(pInstance->m_nRenderInfoParentIndex);
+
+			//and the LT2 record with it, in world space, so the attachment is taken into its own model space when it draws
+			InfoList.GetLT2Lighting(pInstance->m_nRenderInfoIndex) = InfoList.GetLT2Lighting(pInstance->m_nRenderInfoParentIndex);
 		}
 	}
 
@@ -693,6 +854,14 @@ void ModelDraw::QueueModel(ModelInstance *pInstance)
 	//change as our instance does
 	CDeviceLightList& DeviceLightList = CRenderModelInfoList::GetSingleton().GetDeviceLightList(pInstance->m_nRenderInfoIndex);
 	DeviceLightList.AddAmbientAndScale(HookData.m_LightAdd, HookData.m_ObjectColor * MATH_ONE_OVER_255);
+
+	//the same two terms for the vertex shader, because LT2 scales the summed light by the object color and adds the light add
+	if (g_bLT2ModelLights)
+	{
+		SLT2ModelLighting& LT2 = CRenderModelInfoList::GetSingleton().GetLT2Lighting(pInstance->m_nRenderInfoIndex);
+		LT2.m_vObjectColor	= HookData.m_ObjectColor * MATH_ONE_OVER_255;
+		LT2.m_vLightAdd		= HookData.m_LightAdd;
+	}
 	
 	// Draw the model.
 	QueueModelPieces(pInstance, HookData, DeviceLightList); 

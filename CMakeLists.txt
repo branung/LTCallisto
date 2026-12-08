@@ -308,6 +308,11 @@ if(BUILD_TESTS)
     add_subdirectory(tests/WorldV56)
 endif(BUILD_TESTS)
 
+# testLT2ModelLightVS: LT2's model-light shaders on a real device
+if(BUILD_TESTS AND (ENABLE_DXVK OR WIN32))
+    add_subdirectory(tests/LT2ModelLightVS)
+endif()
+
 # Each game in a folder of its own under OUT/<config>_Builds
 if(WIN32)
     find_package(SDL2 QUIET)
