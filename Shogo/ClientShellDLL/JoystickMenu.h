@@ -4,7 +4,8 @@
 #include "BaseMenu.h"
 #include "Slider.h"
 
-#define NUM_JOYBUTTONS		10
+// Rebuilt for a game controller, which the 1998 one-stick menu could not bind
+#define NUM_PAD_CONTROLS	15
 
 class CJoystickMenu : public CBaseMenu
 {
@@ -18,7 +19,7 @@ public:
 	
 	virtual LTBOOL		LoadAllSurfaces()		{ return LoadSurfaces(); }
 	virtual void		UnloadAllSurfaces()		{ UnloadSurfaces(); }
-	
+
 	virtual void		Up();
 	virtual void		Down();
 	virtual void		Left();
@@ -42,10 +43,17 @@ protected:
 
 	virtual void		PostCalculateMenuDims();
 
-	LTBOOL				ChangeButtonSettingSurface (int nSelection, int* pSelection, int nChange);
-	LTBOOL				BindButtonToCommand (int nButton, int nSelection);
-	LTBOOL				ReBindAxis (int nDirection);
-	LTBOOL				ImplementJoyLook (ILTClient* pClientDE, LTBOOL bJoyLook);
+	void				FitSecondColumn();
+	void				SetValueSurface (int nItem, const char* pText);
+	void				SetValueSurface (int nItem, int nStringID);
+	void				RefreshValueSurfaces();
+
+	void				ReadControlSelections();
+	void				BindPadControl (int nControl);
+	void				ApplyPadSticks();
+	void				ApplyDefaultLayout();
+	void				SelectionChanging (LTBOOL bLeaving);
+	void				Change (int nDirection);
 
 protected:
 
@@ -55,18 +63,12 @@ protected:
 
 	LTBOOL				m_bJoystickMenuDisabled;
 
-	LTFLOAT				m_nXAxisMin;
-	LTFLOAT				m_nXAxisMax;
-	LTFLOAT				m_nYAxisMin;
-	LTFLOAT				m_nYAxisMax;
+	int					m_nLookSensitivity;		// slider position, 0..10
+	LTBOOL				m_bSwapSticks;
+	int					m_nControlSelections[NUM_PAD_CONTROLS];	// g_CommandArray positions
 
-	int					m_nJoyUpSelection;
-	int					m_nJoyDownSelection;
-	int					m_nJoyLeftSelection;
-	int					m_nJoyRightSelection;
-	int					m_nButtonSelections[NUM_JOYBUTTONS];
-
-	GENERIC_ITEM		m_JoySettings[7 + NUM_JOYBUTTONS];
+	CSlider				m_sliderLookSensitivity;
+	GENERIC_ITEM		m_JoySettings[MAX_GENERIC_ITEMS];
 };
 
 #endif

@@ -3290,7 +3290,14 @@ void CRiotClientShell::CalculateCameraRotation()
 	LTFLOAT fAxisForwardBackwardDeadZone = 0.10f;
 	LTFLOAT fAxisLeftRightDeadZone = 0.10f;
 
-	if (IsJoystickEnabled())
+	// AxisYaw and AxisPitch are a turn per frame tuned at 30fps, so scale them by the frame time, capped so nothing changes at 30fps and below
+	LTFLOAT fAxisFrameScale = LTMIN(1.0f, g_pLTClient->GetFrameTime() * 30.0f);
+
+	// The axes are read only while a pad is attached, because with them bound and no pad the mover stops a keyboard player dead
+	HCONSOLEVAR hPadVar = g_pLTClient->GetConsoleVar("PadConnected");
+	LTBOOL bPadConnected = hPadVar && g_pLTClient->GetVarValueFloat(hPadVar) != 0.0f;
+
+	if (IsJoystickEnabled() && bPadConnected)
 	{
 		hVar = g_pLTClient->GetConsoleVar( "AxisYawDeadZone");
 		if (hVar != NULL) fAxisYawDeadZone = g_pLTClient->GetVarValueFloat(hVar);
@@ -3305,13 +3312,13 @@ void CRiotClientShell::CalculateCameraRotation()
 		if (hVar != NULL)
 		{
 			fAxisYaw = g_pLTClient->GetVarValueFloat(hVar);
-			if ((fAxisYaw > fAxisYawDeadZone) || ((fAxisYaw < -fAxisYawDeadZone))) offsets[0] += fAxisYaw;
+			if ((fAxisYaw > fAxisYawDeadZone) || ((fAxisYaw < -fAxisYawDeadZone))) offsets[0] += fAxisYaw * fAxisFrameScale;
 		}
 		hVar = g_pLTClient->GetConsoleVar( "AxisPitch");
 		if (hVar != NULL) 
 		{
 			fAxisPitch = g_pLTClient->GetVarValueFloat(hVar);
-			if ((fAxisPitch > fAxisPitchDeadZone) || (fAxisPitch < -fAxisPitchDeadZone)) offsets[1] += fAxisPitch;
+			if ((fAxisPitch > fAxisPitchDeadZone) || (fAxisPitch < -fAxisPitchDeadZone)) offsets[1] += fAxisPitch * fAxisFrameScale;
 		}
 		hVar = g_pLTClient->GetConsoleVar( "AxisLeftRight");
 		if (hVar != NULL) 
@@ -4817,16 +4824,21 @@ void CRiotClientShell::OnKeyDown(int key, int rep)
 	
 	if (m_pMessageBox)
 	{
-		if ((key == VK_RETURN && !m_pMessageBox->IsYesNo()) || ((key == nYesVKCode || key == nNoVKCode) && m_pMessageBox->IsYesNo()))
+		// A yes/no box also takes Enter as Yes and Escape as No so a game controller's A and B answer it.
+		LTBOOL bIsYesNo = m_pMessageBox->IsYesNo();
+		bool bYes = (key == nYesVKCode) || (bIsYesNo && key == VK_RETURN);
+		bool bNo = (key == nNoVKCode) || (bIsYesNo && key == VK_ESCAPE);
+
+		if ((key == VK_RETURN && !bIsYesNo) || ((bYes || bNo) && bIsYesNo))
 		{
-			LTBOOL bYesNo = m_pMessageBox->IsYesNo();
-			
+			LTBOOL bYesNo = bIsYesNo;
+
 			delete m_pMessageBox;
 			m_pMessageBox = LTNULL;
 
 			if (bYesNo && m_pYesNoProc)
 			{
-				m_pYesNoProc (key == nYesVKCode, m_nYesNoUserData);
+				m_pYesNoProc (bYes, m_nYesNoUserData);
 				m_pYesNoProc = LTNULL;
 				m_nYesNoUserData = 0;
 			}
