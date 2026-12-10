@@ -1205,7 +1205,10 @@ DRESULT CBloodClientShell::OnEngineInitialized(RMode *pMode, DGUID *pAppGuid)
 		m_bUseJoystick=DFALSE;
 	}
 
-	// Set the keyboard turn rate	
+	// A game controller's default layout, applied before the menus are built since the joystick menu caches UseJoystick when it is built
+	ApplyPadDefaults();
+
+	// Set the keyboard turn rate
 	hVar=pClientDE->GetConsoleVar("KeyboardTurnRate");
 	if (hVar)
 	{
@@ -5589,7 +5592,7 @@ void CBloodClientShell::InitSinglePlayer()
 	if(m_bPaused)	SetGameState(GS_WAITING);
 		else		SetGameState(GS_PLAYING);
 
-	pClientDE->SetInputState(DTRUE);
+	pClientDE->SetInputState(GetGameState() != GS_WAITING);
 }
 
 
@@ -7086,7 +7089,18 @@ void CBloodClientShell::CalculateCameraRotation()
 	float fAxisForwardBackwardDeadZone = 0.10f;
 	float fAxisLeftRightDeadZone = 0.10f;
 
-	if (m_bUseJoystick && !m_bAdvancedDisableJoystick)
+	// The axes are read only while a pad is attached
+	HCONSOLEVAR hPadVar = pClientDE->GetConsoleVar("PadConnected");
+	DBOOL bPadConnected = hPadVar && pClientDE->GetVarValueFloat(hPadVar) != 0.0f;
+
+	// AxisYaw and AxisPitch are a turn per frame tuned at 30fps, so scale them by the frame time.
+	// Capped so nothing changes at 30fps and below
+	float fAxisFrameScale = pClientDE->GetFrameTime() * 30.0f;
+	if (fAxisFrameScale > 1.0f) fAxisFrameScale = 1.0f;
+
+	float fPadPitch = 0.0f;
+
+	if (m_bUseJoystick && !m_bAdvancedDisableJoystick && bPadConnected)
 	{
 		hVar = pClientDE->GetConsoleVar( "AxisYawDeadZone");
 		if (hVar != NULL) fAxisYawDeadZone = pClientDE->GetVarValueFloat(hVar);
@@ -7101,13 +7115,13 @@ void CBloodClientShell::CalculateCameraRotation()
 		if (hVar != NULL)
 		{
 			fAxisYaw = pClientDE->GetVarValueFloat(hVar);
-			if ((fAxisYaw > fAxisYawDeadZone) || ((fAxisYaw < -fAxisYawDeadZone))) offsets[0] += fAxisYaw;
+			if ((fAxisYaw > fAxisYawDeadZone) || ((fAxisYaw < -fAxisYawDeadZone))) offsets[0] += fAxisYaw * fAxisFrameScale;
 		}
 		hVar = pClientDE->GetConsoleVar( "AxisPitch");
-		if (hVar != NULL) 
+		if (hVar != NULL)
 		{
 			fAxisPitch = pClientDE->GetVarValueFloat(hVar);
-			if ((fAxisPitch > fAxisPitchDeadZone) || (fAxisPitch < -fAxisPitchDeadZone)) offsets[1] += fAxisPitch;
+			if ((fAxisPitch > fAxisPitchDeadZone) || (fAxisPitch < -fAxisPitchDeadZone)) fPadPitch = fAxisPitch * fAxisFrameScale;
 		}
 		hVar = pClientDE->GetConsoleVar( "AxisLeftRight");
 		if (hVar != NULL) 
@@ -7143,6 +7157,10 @@ void CBloodClientShell::CalculateCameraRotation()
 		addPitch *= (IsMouseInvertYAxis() ? -1 : 1);
 		newPitch += addPitch;
 	}
+
+	// The pad's look, quartered when zoomed as the mouse's is
+	if (!bFixedAxisPitch)
+		newPitch += m_bZoomView ? (fPadPitch / 4.0f) : fPadPitch;
 
 	// Only allow input if not editing and movement is not blocked
 	if (!m_MessageMgr.GetEditingState() && (cdata.byFlags & CDATA_CANMOVE || m_hOrbObj || m_hSeeingEyeObj))
@@ -9098,6 +9116,98 @@ void CBloodClientShell::SetUseJoystick(DBOOL bUseJoystick)
 		pClientDE->RunConsoleString("+usejoystick 0");		// probably don't need this, should remove and just use joystickdisable everywhere!
 		pClientDE->RunConsoleString("+joystickdisable 1");  // the engine looks at this one
 	}
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CBloodClientShell::ApplyPadDefaults()
+//
+//	PURPOSE:	A modern game controller's layout, when nothing has bound
+//				the pad
+//
+// ----------------------------------------------------------------------- //
+
+// The default pad layout. Blood 2 ships none, and its Joystick folder holds Shogo's profiles.
+#define PAD_DEFAULT_LAYOUT	2
+
+static const char *s_aDefaultPadBindings[] =
+{
+	"AddAction AxisYaw -10001",
+	"AddAction AxisPitch -10002",
+	"AddAction AxisLeftRight -10003",
+	"AddAction AxisForwardBackward -10004",
+
+	"rangebind \"##joystick\" \"Rx-axis\" 0 0 \"AxisYaw\"",
+	"rangescale \"##joystick\" \"Rx-axis\" 0.12 -1.0 1.0 0.0",
+	"rangebind \"##joystick\" \"Ry-axis\" 0 0 \"AxisPitch\"",
+	"rangescale \"##joystick\" \"Ry-axis\" 0.08 -1.0 1.0 0.0",
+
+	"rangebind \"##joystick\" \"X-axis\" 0 0 \"AxisLeftRight\" 0.199 1.001 \"StrafeRight\" -0.199 -1.001 \"StrafeLeft\"",
+	"rangescale \"##joystick\" \"X-axis\" 1.0 -1.0 1.0 0.0",
+	"rangebind \"##joystick\" \"Y-axis\" 0 0 \"AxisForwardBackward\" 0.199 1.001 \"Backward\" -0.199 -1.001 \"Forward\"",
+	"rangescale \"##joystick\" \"Y-axis\" 1.0 -1.0 1.0 0.0",
+
+	"+AxisYawDeadZone 0.024",
+	"+AxisPitchDeadZone 0.016",
+	"+AxisLeftRightDeadZone 0.2",
+	"+AxisForwardBackwardDeadZone 0.2",
+	"+FixedAxisPitch 0",
+
+	"rangebind \"##joystick\" \"Right Trigger\" 16384 65535 \"Fire\"",
+	"rangebind \"##joystick\" \"Left Trigger\" 16384 65535 \"AltFire\"",
+	"rangebind \"##joystick\" \"Button 0\" 0 0 \"Jump\"",
+	"rangebind \"##joystick\" \"Button 1\" 0 0 \"Duck\"",
+	"rangebind \"##joystick\" \"Button 2\" 0 0 \"Open\"",
+	"rangebind \"##joystick\" \"Button 3\" 0 0 \"UseInventory\"",
+	"rangebind \"##joystick\" \"Button 4\" 0 0 \"PrevWeapon\"",
+	"rangebind \"##joystick\" \"Button 5\" 0 0 \"NextWeapon\"",
+	"rangebind \"##joystick\" \"Button 8\" 0 0 \"RunLock\"",
+	"rangebind \"##joystick\" \"Button 9\" 0 0 \"Detonate\"",
+	"rangebind \"##joystick\" \"Button 13\" 0 0 \"DropWeapon\"",
+	"rangebind \"##joystick\" \"Button 14\" 0 0 \"InventoryLeft\"",
+	"rangebind \"##joystick\" \"Button 15\" 0 0 \"InventoryRight\"",
+};
+
+void CBloodClientShell::ApplyPadDefaults()
+{
+	CClientDE *pClientDE = GetClientDE();
+	if (!pClientDE) return;
+
+	// A retail joystick.cfg chooses its own bindings
+	if (pClientDE->ReadConfigFile("joystick.cfg") == LT_OK)
+		return;
+
+	// Applied when the pad has no bindings or an older version of this layout.
+	HCONSOLEVAR hLayout = pClientDE->GetConsoleVar("PadDefaultLayout");
+	int nLayout = hLayout ? (int)pClientDE->GetVarValueFloat(hLayout) : 0;
+
+	DeviceBinding *pPadBindings = pClientDE->GetDeviceBindings(DEVICETYPE_JOYSTICK);
+	DBOOL bApply = (pPadBindings == DNULL) || (nLayout > 0 && nLayout < PAD_DEFAULT_LAYOUT);
+
+	if (bApply && pPadBindings)
+	{
+		// "bind" with no actions empties a trigger, so nothing of the older layout survives
+		for (DeviceBinding *pCur = pPadBindings; pCur; pCur = pCur->pNext)
+		{
+			char szClear[160];
+			sprintf(szClear, "bind \"##joystick\" \"%s\"", pCur->strTriggerName);
+			pClientDE->RunConsoleString(szClear);
+		}
+	}
+	if (pPadBindings)
+		pClientDE->FreeDeviceBindings(pPadBindings);
+
+	if (!bApply)
+		return;
+
+	for (unsigned i = 0; i < sizeof(s_aDefaultPadBindings) / sizeof(s_aDefaultPadBindings[0]); ++i)
+		pClientDE->RunConsoleString((char*)s_aDefaultPadBindings[i]);
+
+	char szLayout[64];
+	sprintf(szLayout, "+PadDefaultLayout %d", PAD_DEFAULT_LAYOUT);
+	pClientDE->RunConsoleString(szLayout);
+
+	SetUseJoystick(DTRUE);
 }
 
 // ----------------------------------------------------------------------- //

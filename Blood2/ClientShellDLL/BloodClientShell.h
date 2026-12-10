@@ -218,6 +218,7 @@ class CBloodClientShell : public CClientShellDE
 		// Joystick routines
 		DBOOL			IsUseJoystick()							{ return m_bUseJoystick; }
 		void			SetUseJoystick(DBOOL bUseJoystick);
+		void			ApplyPadDefaults();
 
 		// Keyboard stuff
 		float			GetKeyboardTurnRate()					{ return m_fKeyboardTurnRate; }
