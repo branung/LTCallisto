@@ -114,6 +114,9 @@ DBOOL CBloodClientShell::OnEnterMenuState(int nOldState)
 {
 	m_Menu.SetFocus(DTRUE);
 
+	// Input off in the menus, so a controller's buttons become menu keys
+	if (GetClientDE()) GetClientDE()->SetInputState(DFALSE);
+
 	if (nOldState == GS_SPLASH)
 	{
 		m_Menu.SetCurrentMenu(MENU_ID_MAINMENU, MENU_ID_MAINMENU);

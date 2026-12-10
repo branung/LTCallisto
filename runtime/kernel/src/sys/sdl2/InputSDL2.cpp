@@ -988,8 +988,12 @@ bool input_sdl2_AddBinding(InputMgr *pMgr,
 		rangeLow = rangeHigh;
 		rangeHigh = fSwap;
 	}
+	// A pad action may be on several triggers, as under DirectInput, so a pad binding is matched on its trigger as well
+	bool bPadKey = input_sdl2_PadIndex(pKey) >= 0;
     auto bind = std::find_if(g_sdl2_bindings.begin(),g_sdl2_bindings.end(),
-		[pAction, pDeviceName](auto b) { return (b->m_pAction == pAction && !stricmp(b->m_deviceName, pDeviceName)); }
+		[pAction, pDeviceName, pKey, bPadKey](auto b) {
+			return b->m_pAction == pAction && !stricmp(b->m_deviceName, pDeviceName) && (!bPadKey || b->m_pKey == pKey);
+		}
 	);
 	if (bind != g_sdl2_bindings.end())
 	{
@@ -1059,9 +1063,17 @@ void make_joystick_binding(DeviceBinding* pBinding, ISBinding *bind)
 	LTStrCpy( pBinding->strRealName, bind->m_realName, sizeof(pBinding->strRealName) );
 	LTStrCpy( pBinding->strDeviceName, "##joystick", sizeof(pBinding->strDeviceName) );
 	LTStrCpy( pBinding->strTriggerName, bind->m_pKey->m_pName, sizeof(pBinding->strTriggerName) );
-	pBinding->m_nObjectId = (uint32)input_sdl2_PadIndex(bind->m_pKey);
+	int iPad = input_sdl2_PadIndex(bind->m_pKey);
+	pBinding->m_nObjectId = (uint32)iPad;
 	pBinding->pActionHead->nRangeLow = bind->m_ranges[0];
 	pBinding->pActionHead->nRangeHigh = bind->m_ranges[1];
+
+	// The trigger's scaling, as DirectInput reports it, which Blood 2's joystick menu reads back
+	const PadRangeScale &r = g_PadRange[iPad];
+	pBinding->nScale = bind->m_pKey->m_Scale;
+	pBinding->nRangeScaleMin = r.m_bSet ? r.m_fMin : 0.0f;
+	pBinding->nRangeScaleMax = r.m_bSet ? r.m_fMax : 0.0f;
+	pBinding->nRangeScalePreCenterOffset = r.m_bSet ? r.m_fPreCenter : 0.0f;
 }
 
 void make_mouse_binding(DeviceBinding* pBinding, ISBinding *bind)

@@ -60,14 +60,13 @@ static const char *s_aDefaultPadBindings[] =
 	"rangebind \"##joystick\" \"Button 0\" 0 0 \"Jump\"",
 	"rangebind \"##joystick\" \"Button 1\" 0 0 \"Duck\"",
 	"rangebind \"##joystick\" \"Button 2\" 0 0 \"VehicleModeToggle\"",
-	"rangebind \"##joystick\" \"Button 3\" 0 0 \"TurnAround\"",
+	"rangebind \"##joystick\" \"Button 3\" 0 0 \"DoubleJump\"",
 	"rangebind \"##joystick\" \"Button 4\" 0 0 \"PrevWeapon\"",
 	"rangebind \"##joystick\" \"Button 5\" 0 0 \"NextWeapon\"",
 	"rangebind \"##joystick\" \"Button 6\" 0 0 \"ShowOrdinance\"",
+	"rangebind \"##joystick\" \"Button 8\" 0 0 \"RunLock\"",
 	"rangebind \"##joystick\" \"Button 9\" 0 0 \"CenterView\"",
-	"rangebind \"##joystick\" \"Button 12\" 0 0 \"NextWeapon\"",
-	"rangebind \"##joystick\" \"Button 13\" 0 0 \"PrevWeapon\"",
-	"rangebind \"##joystick\" \"Button 14\" 0 0 \"ChaseView\"",
+	"rangebind \"##joystick\" \"Button 13\" 0 0 \"ChaseView\"",
 	"rangebind \"##joystick\" \"Button 15\" 0 0 \"FragCount\"",
 };
 

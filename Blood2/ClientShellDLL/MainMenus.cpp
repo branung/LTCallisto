@@ -1109,6 +1109,12 @@ void CMainMenus::DoMessageBox(int messageCode, CLTGUICommandHandler *pCommandHan
 void CMainMenus::AddMessageKey(int nVKeyCode, DWORD dwCommandID)
 {
 	m_messageBox.AddKey(nVKeyCode, dwCommandID);
+
+	// A yes/no box also takes Enter as Yes and Escape as No so a game controller's A and B answer it.
+	if (nVKeyCode == m_nYesVKeyCode)
+		m_messageBox.AddKey(VK_RETURN, dwCommandID);
+	else if (nVKeyCode == m_nNoVKeyCode)
+		m_messageBox.AddKey(VK_ESCAPE, dwCommandID);
 }
 
 //*******************************************************************
