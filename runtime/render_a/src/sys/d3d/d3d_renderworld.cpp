@@ -22,6 +22,7 @@
 #include "iaggregateshader.h"
 #include "rendererframestats.h"
 #include "d3d_texture.h"
+#include "d3d_draw.h"
 
 #include "strtools.h"
 
@@ -702,12 +703,16 @@ void CD3D_RenderWorld::Draw(const ViewParams& Params, bool bTransformed)
 				(*iCurRB)->Draw(Params);
 			}
 
-			// Flush the shaders 
+			// Flush the shaders. In the chroma-key WorldModel pass the lightmap goes last, multiplied over the keyed texture
 			for (uint32 nCurShader = 0; nCurShader < k_eShader_Num; ++nCurShader)
 			{
+				if (g_bLT2ChromaKeyWorldPass && (nCurShader == eShader_Lightmap))
+					continue;
 				if (m_aShaders[nCurShader])
 					m_aShaders[nCurShader]->Flush();
 			}
+			if (g_bLT2ChromaKeyWorldPass && m_aShaders[eShader_Lightmap])
+				m_aShaders[eShader_Lightmap]->Flush();
 		}
 	}
 

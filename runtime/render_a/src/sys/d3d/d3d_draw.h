@@ -178,6 +178,16 @@ inline D3DBLEND d3d_FullbriteDestBlend()
 	return g_bLT1FullbriteAdd ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA;
 }
 
+// Set while d3d_DrawChromaKeyWorldModels draws, so the world shaders key on the texture's alpha
+extern bool g_bLT2ChromaKeyWorldPass;
+extern uint32 g_nLT2ChromaKeyFogColor;
+
+// A world section's alpha test: its texture's, or on throughout the chroma-key pass
+inline uint32 d3d_WorldAlphaTest(uint32 nSectionAlphaTest)
+{
+	return (nSectionAlphaTest || g_bLT2ChromaKeyWorldPass) ? 1 : 0;
+}
+
 // Change the gamma ramps
 void d3d_SetGamma(const LTVector &vGamma);
 

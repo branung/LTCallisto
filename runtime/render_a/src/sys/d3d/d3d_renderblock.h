@@ -308,6 +308,11 @@ private:
 	// Get the vertex colors for a triangle
 	void GetTriVertexColors(uint32 nBaseIndex, LTRGB aColors[3]) const;
 
+	// The chroma-key WorldModel pass: the block's lightmapped sections in one pass, texture times lightmap
+	bool DrawChromaKeyLightmapped();
+	// Pair each texture-pass triangle with its lightmap-pass copy
+	bool BuildChromaKeyLightmapped();
+
 	// Is this the filename of a sprite?
 	static bool IsSpriteTexture(const char *pFilename);
 	// Load the sprite data for a section
@@ -349,6 +354,25 @@ private:
 	bool m_bShadersBound;
 	// Are the shaders dirty?
 	bool m_bShadersDirty;
+
+	// The geometry DrawChromaKeyLightmapped draws, built on its first use
+	struct SChromaKeyVertex
+	{
+		LTVector m_vPos;
+		float m_fU0, m_fV0;		// the texture's
+		float m_fU1, m_fV1;		// the lightmap page's
+	};
+	struct SChromaKeyRun
+	{
+		uint32 m_nTextureSection;
+		uint32 m_nLightmapSection;
+		uint32 m_nStartVertex;
+		uint32 m_nTriCount;
+	};
+	enum EChromaKeyState { eChromaKey_Unbuilt, eChromaKey_Ready, eChromaKey_Unusable };
+	EChromaKeyState m_eChromaKeyState;
+	std::vector<SChromaKeyVertex> m_aChromaKeyVerts;
+	std::vector<SChromaKeyRun> m_aChromaKeyRuns;
 };
 
 #endif //__D3D_RENDERBLOCK_H__

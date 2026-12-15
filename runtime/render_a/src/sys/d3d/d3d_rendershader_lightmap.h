@@ -58,6 +58,9 @@ public:
 
 	void UpdateLightmap(uint32 nRenderBlock, const CRBSection &cSection, const uint8 *pLMData);
 
+	// Bind a section's lightmap page to a texture stage
+	bool BindLightmap(uint32 nRenderBlock, uint32 nSectionIndex, uint32 nStage);
+
 	// Count the memory used by this shader
 	virtual void GetMemStats(CMemStats_World &cMemStats) const;
 

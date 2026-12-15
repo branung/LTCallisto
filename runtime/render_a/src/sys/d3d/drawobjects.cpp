@@ -25,6 +25,7 @@ extern void d3d_ProcessVolumeEffect(LTObject *pObject);
 
 extern void d3d_DrawSolidModels(const ViewParams& Params);
 extern void d3d_DrawSolidWorldModels(const ViewParams& Params);
+extern void d3d_DrawChromaKeyWorldModels(const ViewParams& Params);
 extern void d3d_DrawSolidPolyGrids(const ViewParams& Params);
 extern void d3d_DrawEarlyTranslucentPolyGrids(const ViewParams& Params);
 extern void d3d_DrawSolidVolumeEffects(const ViewParams& Params);
@@ -239,6 +240,9 @@ void d3d_FlushObjectQueues(const ViewParams& Params)
 	//we should draw the models last. They may be tagged as solid but some render styles
 	//may still be using transparency so this is safest if done last
 	d3d_DrawSolidModels(Params);
+
+	// LT2 draws its chroma-key WorldModels after the chroma-key models
+	d3d_DrawChromaKeyWorldModels(Params);
 	
 	// Last, draw all the translucent things.
 	d3d_SetTranslucentObjectStates();
