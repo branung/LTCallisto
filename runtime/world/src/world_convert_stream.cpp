@@ -10,6 +10,7 @@
 #include <string.h>
 #include <stdio.h>
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -61,6 +62,9 @@ public:
 
 	// The source was a v66/v70 (LT2) world
 	bool m_bLT2Source = false;
+
+	// Its world models' PBlockTables
+	std::vector<WorldV66ModelPBlocks> m_PBlocks;
 
 private:
 
@@ -122,7 +126,7 @@ static bool V56SpriteFrame0(const char *pszSprite, char *pszOut, size_t nOut, Wo
 
 // v56 stores surface texture axes in texel units, so the UV normalisation needs each texture's real size.
 // A miss falls back to 128x128.
-static bool V56TexDims(const char *pszName, uint32 *pWidth, uint32 *pHeight, void *pUser)
+static bool V56TexDimsRead(const char *pszName, uint32 *pWidth, uint32 *pHeight, void *pUser)
 {
 	WorldV56OpenFn pOpen = (WorldV56OpenFn)pUser;
 	if (!pOpen || !pszName || !pszName[0]) return false;
@@ -167,6 +171,34 @@ static bool V56TexDims(const char *pszName, uint32 *pWidth, uint32 *pHeight, voi
 
 	*pWidth = head.m_nWidth;
 	*pHeight = head.m_nHeight;
+	return true;
+}
+
+
+// One conversion's answers by name, misses included, because the size is asked once per polygon and each read opens the file
+struct V56TexDimsAnswer
+{
+	bool m_bOk;
+	uint32 m_nWidth;
+	uint32 m_nHeight;
+};
+static std::map<std::string, V56TexDimsAnswer> g_V56TexDimsCache;
+
+static bool V56TexDims(const char *pszName, uint32 *pWidth, uint32 *pHeight, void *pUser)
+{
+	if (!pUser || !pszName || !pszName[0]) return false;
+
+	std::map<std::string, V56TexDimsAnswer>::iterator it = g_V56TexDimsCache.find(pszName);
+	if (it == g_V56TexDimsCache.end())
+	{
+		V56TexDimsAnswer a;
+		a.m_nWidth = a.m_nHeight = 0;
+		a.m_bOk = V56TexDimsRead(pszName, &a.m_nWidth, &a.m_nHeight, pUser);
+		it = g_V56TexDimsCache.insert(std::make_pair(std::string(pszName), a)).first;
+	}
+	if (!it->second.m_bOk) return false;
+	*pWidth = it->second.m_nWidth;
+	*pHeight = it->second.m_nHeight;
 	return true;
 }
 
@@ -222,6 +254,8 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen)
 	if (!pSrc) return LTNULL;
 
 	g_V56WarnedTextures.clear();
+	// Texture sizes are kept for one conversion, because a file may change between loads
+	g_V56TexDimsCache.clear();
 
 	uint32 nLen = 0;
 	if (pSrc->GetLen(&nLen) != LT_OK || nLen < 4) return LTNULL;
@@ -286,6 +320,7 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen)
 
 	CWorldV56Stream *pStream = new CWorldV56Stream(pImage, nImageSize);
 	pStream->m_bLT2Source = bV66;
+	world_v66_TakePBlocks(pStream->m_PBlocks);
 	return pStream;
 }
 
@@ -293,4 +328,16 @@ bool world_v66_StreamIsLT2(ILTStream *pStream)
 {
 	CWorldV56Stream *p = dynamic_cast<CWorldV56Stream *>(pStream);
 	return p && p->m_bLT2Source;
+}
+
+const WorldV66PBlocks *world_v66_StreamPBlocks(ILTStream *pStream, uint32 nOffset)
+{
+	CWorldV56Stream *p = dynamic_cast<CWorldV56Stream *>(pStream);
+	if (!p) return LTNULL;
+	for (size_t i = 0; i < p->m_PBlocks.size(); ++i)
+	{
+		if (p->m_PBlocks[i].m_nOffset == nOffset)
+			return &p->m_PBlocks[i].m_PBlocks;
+	}
+	return LTNULL;
 }

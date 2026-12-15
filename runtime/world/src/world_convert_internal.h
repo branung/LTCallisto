@@ -249,6 +249,9 @@ struct WorldModel
 		std::vector<uint32> m_Polies;
 	};
 	std::vector<TerrainSection> m_TerrainSections;
+
+	// The v66/v70 file's PBlockTable. Not in the image, the writer hands it to the stream.
+	WorldV66PBlocks m_PBlocks;
 };
 
 struct SourceWorld

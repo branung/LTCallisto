@@ -62,6 +62,30 @@ void world_v66_TakeLightAnims(std::vector<WorldV66LightAnim> &out);
 // The engine hashes it as ILTClient::GetLightGroupID does.
 std::string world_v66_LightGroupName(uint32 nAnim, uint32 nFrame, uint32 nChannel);
 
+// A v66/v70 world model's PBlockTable: a grid over the model, each cell holding its own BSP without the non-solid nodes.
+// LT2's box movement walks the cell a move starts in. v85 has no such block, so it is carried beside the image.
+struct WorldV66PBlocks
+{
+	WorldV66PBlocks() { m_Dims[0] = m_Dims[1] = m_Dims[2] = 0; }
+
+	uint32 m_Dims[3];
+	float m_CellSize[3];
+	float m_Origin[3];
+	std::vector<uint32> m_First;   // Per cell, its first entry
+	std::vector<uint16> m_Roots;   // Per cell, an index into its own entries
+	std::vector<uint16> m_Entries; // {model node, back, front}, the last two index the cell, or 0xFFFF in, 0xFFFE out
+};
+
+// A model's PBlockTable, keyed by the image offset of the model's surface block
+struct WorldV66ModelPBlocks
+{
+	uint32 m_nOffset;
+	WorldV66PBlocks m_PBlocks;
+};
+
+// The last conversion's PBlockTables, moved out. A v56 or v85 world leaves it empty.
+void world_v66_TakePBlocks(std::vector<WorldV66ModelPBlocks> &out);
+
 void world_v56_FreeImage(uint8 *pImage);
 
 // LT1CompPos: LT1's compressed world position, over the box of the last v56 world converted.
@@ -81,5 +105,8 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen);
 
 // True if pStream is a wrapped image converted from a v66/v70 (LT2) world
 bool world_v66_StreamIsLT2(ILTStream *pStream);
+
+// The PBlockTable of the model whose surface block starts at nOffset, owned by the stream, or NULL when it has none
+const WorldV66PBlocks *world_v66_StreamPBlocks(ILTStream *pStream, uint32 nOffset);
 
 #endif // __WORLD_CONVERT_H__

@@ -1886,6 +1886,9 @@ static void BuildLT1LightGrid(double kLightGridCell, double kLightGridMargin, bo
 }
 
 
+// The last conversion's PBlockTables, for world_v66_TakePBlocks
+static std::vector<WorldV66ModelPBlocks> g_PBlocks;
+
 // Serialize one world model in the v85 WorldBSP layout.
 // A v66 source passes its own flags and recenter decisionm, v56 derives both from bRoot.
 void WriteWorldModel(Writer &w, const WorldModel &m, const std::string &sName, bool bRoot,
@@ -2038,6 +2041,14 @@ void WriteWorldModel(Writer &w, const WorldModel &m, const std::string &sName, b
 		w.F32(planes[i * 4 + 3]);
 	}
 
+	// The model's PBlockTable goes to the stream, keyed by where its surfaces start
+	if (!m.m_PBlocks.m_Roots.empty())
+	{
+		g_PBlocks.push_back(WorldV66ModelPBlocks());
+		g_PBlocks.back().m_nOffset = (uint32)w.Size();
+		g_PBlocks.back().m_PBlocks = m.m_PBlocks;
+	}
+
 	// Surfaces: SDiskSurface is flags, texture, textureFlags
 	for (size_t i = 0; i < m.m_Surfaces.size(); ++i)
 	{
@@ -2122,6 +2133,7 @@ LTRESULT worldconv::BuildV85ImageFromSource(const SourceWorld &src, uint8 **ppIm
 {
 	*ppImage = NULL;
 	*pImageSize = 0;
+	g_PBlocks.clear();
 
 	if (src.m_Models.empty()) return LT_INVALIDFILE;
 
@@ -2292,4 +2304,10 @@ LTRESULT worldconv::BuildV85ImageFromSource(const SourceWorld &src, uint8 **ppIm
 void world_v56_FreeImage(uint8 *pImage)
 {
 	delete[] pImage;
+}
+
+void world_v66_TakePBlocks(std::vector<WorldV66ModelPBlocks> &out)
+{
+	out.swap(worldconv::g_PBlocks);
+	worldconv::g_PBlocks.clear();
 }

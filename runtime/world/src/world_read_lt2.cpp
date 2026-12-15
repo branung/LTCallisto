@@ -317,20 +317,28 @@ static bool ReadWorldModelV66(Reader &r, WorldModel &m, bool bV70)
 		}
 	}
 
-	// The PBlockTable, a spatial grid nothing in LT2's rendering or collision reads back.
+	// The PBlockTable, a grid whose cells LT2's box movement walks. Kept and handed to the engine beside the image.
 	// It is not the object light grid, which LT2 builds at load from the lights.
 	{
 		uint32 gx = r.U32(), gy = r.U32(), gz = r.U32();
-		r.Skip(24);
+		WorldV66PBlocks &pb = m.m_PBlocks;
+		pb = WorldV66PBlocks();
+		r.V3(pb.m_CellSize);
+		r.V3(pb.m_Origin);
 		uint32 nCells = gx * gy * gz;
 		if (gx && gy && nCells / gx / gy != gz) return false; // Overflow guard
 		for (uint32 i = 0; i < nCells; ++i)
 		{
 			uint16 n = r.U16();
-			r.U16();
-			r.Skip((uint32)n * 6);
+			pb.m_First.push_back((uint32)(pb.m_Entries.size() / 3));
+			pb.m_Roots.push_back(r.U16());
+			for (uint32 k = 0; k < (uint32)n * 3 && !r.Bad(); ++k)
+				pb.m_Entries.push_back(r.U16());
 			if (r.Bad()) return false;
 		}
+		pb.m_Dims[0] = gx;
+		pb.m_Dims[1] = gy;
+		pb.m_Dims[2] = gz;
 	}
 
 	m.m_nRootNode = r.I32();
@@ -781,6 +789,7 @@ static void TerrainSectionModel(const WorldModel &m, uint32 si, const WorldModel
 {
 	s = m;
 	s.m_TerrainSections.clear();
+	s.m_PBlocks = WorldV66PBlocks(); // The parent's indexes its own nodes
 	char szIndex[16];
 	sprintf(szIndex, "%u", si);
 	s.m_sName = std::string("#$#") + szIndex + " " + m.m_sName;
