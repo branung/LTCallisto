@@ -202,6 +202,15 @@ BaseClass::EngineMessageFn(
 				}
 				pStruct->m_SkinName[MAX_CS_FILENAME_LEN] = '\0';
 			}
+
+			// LT2's BaseClass reads the Chromakey world property into the object's flags. Only the LT2 chroma-key passes read the bit
+			if( pServerLT->GetPropGeneric( "Chromakey", &genProp ) == LT_OK )
+			{
+				if( genProp.m_Bool )
+					pStruct->m_Flags2 |= FLAG2_LT2CHROMAKEY;
+				else
+					pStruct->m_Flags2 &= ~FLAG2_LT2CHROMAKEY;
+			}
 		
 			for(i=0; i < MAX_MODEL_TEXTURES; i++)
 			{
@@ -667,7 +676,7 @@ uint32 StaticSunLight::EngineMessageFn(uint32 messageID, void *pData, float fDat
 					m_BrightScale = 1.0f;
 
 				if(g_pLTServer->GetPropReal("ObjectBrightScale", &m_ObjectBrightScale) != LT_OK)
-					m_BrightScale = 1.0f;
+					m_ObjectBrightScale = 1.0f;
 			}
 			else
 			{
