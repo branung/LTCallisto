@@ -67,7 +67,8 @@ bool trk_IsStopped(LTAnimTracker *pTracker)
 	//if we are invalid we are stopped
 	if(!pTracker->IsValid())
 	{
-		return true;
+		// LT1InvalidAnimNotDone: LT1, AVP2 and Die Hard answer not stopped
+		return !g_bLT1InvalidAnimNotDone;
 	}
 
 	//if we are looping we are never stopped

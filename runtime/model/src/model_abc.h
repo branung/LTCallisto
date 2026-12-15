@@ -98,9 +98,21 @@ struct ABCV12Stats
 // A test entry point that builds no LTB. Returns LT_INVALIDDATA if the image is not v12 or does not parse.
 LTRESULT abc_CheckV12(ILTStream *pStream, ABCV12Stats *pStats);
 
+// A compiled LT 2.5 piece's D3D material
+struct ABCPieceMaterial
+{
+	float m_Diffuse[4];
+	float m_Ambient[4];
+	float m_Emissive[4];
+	float m_Specular[4];
+	float m_fPower;
+};
+
 // Reads an ABC v6 or v9-v13 model, or a sectioned LT 2.5 .ltb, and produces the equivalent LTB image.
 // *pbLT2, when given, says whether the source was the LT2 family (v12 and on) rather than LT1's v6.
+// *ppMaterials, when given, gets one material per image piece in image order, for a compiled LT 2.5 .ltb only.
+// Every other model leaves it NULL. The caller delete[]s it.
 LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize,
-                           bool *pbLT2 = LTNULL);
+                           bool *pbLT2 = LTNULL, ABCPieceMaterial **ppMaterials = LTNULL, uint32 *pnMaterials = LTNULL);
 
 #endif  // __MODEL_ABC_H__

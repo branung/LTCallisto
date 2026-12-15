@@ -1798,6 +1798,8 @@ struct ABCV12Piece
 	uint32      nLODs;
 	uint32      nVertsAllLODs;   // Every LOD's vertices, which sizes a v13 morph track
 	uint32      nVANodePlus1; // 1 + the node whose v13 morph track animates this piece when it is emitted as a vertex-animated mesh (abcv12_ResolveMorph), else 0
+	bool        bHasMaterial; // A compiled LT 2.5 piece's own material, LOD 0's, in mat
+	ABCPieceMaterial mat;
 };
 
 struct ABCV12Node
@@ -2488,14 +2490,22 @@ static bool abcdh_ParsePieces(const uint8 *pData, uint32 len, ABCV12Model &m,
 			if (r.Bad() || nSize > len - nStart)
 				return false;
 
-			r.Skip(0x44);
+			// The piece's D3D material: diffuse, ambient, emissive, specular, power, then the skin
+			ABCPieceMaterial mat;
+			for (uint32 c = 0; c < 4; c++) mat.m_Diffuse[c]  = r.F32();
+			for (uint32 c = 0; c < 4; c++) mat.m_Ambient[c]  = r.F32();
+			for (uint32 c = 0; c < 4; c++) mat.m_Emissive[c] = r.F32();
+			for (uint32 c = 0; c < 4; c++) mat.m_Specular[c] = r.F32();
+			mat.m_fPower = r.F32();
 			const int32 iSkin = (int32)r.U32();
 			r.Skip(0x60 - 0x48);
-			// Every LOD draws with LOD 0's skin
+			// Every LOD draws with LOD 0's skin and material
 			if (lod == 0)
 			{
 				L.nSkinPlus1 = (uint16)((iSkin >= 0 && iSkin < MAX_MODEL_TEXTURES) ? iSkin + 1 : 1);
 				pc.nMaterial = (uint16)(L.nSkinPlus1 - 1);
+				pc.mat = mat;
+				pc.bHasMaterial = true;
 			}
 			else
 			{
@@ -3143,6 +3153,20 @@ static bool abcv12_WriteVAObject(CLTBWriter &w, const ABCV12LOD &L, uint32 iNode
 }
 
 
+// Whether abcv12_WriteLTB writes this piece, which it does only if every LOD has geometry.
+// abc_BuildLTBImage's material table follows the same rule, so its entries line up with the image's pieces.
+static bool abcv12_PieceIsEmitted(const ABCV12Piece &pc)
+{
+	if (!pc.nLODs)
+		return false;
+	for (uint32 l = 0; l < pc.nLODs; l++)
+	{
+		if (!pc.pLODs[l].nTris || !pc.pLODs[l].nVerts)
+			return false;
+	}
+	return true;
+}
+
 // The LTB image for a v12 model.
 // Unlike v6, the node matrices come from the file, and there is one piece per ABC piece.
 static bool abcv12_WriteLTB(const ABCV12Model &m, CLTBWriter &w)
@@ -3163,13 +3187,7 @@ static bool abcv12_WriteLTB(const ABCV12Model &m, CLTBWriter &w)
 	{
 		const ABCV12Piece &pc = m.pPieces[p];
 
-		bool bAll = (pc.nLODs > 0);
-		for (uint32 l = 0; l < pc.nLODs && bAll; l++)
-		{
-			if (!pc.pLODs[l].nTris || !pc.pLODs[l].nVerts)
-				bAll = false;
-		}
-		if (!bAll)
+		if (!abcv12_PieceIsEmitted(pc))
 			continue;
 
 		nEmit++;
@@ -3276,13 +3294,7 @@ static bool abcv12_WriteLTB(const ABCV12Model &m, CLTBWriter &w)
 	{
 		const ABCV12Piece &pc = m.pPieces[p];
 
-		bool bAll = (pc.nLODs > 0);
-		for (uint32 l = 0; l < pc.nLODs && bAll; l++)
-		{
-			if (!pc.pLODs[l].nTris || !pc.pLODs[l].nVerts)
-				bAll = false;
-		}
-		if (!bAll)
+		if (!abcv12_PieceIsEmitted(pc))
 			continue;
 
 		w.Str(pc.szName[0] ? pc.szName : "Piece");
@@ -3607,10 +3619,14 @@ bool abc_IsSectionedLTB(ILTStream *pStream)
 
 
 LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize,
-                           bool *pbLT2)
+                           bool *pbLT2, ABCPieceMaterial **ppMaterials, uint32 *pnMaterials)
 {
 	*ppImage = LTNULL;
 	*pImageSize = 0;
+	if (ppMaterials)
+		*ppMaterials = LTNULL;
+	if (pnMaterials)
+		*pnMaterials = 0;
 	if (pbLT2)
 		*pbLT2 = false;
 
@@ -3655,6 +3671,34 @@ LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSi
 			{
 				*ppImage = w.Detach(pImageSize);
 				dResult = LT_OK;
+
+				// The pieces' own materials in the image's piece order, when the file carries them
+				uint32 nEmit = 0;
+				bool bAnyMaterial = false;
+				for (uint32 p = 0; p < model.nPieces; p++)
+				{
+					if (abcv12_PieceIsEmitted(model.pPieces[p]))
+					{
+						nEmit++;
+						bAnyMaterial = bAnyMaterial || model.pPieces[p].bHasMaterial;
+					}
+				}
+				if (ppMaterials && pnMaterials && bAnyMaterial && nEmit)
+				{
+					ABCPieceMaterial *pMats = LTNULL;
+					LT_MEM_TRACK_ALLOC(pMats = new ABCPieceMaterial[nEmit], LT_MEM_TYPE_MODEL);
+					if (pMats)
+					{
+						uint32 i = 0;
+						for (uint32 p = 0; p < model.nPieces; p++)
+						{
+							if (abcv12_PieceIsEmitted(model.pPieces[p]))
+								pMats[i++] = model.pPieces[p].mat;
+						}
+						*ppMaterials = pMats;
+						*pnMaterials = nEmit;
+					}
+				}
 			}
 		}
 

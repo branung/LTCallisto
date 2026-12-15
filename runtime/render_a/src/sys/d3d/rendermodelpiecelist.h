@@ -75,6 +75,9 @@ private:
 
 		//the model hook data associated with the model instance
 		const ModelHookData*	m_pHookData;
+
+		// LT2_5PieceMaterial: the piece's own material when it has one and draws with the backup style, else NULL
+		const float*			m_pLT2_5Material;
 	};
 
 	typedef vector<SQueuedPiece>		TPieceList;

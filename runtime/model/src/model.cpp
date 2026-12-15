@@ -463,6 +463,8 @@ ModelPiece::ModelPiece(Model* pModel) :
 	m_nLODs				= 0;
 	m_pLODDists			= NULL;
 	m_pRenderObjects	= NULL;
+	m_bLT2_5Material	= false;
+	memset(m_LT2_5Material, 0, sizeof(m_LT2_5Material));
 }
 
 

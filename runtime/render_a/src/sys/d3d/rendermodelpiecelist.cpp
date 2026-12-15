@@ -393,6 +393,12 @@ void CRenderModelPieceList::QueuePiece(ModelInstance* pInstance, ModelPiece* pPi
 		Info.m_pRenderStyle = g_RenderStateMgr.GetBackupRenderStyle(); 
 	}
 
+	// LT2_5PieceMaterial: a piece with its own material, on the backup style, is lit with that material
+	extern int32 g_bLT2_5PieceMaterial;
+	Info.m_pLT2_5Material = (g_bLT2_5PieceMaterial && pPiece->m_bLT2_5Material &&
+		Info.m_pRenderStyle == g_RenderStateMgr.GetBackupRenderStyle())
+		? pPiece->m_LT2_5Material : NULL;
+
 	uint32 nCurrTexture = 0;
 	if(bTexture)
 	{
@@ -762,6 +768,15 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 				g_RenderStateMgr.SetRenderStyleStates(pCurrRenderStyle, nCurrPass);
 				g_RenderStateMgr.SetRenderStyleTextures(pCurrRenderStyle, nCurrPass, m_cPieceList[nStartPiece].m_TextureList);
 
+				// LT2_5PieceMaterial: the style's states just set its own material, and only a lit pass takes a piece's
+				const float* pPrevLT2_5Material = NULL;
+				bool bLT2_5MaterialPass = false;
+				{
+					RenderPassOp PassOp;
+					if (pCurrRenderStyle->GetRenderPass(nCurrPass, &PassOp))
+						bLT2_5MaterialPass = PassOp.DynamicLight;
+				}
+
 				//keep track of stats
 				IncFrameStat(eFS_ModelRender_RenderStyleSets, 1);
 				IncFrameStat(eFS_ModelRender_TextureSets, 1);
@@ -826,6 +841,35 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 					// It is set last so nothing before the draw can put the style's matrix back.
 					if (nCurrPass == 0 && Piece.m_bLT2EnvFrame)
 						SetLT2EnvMapTextureTransform(Piece.m_pInstance, Piece.m_bReallyClose, Piece.m_bNormalRef);
+
+					// The piece's own material, as LT 2.5 sets it per piece. A piece without one gets the style's back.
+					if (bLT2_5MaterialPass && Piece.m_pLT2_5Material != pPrevLT2_5Material)
+					{
+						D3DMATERIAL9 Mat;
+						if (Piece.m_pLT2_5Material)
+						{
+							const float* m = Piece.m_pLT2_5Material;
+							Mat.Diffuse.r  = m[0];  Mat.Diffuse.g  = m[1];  Mat.Diffuse.b  = m[2];  Mat.Diffuse.a  = m[3];
+							Mat.Ambient.r  = m[4];  Mat.Ambient.g  = m[5];  Mat.Ambient.b  = m[6];  Mat.Ambient.a  = m[7];
+							Mat.Emissive.r = m[8];  Mat.Emissive.g = m[9];  Mat.Emissive.b = m[10]; Mat.Emissive.a = m[11];
+							Mat.Specular.r = m[12]; Mat.Specular.g = m[13]; Mat.Specular.b = m[14]; Mat.Specular.a = m[15];
+							Mat.Power = m[16];
+						}
+						else
+						{
+							LightingMaterial L;
+							pCurrRenderStyle->GetLightingMaterial(&L);
+							Mat.Diffuse.r  = L.Diffuse.r;  Mat.Diffuse.g  = L.Diffuse.g;  Mat.Diffuse.b  = L.Diffuse.b;  Mat.Diffuse.a  = L.Diffuse.a;
+							Mat.Ambient.r  = L.Ambient.r;  Mat.Ambient.g  = L.Ambient.g;  Mat.Ambient.b  = L.Ambient.b;  Mat.Ambient.a  = L.Ambient.a;
+							Mat.Emissive.r = L.Emissive.r; Mat.Emissive.g = L.Emissive.g; Mat.Emissive.b = L.Emissive.b; Mat.Emissive.a = L.Emissive.a;
+							Mat.Specular.r = L.Specular.r; Mat.Specular.g = L.Specular.g; Mat.Specular.b = L.Specular.b; Mat.Specular.a = L.Specular.a;
+							Mat.Power = L.SpecularPower;
+						}
+						// Specular is on above power 0.01, as LT 2.5 tests it
+						PD3DDEVICE->SetRenderState(D3DRS_SPECULARENABLE, (Mat.Power > 0.01f) ? TRUE : FALSE);
+						PD3DDEVICE->SetMaterial(&Mat);
+						pPrevLT2_5Material = Piece.m_pLT2_5Material;
+					}
 
 					//ok, we can finally render our piece
 					RenderModelPiece(Piece.m_pRenderPiece, Piece.m_pInstance, Piece.m_pTransforms, pCurrRenderStyle, nCurrPass);

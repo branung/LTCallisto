@@ -125,6 +125,7 @@ int32	g_bLT1ServerCommands = 0; // The client sends its command states at the st
 int32	g_bLT1ClientPVS = 0; // A client is only sent what LT1's visibility walk reaches from its view, filtered as LT1's, plus its forced objects unfiltered. A world without vis data sends every filed object. Server only
 int32	g_bLT1FileOrder = 0; // The visibility walk meets a node's newest filed objects first, as LT1's does. Server only
 int32	g_bLT1AnimTransition = 0; // A model with FLAG_ANIMTRANSITION holds a newly set animation for ModelTransitionMS, firing no string keys. Set on both client and server
+int32	g_bLT1InvalidAnimNotDone = 0; // A tracker with no model or animation bound answers not stopped, as LT1, AVP2 and Die Hard do. Set on both client and server
 int32	g_bLT1NetInterp = 0; // The client eases a networked object to each update over 1.1 server periods, with no velocity. Prediction 0 still turns the easing off. Set on both client and server
 int32	g_bLT1WorldTouchPos = 0; // A mover's main world touch handler sees the position it was stopped at. Set on both client and server
 int32	g_bLT1SolidResize = 0; // In LT1 a resize only collides for a FLAG_SOLID object, while Jupiter also collides touch notify and container objects. Set on both client and server
@@ -192,6 +193,10 @@ int32	g_bLT2_5ObjectLights = 0;
 // LT 2.5 loads a model with any number of pieces, where Jupiter refuses more than MAX_PIECES_PER_MODEL.
 // AVP2's power loader has 68. Both sides.
 int32	g_bLT2_5ModelPieces = 0;
+
+// A model piece with its own D3D material, from a compiled LT 2.5 .ltb, is lit with it when it draws with the backup render style,
+// rather than with the style's ambient 1, diffuse 0.8 and no emissive.
+int32	g_bLT2_5PieceMaterial = 0;
 
 // A model with no render style of its own is alpha-tested by its skin's AlphaRef, as a world surface is.
 // Without it NOLF's masked foliage draws as solid quads.
@@ -487,6 +492,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT1ClientPVS", &g_bLT1ClientPVS),
 	EV_LONG("LT1FileOrder", &g_bLT1FileOrder),
 	EV_LONG("LT1AnimTransition", &g_bLT1AnimTransition),
+	EV_LONG("LT1InvalidAnimNotDone", &g_bLT1InvalidAnimNotDone),
 	EV_LONG("LT1NetInterp", &g_bLT1NetInterp),
 	EV_LONG("LT1WorldTouchPos", &g_bLT1WorldTouchPos),
 	EV_LONG("LT1SolidResize", &g_bLT1SolidResize),
@@ -550,6 +556,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT1ZeroMoveSkip", &g_bLT1ZeroMoveSkip),
 	EV_LONG("LT2_5ObjectLights", &g_bLT2_5ObjectLights),
 	EV_LONG("LT2_5ModelPieces", &g_bLT2_5ModelPieces),
+	EV_LONG("LT2_5PieceMaterial", &g_bLT2_5PieceMaterial),
 	EV_LONG("LT2SurfaceSprite", &g_bLT2SurfaceSprite),
 	EV_LONG("LT2ModelAlphaRef", &g_bLT2ModelAlphaRef),
 	EV_LONG("LT2ModelChromaKey", &g_bLT2ModelChromaKey),

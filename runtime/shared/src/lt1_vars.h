@@ -22,6 +22,7 @@ extern int32 g_bLT1PaletteAlpha;
 extern int32 g_bLT1CreateInPlace;
 extern int32 g_bLT1ModelAnimNoRestart;
 extern int32 g_bLT1AnimTransition;
+extern int32 g_bLT1InvalidAnimNotDone;
 extern int32 g_bLT1ObjectDims;
 extern int32 g_bLT1DimsDetach;
 extern int32 g_bLT1SolidResize;

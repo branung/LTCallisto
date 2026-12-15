@@ -777,6 +777,15 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 	CModelABCStream abcStream;
 	bool bLT2ABC = false;
 
+	// A compiled LT 2.5 .ltb's piece materials, freed on every way out
+	struct SPieceMaterials
+	{
+		ABCPieceMaterial *m_p;
+		uint32 m_n;
+		SPieceMaterials() : m_p(LTNULL), m_n(0) {}
+		~SPieceMaterials() { delete[] m_p; }
+	} PieceMaterials;
+
 	// So is an LT 2.5 licensee's .ltb, a section container of ABC v13 sections.
 	// It has the same extension as Jupiter's own LTB, so it is recognized by its content.
 	const bool bSectionedLTB = pFilename && pRequest->m_pFile &&
@@ -788,7 +797,7 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 		uint8 *pImage = LTNULL;
 		uint32 nImageSize = 0;
 
-		if (abc_BuildLTBImage(pRequest->m_pFile, &pImage, &nImageSize, &bLT2ABC) != LT_OK)
+		if (abc_BuildLTBImage(pRequest->m_pFile, &pImage, &nImageSize, &bLT2ABC, &PieceMaterials.m_p, &PieceMaterials.m_n) != LT_OK)
 		{
 			setLoadErrorMsg(bSectionedLTB ? " unable to read sectioned (LT 2.5) .ltb model.\n"
 			                              : " unable to read LithTech 1.0 .abc model.\n");
@@ -1114,6 +1123,31 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 
 	// LT2's VisRadius default, which the command string can then override
 	m_fLT2VisRadius = bLT2ABC ? 50.0f : -1.0f;
+
+	// Each piece's own material. The table is in the image's piece order, so a count that disagrees applies none.
+	if (PieceMaterials.m_p)
+	{
+		if (PieceMaterials.m_n == NumPieces())
+		{
+			for (uint32 i = 0; i < PieceMaterials.m_n; i++)
+			{
+				const ABCPieceMaterial &mat = PieceMaterials.m_p[i];
+				ModelPiece *pPiece = GetPiece(i);
+				memcpy(&pPiece->m_LT2_5Material[0],  mat.m_Diffuse,  sizeof(mat.m_Diffuse));
+				memcpy(&pPiece->m_LT2_5Material[4],  mat.m_Ambient,  sizeof(mat.m_Ambient));
+				memcpy(&pPiece->m_LT2_5Material[8],  mat.m_Emissive, sizeof(mat.m_Emissive));
+				memcpy(&pPiece->m_LT2_5Material[12], mat.m_Specular, sizeof(mat.m_Specular));
+				pPiece->m_LT2_5Material[16] = mat.m_fPower;
+				pPiece->m_bLT2_5Material = true;
+			}
+		}
+		else
+		{
+			dsi_ConsolePrint("Model::Load %s: %u piece materials for %u pieces, none applied",
+				pFilename ? pFilename : "?", PieceMaterials.m_n, NumPieces());
+		}
+	}
+
 	ParseCommandString();
 	SetNodeParentOffsets();
 	

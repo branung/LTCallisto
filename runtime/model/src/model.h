@@ -774,6 +774,11 @@ public :
 	int32			m_iRenderStyle;
 	uint8			m_nRenderPriority;
 
+	// A compiled LT 2.5 piece's own D3D material: diffuse, ambient, emissive and specular as RGBA, then the power.
+	// The renderer sets it under LT2_5PieceMaterial when the piece draws with the backup render style.
+	bool			m_bLT2_5Material;
+	float			m_LT2_5Material[17];
+
 	// LOD interface
 	uint32			NumLODs() const					{ return m_nLODs; }
 
