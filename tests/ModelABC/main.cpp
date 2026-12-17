@@ -23,6 +23,8 @@ void  dfree(void *ptr)      { free(ptr); }
 void dsi_OnReturnError(int err) {}
 
 int32 g_bPaletteReport = 0;
+// LT2AnimTransition is off, so every model converts to the bytes it always has
+int32 g_bLT2AnimTransition = 0;
 
 void dsi_PrintToConsole(const char *pMsg, ...)
 {

@@ -22,13 +22,14 @@
 
 extern int32 g_bLT2ModelEnvMap;
 extern int32 g_bLT2SpriteBias;
+extern int32 g_bLT2AnimTransition;
 
 inline uint32 ClientFlagMask()
 {
 	return (uint32)CLIENT_FLAGMASK
 		| (g_bLT2ModelEnvMap ? (uint32)FLAG_ENVIRONMENTMAPONLY : 0u)
 		| (g_bLT2SpriteBias ? (uint32)FLAG_SPRITEBIAS : 0u)
-		| (g_bLT1AnimTransition ? (uint32)FLAG_ANIMTRANSITION : 0u)
+		| ((g_bLT1AnimTransition || g_bLT2AnimTransition) ? (uint32)FLAG_ANIMTRANSITION : 0u)
 		| (g_bLT1SpriteFlags ? (uint32)(FLAG_GLOWSPRITE | FLAG_SPRITEBIAS) : 0u);
 }
 

@@ -8,6 +8,8 @@
 
 
 extern int32 g_CV_ModelTransitionMS;
+extern int32 g_bLT2AnimTransition;
+extern int32 g_bLT2AnimTransitionBit7;
 
 void trk_ScanToKeyFrame(LTAnimTracker *pTracker, uint32 msDelta, bool bProcessKeys);
 
@@ -133,12 +135,13 @@ bool trk_SetCurAnim(LTAnimTracker *pTracker, uint32 iAnim, bool bTransition)
 	pTracker->m_TimeRef.m_Cur.m_iFrame = 0;
 	pTracker->m_TimeRef.m_Cur.m_Time = 0;
 
-	// LT1AnimTransition: LT1 only starts the blend for an object with FLAG_ANIMTRANSITION.
+	// LT1AnimTransition and LT2AnimTransition: LT1 and LT2 only start the blend for an object with FLAG_ANIMTRANSITION.
 	// Callers ask for a transition by Jupiter's rules, so the flag overrides them
-	if(g_bLT1AnimTransition && bTransition)
+	if((g_bLT1AnimTransition || g_bLT2AnimTransition) && bTransition)
 	{
 		LTObject *pObj = pTracker->GetModelInstance();
-		bTransition = pObj && (pObj->m_Flags & FLAG_ANIMTRANSITION) != 0;
+		const uint32 nBit = g_bLT2AnimTransitionBit7 ? (uint32)(1 << 7) : (uint32)FLAG_ANIMTRANSITION;
+		bTransition = pObj && (pObj->m_Flags & nBit) != 0;
 	}
 
 	if(bTransition && pTracker->IsValid())

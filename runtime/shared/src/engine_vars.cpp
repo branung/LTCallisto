@@ -240,6 +240,18 @@ int32	g_bLT2ObjectDims = 0;
 // keeps its PVS, which means it must be set before the world loads, on both sides
 int32	g_bLT2AutoDeactivate = 0;
 
+// A model with FLAG_ANIMTRANSITION holds a newly set animation for that animation's own interpolation time, which the v12
+// converter then writes into the model. LT1AnimTransition's gate without its ModelTransitionMS fallback. Both sides
+int32	g_bLT2AnimTransition = 0;
+// With LT2AnimTransition, the hold is asked for by bit 7 of the object's flags, LT2's FLAG_ANIMTRANSITION, not Jupiter's bit 22
+int32	g_bLT2AnimTransitionBit7 = 0;
+// The server's animation records go to the client object's own trackers in list order, and none is added or removed.
+// Jupiter matches by id and removes every tracker the server didn't name, the client shell's included
+int32	g_bLT2AnimInfoByOrder = 0;
+// With LT2AnimInfoByOrder, a new model's records are applied again after SpecialEffectNotify, so a tracker the client shell
+// added there gets its weight set. Otherwise a model whose animation never changes is never drawn
+int32	g_bLT2AnimInfoTwice = 0;
+
 int32	g_CV_MasterPaletteMode = 2;
 
 int32	g_CV_ModelTransitionMS = 200;
@@ -580,6 +592,10 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2ModelLights", &g_bLT2ModelLights),
 	EV_LONG("LT2ObjectDims", &g_bLT2ObjectDims),
 	EV_LONG("LT2AutoDeactivate", &g_bLT2AutoDeactivate),
+	EV_LONG("LT2AnimTransition", &g_bLT2AnimTransition),
+	EV_LONG("LT2AnimTransitionBit7", &g_bLT2AnimTransitionBit7),
+	EV_LONG("LT2AnimInfoByOrder", &g_bLT2AnimInfoByOrder),
+	EV_LONG("LT2AnimInfoTwice", &g_bLT2AnimInfoTwice),
 	EV_LONG("FullLightScale", &g_CV_FullLightScale),
 	EV_LONG("ForceClear", &g_CV_ForceClear),
 	EV_LONG("ModelTransitionMS", &g_CV_ModelTransitionMS),

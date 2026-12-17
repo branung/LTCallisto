@@ -116,11 +116,12 @@ static LTRESULT SwitchModelAnim(CClientShell *pShell,
         return LT_OK;
     }
 
-	// LT1AnimTransition: only a change of animation starts the hold.
+	// LT1AnimTransition and LT2AnimTransition: only a change of animation starts the hold.
 	// Model info updates can resync the same animation every frame, which would keep restarting it.
 	// During a hold the resync is ignored, since the server is holding too. Otherwise it only corrects the animation's time
 	{
-		if (g_bLT1AnimTransition && animIndex == trk_GetCurAnimIndex(pTracker))
+		extern int32 g_bLT2AnimTransition;
+		if ((g_bLT1AnimTransition || g_bLT2AnimTransition) && animIndex == trk_GetCurAnimIndex(pTracker))
 		{
 			if (pTracker->m_InterpolationMS != NOT_INTERPOLATING)
 				return LT_OK;
@@ -212,14 +213,25 @@ static void RemoveTaggedTrackers(ModelInstance* pInst)
 }
 
 // Reads and applies animation info out of the packet.
+extern int32 g_bLT2AnimInfoByOrder;
+extern int32 g_bLT2AnimInfoTwice;
+
+// LT2AnimInfoTwice: a new model's animation records, kept to be applied again after SpecialEffectNotify
+static CPacket_Read s_cNewAnimInfo;
+static bool s_bNewAnimInfo = false;
+
 static LTRESULT ReadAnimInfo(CClientShell *pShell, 
 							 ModelInstance *pInst, 
 							 CPacket_Read &cPacket,
 							 bool bAllowTransition,
 							 bool bAllowReset)
 {
+	// LT2AnimInfoByOrder: the k-th tracker sent goes to the k-th tracker in the object's own list
+	const bool bByOrder = g_bLT2AnimInfoByOrder != 0;
+	LTAnimTracker *pNextByOrder = (bByOrder && pInst) ? pInst->m_AnimTrackers : LTNULL;
+
 	//we first need to tag every tracker as one that needs to be removed
-	if( pInst )
+	if( pInst && !bByOrder )
 		TagTrackersForRemove(pInst);
 
 	bool bFirstTracker = true;
@@ -281,6 +293,20 @@ static LTRESULT ReadAnimInfo(CClientShell *pShell,
 		else
 			fAnimRate = MODELINFO_RATEMODIFIER_DEFAULT;
 
+		// LT2 takes the next tracker in the object's list, whatever its id. Past the end of the list the entry is dropped
+		if( pInst && bByOrder )
+		{
+			LTAnimTracker *pTracker = pNextByOrder;
+			if (!pTracker)
+				continue;
+			pNextByOrder = pTracker->GetNext();
+			if (bDirty)
+				SwitchModelAnim(pShell, pInst, pTracker, nAnimIndex, bLooping, bPlaying, nAnimTime,
+					fAnimRate, bAllowTransition, bAllowReset);
+			pTracker->m_TimeRef.m_iWeightSet = nWeightSet;
+			continue;
+		}
+
 		//we've finished reading in all the data for the tracker, so now create it
 		if( pInst )
 		{
@@ -330,7 +356,7 @@ static LTRESULT ReadAnimInfo(CClientShell *pShell,
     }
 
 	//now we can go through and any anim tracker that still has a remove flag can be removed
-	if( pInst )
+	if( pInst && !bByOrder )
 		RemoveTaggedTrackers(pInst);
 
 	return LT_OK;
@@ -440,8 +466,13 @@ static LTRESULT UnpackObjectChange( CClientShell *pShell,
 	{
         if (pObject->m_ObjectType == OT_MODEL) 
 		{
-		
-         
+			// LT2AnimInfoTwice: a new model's records are kept for the second pass after SpecialEffectNotify
+			if ((changeFlags & CF_NEWOBJECT) && g_bLT2AnimInfoByOrder && g_bLT2AnimInfoTwice)
+			{
+				s_cNewAnimInfo = cPacket;
+				s_bNewAnimInfo = true;
+			}
+
 		   dResult = ReadAnimInfo(pShell, 
 								   ToModel(pObject), 
 								   cPacket, 
@@ -857,8 +888,21 @@ inline LTRESULT ReadObjectSubPacket(CClientShell *pShell,
 						CSubMsg_Client(CPacket_Read(cSFXData)));
                 }
             }
+
+			// LT2AnimInfoTwice: the same records again, transition off and reset on
+			if (s_bNewAnimInfo && pObject->m_ObjectType == OT_MODEL)
+			{
+				CPacket_Read cAgain = s_cNewAnimInfo;
+				ReadAnimInfo(pShell, ToModel(pObject), cAgain, false, true);
+			}
         }
     }
+
+	if (s_bNewAnimInfo)
+	{
+		s_bNewAnimInfo = false;
+		s_cNewAnimInfo.Clear();
+	}
 
     return LT_OK;
 }

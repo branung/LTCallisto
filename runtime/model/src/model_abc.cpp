@@ -1852,6 +1852,9 @@ struct ABCV12Anim
 	uint32      nKeyFrames;
 	ABCV12Key  *pKeys;
 
+	// v12's interpolation time in ms, LT2's ModelAnim::m_nInterpolationTime. Only written into the LTB under LT2AnimTransition
+	uint32      nInterpolationMS;
+
 	// nNodes * nKeyFrames entries. ABC interleaves location and rotation per keyframe and
 	// the LTB wants all of a node's positions and then all its rotations, so they are split here
 	float      *pPos;       // 3 floats each
@@ -2718,7 +2721,7 @@ static bool abcv12_ParseAnims(const uint8 *pData, uint32 len, ABCV12Model &m)
 		if (m.nVersion >= 11)
 			r.U32();                      // Unnamed i32
 		if (m.nVersion >= 12)
-			r.U32();                      // Interpolation time
+			an.nInterpolationMS = r.U32(); // Interpolation time
 
 		const uint32 nKeys = r.U32();
 		if (r.Bad() || nKeys > 65535)
@@ -3383,9 +3386,12 @@ static bool abcv12_WriteLTB(const ABCV12Model &m, CLTBWriter &w)
 		w.Str(an.szName);
 		w.U32(0);                        // Compression: none
 
-		// m_InterpolationMS is the cross-fade when switching to this animation, and the ABC's
-		// interpolation field is not that, so it is 0 as on the v6 path
-		w.U32(0);
+		// m_InterpolationMS is the cross-fade when switching to this animation. LT2 reads v12's interpolation time into it,
+		// so LT2AnimTransition writes it through. Otherwise it is 0 as on the v6 path, which keeps every other game's models
+		{
+			extern int32 g_bLT2AnimTransition;
+			w.U32(g_bLT2AnimTransition ? an.nInterpolationMS : 0);
+		}
 		w.U32(an.nKeyFrames);
 
 		for (uint32 k = 0; k < an.nKeyFrames; k++)
