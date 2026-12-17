@@ -77,6 +77,7 @@ struct ObjectCreateStruct;
 #define IFLAG_MAINWORLDMODEL	(1<<9)	// Is this object the main world model?
 
 #define IFLAG_AUTODEACTIVATED	(1<<13) // LT1AutoDeactivate: the countdown ran out.. so no update, animation or physics until awoken.
+#define IFLAG_LT25DEACTIVATENOW	(1<<14) // LT2AutoDeactivate: the countdown ran out, and the object sleeps at the frame's end unless a client sees it. Not in the inactive mask
 
 // Just a helper to see if an object is inactive.
 #define IFLAG_INACTIVE_MASK (IFLAG_INACTIVE|IFLAG_INACTIVE_TOUCH|IFLAG_AUTODEACTIVATED)

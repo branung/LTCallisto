@@ -1423,7 +1423,7 @@ static LTBOOL IsBoxEmbeddedInWorld(MoveState *pState, const LTVector &vMin, cons
 // LT1GrowDim: LT1's grow along one axis. It probes down by the growth, then up by twice that from where it stopped.
 // If the up probe got all it asked for, or the down probe was blocked, the object is recentered down from the top.
 // Otherwise a third probe goes down by twice the growth and the object is recentered up from the bottom,
-// so a blocked up probe doesn't cost the axis when there's room below
+// so a blocked up probe doesn't cost the axis when there's room below. LT2ObjectDims takes it too, because LT2 grows the same way
 static void GrowDimLT1(MoveState *pState, int32 nDim, float &fTarget)
 {
 	LTObject *pObj = pState->m_pObj;
@@ -1472,9 +1472,11 @@ static void GrowDimLT1(MoveState *pState, int32 nDim, float &fTarget)
 }
 
 
+extern int32 g_bLT2ObjectDims;
+
 static void GrowDim(MoveState *pState, int32 nDim, float &newDim)
 {
-	if (g_bLT1GrowDim)
+	if (g_bLT1GrowDim || g_bLT2ObjectDims)
 	{
 		GrowDimLT1(pState, nDim, newDim);
 		return;
@@ -1958,9 +1960,9 @@ LTBOOL ChangeObjectDimensions(MoveState *pState, LTVector &newDims, LTBOOL bColl
 				vOldPos + vOldDims - vPreInset);
 		}
 
-		if (g_bLT1GrowDim)
+		if (g_bLT1GrowDim || g_bLT2ObjectDims)
 		{
-			// LT1GrowDim: LT1 resizes Y, then X, then Z, and never touches FLAG2_PLAYERCOLLIDE.
+			// LT1GrowDim and LT2ObjectDims: LT1 and LT2 resize Y, then X, then Z, and never touch FLAG2_PLAYERCOLLIDE.
 			// The order matters when more than one axis grows, as when Shogo's CMoveMgr::ResetDims grows all three
 			static const int32 kLT1Order[3] = { 1, 0, 2 };
 			for (int k = 0; k < 3; ++k)
@@ -2026,8 +2028,8 @@ LTBOOL ChangeObjectDimensions(MoveState *pState, LTVector &newDims, LTBOOL bColl
 			}
 		}
 
-		// LT1 keeps a partial result
-		if (!bRet && !g_bLT1ObjectDims)
+		// LT1 and LT2 keep a partial result
+		if (!bRet && !g_bLT1ObjectDims && !g_bLT2ObjectDims)
 		{
 			pObj->SetDims(vOldDims);
 			MoveObject(pState, vOldPos, MO_SETCHANGEFLAG|MO_MOVESTANDINGONS|MO_NOSLIDING|MO_TELEPORT);

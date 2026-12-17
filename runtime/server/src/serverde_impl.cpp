@@ -2256,6 +2256,11 @@ void si_SetClientInfoFlags(HCLIENT hClient, uint32 dwClientFlags)
 
 	pClient->m_ClientFlags &= ~CFLAG_FULLRES;
 	pClient->m_ClientFlags &= ~CFLAG_SENDCOBJROTATION;
+	pClient->m_ClientFlags &= ~CFLAG_LT25AUTOACTIVATE;
+
+	// LT2's CIF_AUTOACTIVATEOBJECTS, bit 5, which Jupiter's enum doesn't reach. Only read under LT2AutoDeactivate
+	if (dwClientFlags & (1<<5))
+		pClient->m_ClientFlags |= CFLAG_LT25AUTOACTIVATE;
 
 	if (dwClientFlags & CIF_FULLRES)
 		pClient->m_ClientFlags |= CFLAG_FULLRES;
@@ -2281,6 +2286,8 @@ uint32 si_GetClientInfoFlags(HCLIENT hClient)
 		flags |= CIF_FULLRES;
 	if (pClient->m_ClientFlags & CFLAG_SENDCOBJROTATION)
 		flags |= CIF_SENDCOBJROTATION;
+	if (pClient->m_ClientFlags & CFLAG_LT25AUTOACTIVATE)
+		flags |= (1<<5); // LT2's CIF_AUTOACTIVATEOBJECTS
 	return flags;
 }
 
@@ -2643,6 +2650,15 @@ void si_SetObjectState(HOBJECT hObj, int state)
 		case OBJSTATE_INACTIVE_TOUCH:
 			stateFlags = IFLAG_INACTIVE_TOUCH;
 			break;
+		case 3:
+		{
+			// LT2's OBJSTATE_AUTODEACTIVATE_NOW. Without LT2AutoDeactivate it stays OBJSTATE_ACTIVE
+			extern bool sm_LT25AutoDeactivateNow(LTObject *pObj);
+			if (sm_LT25AutoDeactivateNow(pObj))
+				return;
+			stateFlags = 0;
+			break;
+		}
 		default:
 			stateFlags = 0;
 			break;

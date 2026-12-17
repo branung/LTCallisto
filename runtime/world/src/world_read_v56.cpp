@@ -112,6 +112,7 @@ static bool ReadWorldModel(Reader &r, WorldModel &m)
 	// Surfaces
 	if (r.Bad() || m.m_nSurfaces > 0x400000) return false;
 	m.m_bHasVisPrune = false;
+	m.m_bLT25Vis = false;
 	m.m_Surfaces.resize(m.m_nSurfaces);
 	for (uint32 i = 0; i < m.m_nSurfaces; ++i)
 	{

@@ -1593,6 +1593,12 @@ void sm_UpdateClientInWorld(Client *pClient)
 	// Build the new SentInfo list.
 	pCurList->m_nObjectIDs = 0;
 
+	// LT2AutoDeactivate: wake what this client can see, then put to sleep what is still marked
+	{
+		extern void sm_LT25ClientActivate(Client *pClient);
+		sm_LT25ClientActivate(pClient);
+	}
+
 #ifdef USE_LOCAL_STUFF
 	if (!(pClient->m_ClientFlags & CFLAG_LOCAL))
 #endif

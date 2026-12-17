@@ -934,6 +934,10 @@ void CServerMgr::PreUpdateObjects()
 			if (sm_LT1DeactivateTick(pObj))
 				continue;
 
+			// LT2's countdown only marks the object, which is still updated
+			extern void sm_LT25DeactivateTick(LTObject *pObj);
+			sm_LT25DeactivateTick(pObj);
+
 #ifdef _PROCESS_CLASS_TICKS_
 
 			// Start the counter for this object's update...
@@ -1773,6 +1777,8 @@ LTRESULT sm_CreateServerData(ObjectCreateStruct *pStruct,
 	pRet->m_NextUpdate = pStruct->m_NextUpdate;
 	pRet->m_fLT1DeactivateTime = 0.0f;
 	pRet->m_fLT1DeactivateLeft = 0.0f;
+	pRet->m_fLT25DeactivationTime = 0.0f;
+	pRet->m_fLT25DeactivateTimer = 0.0f;
 	pRet->m_cSpecialEffectMsg.Clear();
 	pRet->m_pIDLink = LTNULL;
 	pRet->m_ChangeFlags = 0;

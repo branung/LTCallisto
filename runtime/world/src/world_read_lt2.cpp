@@ -114,6 +114,7 @@ static bool ReadWorldModelV66(Reader &r, WorldModel &m, bool bV70)
 	m.m_bSkyObject = false;
 	m.m_nLT1Translucent = -1; // Stamped by StampWholeModelTranslucency
 	m.m_bHasVisPrune = false;
+	m.m_bLT25Vis = false;
 	m.m_dLMGrid = 0.0; // Set by AttachLightmapsV66
 
 	m.m_nPoints = r.U32();
@@ -970,7 +971,7 @@ void ClearV66LightAnims()
 }
 
 
-LTRESULT world_v66_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims, void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts, bool bLT25Lights)
+LTRESULT world_v66_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims, void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts, bool bLT25Lights, bool bLT25Vis)
 {
 	if (!pSrc || !ppImage || !pImageSize) return LT_INVALIDPARAMS;
 
@@ -985,6 +986,10 @@ LTRESULT world_v66_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppI
 	if (!ReadV66(pSrc, nSrcSize, src)) return LT_INVALIDFILE;
 	src.m_bSourceWorldInfoFlags = true;
 	src.m_bLT25Lights = bLT25Lights;
+
+	// LT2's PVS rides on the one VisBSP model
+	for (size_t i = 0; i < src.m_Models.size(); ++i)
+		src.m_Models[i].m_bLT25Vis = bLT25Vis && (src.m_Models[i].m_nSrcWorldInfoFlags & kWifVisBsp) != 0;
 
 	// LT2 sorts a world model as LT1 does, from polygon 0, and never reads SURF_TRANSPARENT on the main world
 	StampWholeModelTranslucency(src);

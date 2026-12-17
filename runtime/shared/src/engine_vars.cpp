@@ -232,6 +232,14 @@ int32	g_bLT2SurfaceSprite = 0;
 // Drawn exactly by a vertex shader where the mesh allows, otherwise as one directional light per light. Client side.
 int32	g_bLT2ModelLights = 0;
 
+// LT2's resize: LT1GrowDim's probes and axis order, and a partial resize is kept. The embed checks stay LT1ObjectDims's
+int32	g_bLT2ObjectDims = 0;
+
+// LT2's object auto deactivation, under the server's AutoDeactivate console variable. A countdown marks an object, and at the
+// end of the frame the client's PVS walk wakes what it reaches and the rest sleep. The converter reads it too, so the VisBSP
+// keeps its PVS, which means it must be set before the world loads, on both sides
+int32	g_bLT2AutoDeactivate = 0;
+
 int32	g_CV_MasterPaletteMode = 2;
 
 int32	g_CV_ModelTransitionMS = 200;
@@ -570,6 +578,8 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2SpriteBias", &g_bLT2SpriteBias),
 	EV_LONG("LT2ModelEnvMap", &g_bLT2ModelEnvMap),
 	EV_LONG("LT2ModelLights", &g_bLT2ModelLights),
+	EV_LONG("LT2ObjectDims", &g_bLT2ObjectDims),
+	EV_LONG("LT2AutoDeactivate", &g_bLT2AutoDeactivate),
 	EV_LONG("FullLightScale", &g_CV_FullLightScale),
 	EV_LONG("ForceClear", &g_CV_ForceClear),
 	EV_LONG("ModelTransitionMS", &g_CV_ModelTransitionMS),

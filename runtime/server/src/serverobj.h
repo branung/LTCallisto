@@ -61,6 +61,10 @@ public:
 	// LT1AutoDeactivate: SetDeactivationTime's interval (0 = never), and the countdown since the last ping
 	float			m_fLT1DeactivateTime;
 	float			m_fLT1DeactivateLeft;
+
+	// LT2AutoDeactivate: SetDeactivationTime's interval, and the countdown
+	float			m_fLT25DeactivationTime;
+	float			m_fLT25DeactivateTimer;
 	
 	Client			*m_pClient;		// If this is set, this object is a client's object..
 	LPBASECLASS		m_pObject;		// Object type is m_ObjectType.

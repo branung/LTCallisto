@@ -62,6 +62,7 @@ class CBaseConn;
 #define CFLAG_GOT_HELLO			(1<<7)	// Tells if we've gotten the hello message yet.
 #define CFLAG_SENDGLOBALLIGHT	(1<<9) // Send the global lighting information
 #define CFLAG_KICKED			(1<<10)	// Client was kicked.
+#define CFLAG_LT25AUTOACTIVATE	(1<<11)	// LT2's CIF_AUTOACTIVATEOBJECTS: wake what this client can see at each of its updates (LT2AutoDeactivate)
 
 
 // ----------------------------------------------------------------------- //

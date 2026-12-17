@@ -55,6 +55,7 @@ static const uint32 kWifMoveable = 1u << 1;
 static const uint32 kWifMainWorld = 1u << 2;
 static const uint32 kWifPhysicsBsp = 1u << 4;
 static const uint32 kWifTerrain = 1u << 3; // LT2's terrain model, de_world.h WIF_TERRAIN
+static const uint32 kWifVisBsp = 1u << 5;
 
 // LT1's object light grid, rebulit in the same order with the same rounding
 static const double kLightGridCell = 350.0;
@@ -181,6 +182,9 @@ struct WorldModel
 {
 	// Set by the v56 reader
 	bool m_bHasVisPrune;
+
+	// LT2AutoDeactivate: a v66 VisBSP model keeps its PVS, under LT2's vis tree, the raw BSP with no prune and no collapse
+	bool m_bLT25Vis;
 
 	std::string m_sName;
 

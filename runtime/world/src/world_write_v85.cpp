@@ -696,11 +696,48 @@ static int32 BuildVisTree(const WorldModel &m, int32 nIdx, std::vector<VisNodeOu
 	return (int32)nSelf;
 }
 
+// LT2's vis tree: the VisBSP's own BSP, every real node, preorder, slot 0 before slot 1. No prune and no collapse
+static int32 BuildVisTreeLT25(const WorldModel &m, std::vector<VisNodeOut> &order)
+{
+	const int32 nNodes = (int32)m.m_Nodes.size();
+	std::vector<int32> byBsp(m.m_Nodes.size(), -1);
+	std::vector<int32> stack;
+	if (m.m_nRootNode >= 0 && m.m_nRootNode < nNodes)
+		stack.push_back(m.m_nRootNode);
+	while (!stack.empty())
+	{
+		int32 nIdx = stack.back();
+		stack.pop_back();
+		if (byBsp[nIdx] >= 0)
+			continue;
+		byBsp[nIdx] = (int32)order.size();
+		VisNodeOut v;
+		v.m_nBspNode = (uint32)nIdx;
+		v.m_Slot0 = -1;
+		v.m_Slot1 = -1;
+		order.push_back(v);
+		const Node &n = m.m_Nodes[nIdx];
+		if (n.m_Child1 >= 0 && n.m_Child1 < nNodes)
+			stack.push_back(n.m_Child1); // Popped after the whole of slot 0
+		if (n.m_Child0 >= 0 && n.m_Child0 < nNodes)
+			stack.push_back(n.m_Child0);
+	}
+	for (size_t i = 0; i < order.size(); ++i)
+	{
+		const Node &n = m.m_Nodes[order[i].m_nBspNode];
+		if (n.m_Child0 >= 0 && n.m_Child0 < nNodes)
+			order[i].m_Slot0 = byBsp[n.m_Child0];
+		if (n.m_Child1 >= 0 && n.m_Child1 < nNodes)
+			order[i].m_Slot1 = byBsp[n.m_Child1];
+	}
+	return order.empty() ? -1 : 0;
+}
+
 // Root index, node count, then 16 bytes per node in emission order
 static void WriteVisTree(Writer &w, const WorldModel &m)
 {
 	std::vector<VisNodeOut> order;
-	int32 nRoot = BuildVisTree(m, m.m_nRootNode, order);
+	int32 nRoot = m.m_bLT25Vis ? BuildVisTreeLT25(m, order) : BuildVisTree(m, m.m_nRootNode, order);
 	// The header is written even when the walk emitted nothing.
 	// The loader already expects a tree to follow. Skipping it would misread the planes.
 	w.I32(nRoot < 0 ? -1 : nRoot);
@@ -1934,7 +1971,7 @@ void WriteWorldModel(Writer &w, const WorldModel &m, const std::string &sName, b
 	w.U32(nTotalVerts);
 	// A non zero totalVisListSize is the loader's flag that a vis tree follows the leaf lists
 	uint32 nVisBytes = 0, nVisLists = 0;
-	if (m.m_bHasVisPrune)
+	if (m.m_bHasVisPrune || m.m_bLT25Vis)
 	{
 		for (size_t i = 0; i < m.m_Leaves.size(); ++i)
 		{
