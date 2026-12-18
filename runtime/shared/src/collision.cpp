@@ -978,7 +978,7 @@ static bool ClipBoxIntoTree2
 	cp[1].m_MaxPos = vBasePt + request.m_Dims;
 
 	pStackPos = stack;
-	pRoot = request.m_pWorld->GetRootNode();
+	pRoot = request.m_pWalkRoot;
 	
 	for(;;)
 	{
@@ -1815,7 +1815,7 @@ bool CollideCylinderWithTree
 		}
 
 		// Collide with the BSP for this segment
-		pRoot = request.m_pWorld->GetRootNode();
+		pRoot = request.m_pWalkRoot;
 		pStackPos = stack;
 		for(;;)
 		{
@@ -2195,7 +2195,7 @@ static bool StairStep_Segment
 )
 {
 	const Node *stack[1024];
-	const Node *pRoot = request.m_pWorld->GetRootNode();
+	const Node *pRoot = request.m_pWalkRoot;
 	bool bResult = false;
 	float fDownRemaining;
 	PhysicsSphere whole_sphere;
@@ -2553,7 +2553,7 @@ static bool DH_StairStep
 {
 	const Node *stack[1024];
 	const Node **stackPos = stack;
-	const Node *pRoot = request.m_pWorld->GetRootNode();
+	const Node *pRoot = request.m_pWalkRoot;
 	bool bResult = false;
 	PhysicsSphere whole_sphere;
 	AABB box;
@@ -2990,6 +2990,9 @@ void CollideWithWorld
 	//1st and 2nd positions of object
 	LTVector& P0 = request.m_OriginalPos;
 	LTVector& P1 = request.m_NewPos;
+
+	// Every walk below takes the tree picked here, by the asked-for start
+	request.m_pWalkRoot = request.m_pWorld->GetCollideRoot(P0);
 
 	// First, obey the blockers 
 	// Note : But only if this isn't a re-try..  This code will never allow the player

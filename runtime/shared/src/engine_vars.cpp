@@ -221,6 +221,15 @@ int32	g_bLT2_5StairBand = 0;
 int32	g_bLT2_5CylinderOnce = 0;
 int32	g_bLT2_5NoWorldBlockers = 0;
 
+// LT2_5PBlockCollide: a box, cylinder or stair walk takes the tree of the world PBlock that holds the move's start.
+// The PBlocks leave out nodes whose polygons aren't solid, which the whole BSP can hide a solid polygon behind.
+// Read at world load and at each move, on both sides
+int32	g_bLT2_5PBlockCollide = 0;
+
+// LT2MoveInPlace: the client's ILTPhysics::MoveObject runs a move to the object's own position, as LT2's does.
+// It pushes the object out of what it overlaps. The server's still returns early
+int32	g_bLT2MoveInPlace = 0;
+
 // Four more rules of Die Hard's mover, each set on both sides.
 // LT2_5CollideAll: every candidate the movement box finds is collided, with no overlap test before the move.
 // LT2_5PolyTest: a polygon is tested as a fan of triangles. LT2_5StairPass: a stair pass can climb two steps,
@@ -645,6 +654,8 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2_5StairBand", &g_bLT2_5StairBand),
 	EV_LONG("LT2_5CylinderOnce", &g_bLT2_5CylinderOnce),
 	EV_LONG("LT2_5NoWorldBlockers", &g_bLT2_5NoWorldBlockers),
+	EV_LONG("LT2_5PBlockCollide", &g_bLT2_5PBlockCollide),
+	EV_LONG("LT2MoveInPlace", &g_bLT2MoveInPlace),
 	EV_LONG("LT2_5CollideAll", &g_bLT2_5CollideAll),
 	EV_LONG("LT2_5PolyTest", &g_bLT2_5PolyTest),
 	EV_LONG("LT2_5StairPass", &g_bLT2_5StairPass),

@@ -439,6 +439,11 @@ public:
     //Client ONLY.
     void			SetPolyTexturePointers();
 
+private:
+
+    // Builds m_pPBlockNodes. False, with nothing kept, for a table that doesn't fit this world's nodes
+    bool            BuildPBlocks(const struct WorldV66PBlocks &pb);
+
 public:
 
 	// Get WIF_ flags.
@@ -446,6 +451,10 @@ public:
 
 	//Retreives the root node of the BSP
     const Node*     GetRootNode() const				{ return m_RootNode; }
+
+    // The tree a box move starting at vStart collides with: its PBlock's under LT2_5PBlockCollide when the world
+    // has them, otherwise the whole BSP's root
+    const Node*     GetCollideRoot(const LTVector &vStart) const;
 
     // Setup an HPOLY given a Node.  Returns INVALID_HPOLY if the Node doesn't come from
     // this world.
@@ -506,6 +515,13 @@ public:
     // Each BSP node's leaf (0xFFFF for none)
     // Jupiter's Node drops it, and PVSFindLeaf needs it
     uint16          *m_pNodeLeaf;
+
+    // An LT2 world's PBlockTable, as one node tree per grid cell over this world's own polygons.
+    // Built by Load only under LT2_5PBlockCollide, and NULL otherwise
+    Node            *m_pPBlockNodes;
+    const Node      **m_pPBlockRoots;
+    uint32          m_nPBlockDims[3];
+    LTVector        m_vPBlockSize, m_vPBlockOrigin;
 
     LTVector        m_MinBox, m_MaxBox; // Bounding box on the whole WorldBsp.
 

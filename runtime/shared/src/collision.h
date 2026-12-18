@@ -94,7 +94,7 @@ struct LT1AccumPlane
 struct CollideRequest
 {
 	// Constructor
-	CollideRequest() : m_nRestart(0), m_pAccumPlanes(0), m_pnAccumPlanes(0) {};
+	CollideRequest() : m_pWalkRoot(0), m_nRestart(0), m_pAccumPlanes(0), m_pnAccumPlanes(0) {};
 
 	// Abstraction layer.
 	MoveAbstract	*m_pAbstract;
@@ -103,6 +103,9 @@ struct CollideRequest
 	// The world to collide against.
 	const WorldBsp	*m_pWorld;
 	LTObject		*m_pWorldObj;
+
+	// The tree CollideWithWorld's box and stair walks take, which it sets
+	const Node		*m_pWalkRoot;
 
 	// The movement.
 	LTVector		m_OriginalPos;

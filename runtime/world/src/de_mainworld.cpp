@@ -20,6 +20,7 @@
 #include "packetdefs.h"
 #include "s_client.h"
 #include "servermgr.h"
+#include "world_convert.h"
 
 #ifndef __LINUX
      #include "renderstruct.h"
@@ -46,6 +47,7 @@ define_holder(IWorldSharedBSP, world_bsp_shared);
 uint32 g_WorldGeometryMemory=0;
 
 extern int32 g_DebugLevel;
+extern int32 g_bLT2_5PBlockCollide;
 
 // -------------------------------------------------------------- //
 // Helpers.
@@ -289,6 +291,11 @@ void WorldBsp::Clear()
     m_pUserPortals = NULL;
     m_nUserPortals = 0;
     m_pNodeLeaf = NULL;
+    m_pPBlockNodes = NULL;
+    m_pPBlockRoots = NULL;
+    m_nPBlockDims[0] = m_nPBlockDims[1] = m_nPBlockDims[2] = 0;
+    m_vPBlockSize.Init();
+    m_vPBlockOrigin.Init();
 
     m_WorldInfoFlags = 0;
 
@@ -315,6 +322,8 @@ void WorldBsp::Term()
     dfree(m_pVisNodes);
     dfree(m_pUserPortals);
     dfree(m_pNodeLeaf);
+    delete [] m_pPBlockNodes;
+    delete [] m_pPBlockRoots;
 
     g_WorldGeometryMemory -= m_MemoryUse;
 
@@ -694,6 +703,7 @@ ELoadWorldStatus WorldBsp::Load(ILTStream *pStream, bool bUsePlaneTypes)
 
     // Read in the surfaces.
 	SDiskSurface DiskSurface;
+	const uint32 nSurfacePos = pStream->GetPos();
     for (i=0; i < nSurfaces; i++)
     {
 		pStream->Read(&DiskSurface, sizeof(DiskSurface));
@@ -771,6 +781,13 @@ ELoadWorldStatus WorldBsp::Load(ILTStream *pStream, bool bUsePlaneTypes)
     // Classify its plane.
     w_SetPlaneTypes(m_Nodes, m_nNodes, bUsePlaneTypes);
 
+    if (g_bLT2_5PBlockCollide)
+    {
+        const WorldV66PBlocks *pPBlocks = world_v66_StreamPBlocks(pStream, nSurfacePos);
+        if (pPBlocks && !BuildPBlocks(*pPBlocks))
+            dsi_ConsolePrint("World %s: unreadable PBlocks, movement walks the whole BSP", m_WorldName);
+    }
+
     // Read m_Points.
 	pStream->Read(m_Points, (nPoints * sizeof(LTVector3f)));
 
@@ -799,6 +816,88 @@ ELoadWorldStatus WorldBsp::Load(ILTStream *pStream, bool bUsePlaneTypes)
     g_WorldGeometryMemory += m_MemoryUse;
 
     return LoadWorld_Ok;
+}
+
+// Each entry becomes a Node holding its world node's polygon and plane type,
+// so a walk, MakeHPoly and a standing node work on it as on the world's own
+bool WorldBsp::BuildPBlocks(const WorldV66PBlocks &pb)
+{
+    const uint32 nCells = (uint32)pb.m_Roots.size();
+    const uint32 nEntries = (uint32)(pb.m_Entries.size() / 3);
+    if (!nCells || pb.m_First.size() != nCells || nCells != pb.m_Dims[0] * pb.m_Dims[1] * pb.m_Dims[2])
+        return false;
+
+    Node *pNodes = new Node[nEntries ? nEntries : 1];
+    const Node **pRoots = new const Node*[nCells];
+    if (!pNodes || !pRoots)
+    {
+        delete [] pNodes;
+        delete [] pRoots;
+        return false;
+    }
+
+    bool bGood = true;
+    for (uint32 iCell = 0; iCell < nCells && bGood; iCell++)
+    {
+        const uint32 nFirst = pb.m_First[iCell];
+        const uint32 nCount = ((iCell + 1 < nCells) ? pb.m_First[iCell + 1] : nEntries) - nFirst;
+
+        // 0xFFFF is inside and 0xFFFE outside, as -1 and -2 are in the BSP
+        const uint32 nRoot = pb.m_Roots[iCell];
+        pRoots[iCell] = w_NodeForIndex(&pNodes[nFirst], nCount, (nRoot >= 0xFFFE) ? (int)nRoot - 0x10000 : (int)nRoot);
+        bGood = (pRoots[iCell] != NULL);
+
+        for (uint32 i = 0; i < nCount && bGood; i++)
+        {
+            const uint16 *pEntry = &pb.m_Entries[(size_t)(nFirst + i) * 3];
+            Node &node = pNodes[nFirst + i];
+            if (pEntry[0] >= m_nNodes)
+            {
+                bGood = false;
+                break;
+            }
+            node.m_pPoly     = m_Nodes[pEntry[0]].m_pPoly;
+            node.m_Flags     = m_Nodes[pEntry[0]].m_Flags;
+            node.m_PlaneType = m_Nodes[pEntry[0]].m_PlaneType;
+            for (uint32 s = 0; s < 2; s++)
+            {
+                const uint32 nSide = pEntry[1 + s];
+                node.m_Sides[s] = w_NodeForIndex(&pNodes[nFirst], nCount, (nSide >= 0xFFFE) ? (int)nSide - 0x10000 : (int)nSide);
+                bGood = bGood && (node.m_Sides[s] != NULL);
+            }
+        }
+    }
+
+    if (!bGood)
+    {
+        delete [] pNodes;
+        delete [] pRoots;
+        return false;
+    }
+
+    m_pPBlockNodes = pNodes;
+    m_pPBlockRoots = pRoots;
+    for (uint32 a = 0; a < 3; a++)
+        m_nPBlockDims[a] = pb.m_Dims[a];
+    m_vPBlockSize.Init(pb.m_CellSize[0], pb.m_CellSize[1], pb.m_CellSize[2]);
+    m_vPBlockOrigin.Init(pb.m_Origin[0], pb.m_Origin[1], pb.m_Origin[2]);
+    m_MemoryUse += sizeof(Node) * nEntries + sizeof(Node*) * nCells;
+    return true;
+}
+
+// PBlockTable::GetBlock as Die Hard has it: the cell is truncated with no bias, and clamped to the grid
+const Node* WorldBsp::GetCollideRoot(const LTVector &vStart) const
+{
+    if (!g_bLT2_5PBlockCollide || !m_pPBlockRoots)
+        return m_RootNode;
+
+    int32 nCell[3];
+    for (uint32 a = 0; a < 3; a++)
+    {
+        nCell[a] = (int32)((vStart[a] - m_vPBlockOrigin[a]) / m_vPBlockSize[a]);
+        nCell[a] = LTCLAMP(nCell[a], 0, (int32)m_nPBlockDims[a] - 1);
+    }
+    return m_pPBlockRoots[nCell[0] + (nCell[1] + nCell[2] * m_nPBlockDims[1]) * m_nPBlockDims[0]];
 }
 
 void WorldBsp::CalcBoundingSpheres() 

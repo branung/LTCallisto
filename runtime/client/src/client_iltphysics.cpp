@@ -83,8 +83,9 @@ LTRESULT CLTPhysicsClient::MoveObject(HOBJECT hObj, const LTVector *pPos, uint32
 
     pObj = (LTObject*)hObj;
 
-	// Optimize out non-moving calls
-	if (*pPos == pObj->GetPos())
+	// Optimize out non-moving calls. LT2 doesn't, because such a call still pushes the object out of what it overlaps
+	extern int32 g_bLT2MoveInPlace;
+	if (!g_bLT2MoveInPlace && *pPos == pObj->GetPos())
 		return LT_OK;
 
     moveState.Setup(pWorldTree, g_pClientMgr->m_MoveAbstract, pObj, pObj->m_BPriority);
