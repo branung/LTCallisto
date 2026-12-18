@@ -21,6 +21,11 @@ public:
 
 	// Reset the countdown of every object the visibility walk reaches from hObj's position
 	virtual void PingObjects(HOBJECT hObj) = 0;
+
+	// Die Hard's per-tracker send word, acted on under LT2_5TrackerSend: 4 sends the tracker once, then the writer stores 2
+	// and the tracker is left out of every update
+	virtual LTRESULT SetTrackerSendWord(HOBJECT hObj, uint32 nTrackerID, uint32 dwWord) = 0;
+	virtual LTRESULT GetTrackerSendWord(HOBJECT hObj, uint32 nTrackerID, uint32 *pWord) = 0;
 };
 
 #endif

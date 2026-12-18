@@ -419,7 +419,17 @@ void WriteAnimInfo(ModelInstance *pInst, CPacket_Write &cPacket)
 		// set this true for the first tracker
 		cPacket.Writebool(true);
 
-		if(g_CV_ModelOnlyUpdateDirtyTrackers)
+		// Die Hard's writer leaves out a tracker whose send word has bit 2 and stores 2 over bit 4 when it sends one.
+		// The left-out entry is written clean, which the client skips under LT2AnimInfoByOrder
+		extern int32 g_bLT2_5TrackerSend;
+		if (g_bLT2_5TrackerSend)
+		{
+			const bool bSend = (pTracker->m_nLT2_5Send & 2) == 0;
+			if (bSend && (pTracker->m_nLT2_5Send & 4))
+				pTracker->m_nLT2_5Send = 2;
+			cPacket.Writebool(bSend);
+		}
+		else if(g_CV_ModelOnlyUpdateDirtyTrackers)
 		{
 			//If this is the main tracker, then send the info
 			if(pTracker == pInst->m_AnimTrackers)
@@ -499,6 +509,20 @@ void WriteAnimInfo(ModelInstance *pInst, CPacket_Write &cPacket)
 				animLengthType = 1;
 			}
         }
+
+		// Die Hard sends time * 0xffff / length and the client takes back length * share / 0xffff, both in uint32.
+		// Sent here as that value in whole milliseconds, 32 bits
+		{
+			extern int32 g_bLT2_5AnimShare;
+			if (g_bLT2_5AnimShare)
+			{
+				const uint32 nLen = pAnim ? pAnim->GetAnimTime() : 0;
+				const uint32 nShare = nLen ? (uint32)(pTracker->m_TimeRef.m_Cur.m_Time * 0xffffu / nLen) & 0xffffu : 0;
+				animTime = ((nLen ? nLen : 1) * nShare) / 0xffffu;
+				animLength = MODELINFO_ANIMTIME_SIZE3;
+				animLengthType = 3;
+			}
+		}
 
 		cPacket.WriteBits(animLengthType, 2);
 		cPacket.WriteBits(animTime, animLength);

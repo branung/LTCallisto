@@ -431,6 +431,34 @@ public:
 			return;
 		LT25VisitVisibleObjects(pObj->GetPos(), false, &LT25PingCB, LTNULL);
 	}
+
+	// The tracker's send word, stored whether or not LT2_5TrackerSend is on, because only the writer reads it
+	virtual LTRESULT SetTrackerSendWord(HOBJECT hObj, uint32 nTrackerID, uint32 dwWord)
+	{
+		LTObject *pObj = HandleToServerObj(hObj);
+		if (!pObj || pObj->m_ObjectType != OT_MODEL)
+			return LT_INVALIDPARAMS;
+		LTAnimTracker *pTracker = pObj->ToModel()->GetTracker((ANIMTRACKERID)nTrackerID);
+		if (!pTracker)
+			return LT_NOTFOUND;
+		pTracker->m_nLT2_5Send = dwWord;
+		return LT_OK;
+	}
+
+	virtual LTRESULT GetTrackerSendWord(HOBJECT hObj, uint32 nTrackerID, uint32 *pWord)
+	{
+		if (pWord)
+			*pWord = 0;
+		LTObject *pObj = HandleToServerObj(hObj);
+		if (!pObj || pObj->m_ObjectType != OT_MODEL)
+			return LT_INVALIDPARAMS;
+		LTAnimTracker *pTracker = pObj->ToModel()->GetTracker((ANIMTRACKERID)nTrackerID);
+		if (!pTracker)
+			return LT_NOTFOUND;
+		if (pWord)
+			*pWord = pTracker->m_nLT2_5Send;
+		return LT_OK;
+	}
 };
 
 define_interface(CLTLT2_5Server, ILTLT2_5Server);

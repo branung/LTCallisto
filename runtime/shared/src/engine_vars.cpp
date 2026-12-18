@@ -262,6 +262,16 @@ char	g_szLT2ServerWorldName[_MAX_PATH] = "";
 int32	g_nAutoDeactivate = 0;
 int32	g_bLT2_5AutoDeactivateGlobal = 0;
 
+// A tracker's time goes to the client as Die Hard sends it, a word share of the animation's length, to within a millisecond
+// rounded down. Jupiter rounds up to 8 ms and runs the client ahead. The wire changes, so set it on both sides or neither
+int32	g_bLT2_5AnimShare = 0;
+// An animation update leaves out a tracker the game has marked sent: the game writes 4 into its send word when it
+// changes the tracker, the writer sends it once and stores 2, and a tracker holding 2 is no longer sent
+int32	g_bLT2_5TrackerSend = 0;
+// Giving a model the model it already has keeps its animation, as LT2 restarts only a tracker that is invalid or on
+// another model. Jupiter restarts every tracker on animation 0
+int32	g_bLT2SameModelKeepsAnim = 0;
+
 int32	g_CV_MasterPaletteMode = 2;
 
 int32	g_CV_ModelTransitionMS = 200;
@@ -609,6 +619,9 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2LocalPreLoadServerName", &g_bLT2LocalPreLoadServerName),
 	EV_LONG("AutoDeactivate", &g_nAutoDeactivate),
 	EV_LONG("LT2_5AutoDeactivateGlobal", &g_bLT2_5AutoDeactivateGlobal),
+	EV_LONG("LT2_5AnimShare", &g_bLT2_5AnimShare),
+	EV_LONG("LT2_5TrackerSend", &g_bLT2_5TrackerSend),
+	EV_LONG("LT2SameModelKeepsAnim", &g_bLT2SameModelKeepsAnim),
 	EV_LONG("FullLightScale", &g_CV_FullLightScale),
 	EV_LONG("ForceClear", &g_CV_ForceClear),
 	EV_LONG("ModelTransitionMS", &g_CV_ModelTransitionMS),

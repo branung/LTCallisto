@@ -31,6 +31,7 @@ void trk_Init(LTAnimTracker *pTracker, Model *pModel, uint32 iAnim)
 	pTracker->m_hHintNode = INVALID_MODEL_NODE;
 	pTracker->m_hLastHintAnim = INVALID_MODEL_ANIM;
 	pTracker->m_dwLastHintTime = 0;
+	pTracker->m_nLT2_5Send = 0;
     
 	if(pModel)
 	{

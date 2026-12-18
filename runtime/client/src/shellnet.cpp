@@ -270,7 +270,13 @@ static LTRESULT ReadAnimInfo(CClientShell *pShell,
 			MODELINFO_ANIMTIME_SIZE2,
 			MODELINFO_ANIMTIME_SIZE3
 		};
-		nAnimTime = cPacket.ReadBits(aAnimLengths[nAnimSizeType]) * MODELINFO_ANIMTIME_RES;
+		nAnimTime = cPacket.ReadBits(aAnimLengths[nAnimSizeType]);
+		// Under LT2_5AnimShare the server sent whole milliseconds
+		{
+			extern int32 g_bLT2_5AnimShare;
+			if (!g_bLT2_5AnimShare)
+				nAnimTime *= MODELINFO_ANIMTIME_RES;
+		}
 
 		if (bFirstTracker) 
 		{

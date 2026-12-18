@@ -112,8 +112,22 @@ LTRESULT se_ChangeModelFile(LTObject *pObject, const char* pszFile)
 		//see if the models match up, if so, we don't need to reset it
 		pModelInstance->BindModelDB(pModel);
 
+		extern int32 g_bLT2SameModelKeepsAnim;
+		if (g_bLT2SameModelKeepsAnim)
+		{
+			// LT2 restarts only a tracker that is invalid or on another model, so naming the model a prop already has keeps its animation
+			for (LTAnimTracker *pTracker = pModelInstance->m_AnimTrackers; pTracker; pTracker = pTracker->GetNext())
+			{
+				if (!pTracker->IsValid() || pTracker->GetModel() != pModel)
+					trk_Init(pTracker, pModel, 0);
+				pTracker->m_Flags |= AT_DOCALLBACKS;
+			}
+		}
+		else
+		{
 		// add do callback to trakers.
 		pModelInstance->InitAnimTrackers(AT_DOCALLBACKS);
+		}
 	}
 	else
 	{
