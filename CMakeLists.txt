@@ -20,6 +20,7 @@ option(BUILD_BLOOD2 "Build Blood II game code" OFF)
 option(BUILD_FEAR "Build F.E.A.R. game code" OFF)
 option(BUILD_NOLF "Build No One Lives Forever game code" OFF)
 option(BUILD_SHOGO "Build Shogo game code" OFF)
+option(BUILD_DIEHARD "Build Die Hard: Nakatomi Plaza game code" OFF)
 option(BUILD_TOOLS "Build tools" OFF)
 option(BUILD_LAUNCHER "Build the game launcher" ON)
 if(WIN32)
@@ -249,6 +250,21 @@ if(BUILD_MM9)
     endif()
 endif(BUILD_MM9)
 
+if(BUILD_DIEHARD)
+    # Die Hard: Nakatomi Plaza (LithTech 2.5). Its game code is NOLF's, reworked, so it builds through LT2Compat
+    # and NOLF's support libraries, each added here unless another game already has
+    foreach(dh_lib MFCStub CryptMgr RegMgr)
+        if(NOT TARGET LIB_${dh_lib})
+            add_subdirectory(libs/${dh_lib})
+        endif()
+    endforeach()
+    if(NOT TARGET LIB_LT2Compat)
+        add_subdirectory(libs/LT2Compat)        # LIB_LT2Compat, LIB_LT2CompatClient
+    endif()
+    add_subdirectory(DieHard/ClientRes)         # CRes
+    add_subdirectory(DieHard/ServerRes)         # SRes
+endif(BUILD_DIEHARD)
+
 # Each game's modules go in a folder of their own under OUT's Games folder, where LTCallisto finds them
 if(WIN32)
     function(lt_game_output subdir)
@@ -298,6 +314,8 @@ lt_game_output(Shogo      SHOGO_ClientShellDLL SHOGO_ClientRes SHOGO_ObjectDLL S
 
 lt_game_output(Blood2     BLOOD2_ClientShellDLL BLOOD2_ClientRes BLOOD2_ObjectDLL)
 lt_game_output(Blood2NM   BLOOD2NM_ClientShellDLL BLOOD2NM_ClientRes BLOOD2NM_ObjectDLL)
+
+lt_game_output(DieHard    DIEHARD_ClientRes DIEHARD_ServerRes DIEHARD_ObjectDLL)
 
 if(BUILD_TOOLS)
     add_subdirectory(tools/DtxView)			# TOOLS_DtxView
