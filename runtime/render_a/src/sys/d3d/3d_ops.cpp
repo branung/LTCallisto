@@ -62,7 +62,7 @@ void d3d_SetReallyClose(CReallyCloseData* pData)
 	ViewportData.Width	= pData->m_OldViewport.Width;
 	ViewportData.Height = pData->m_OldViewport.Height;
 	ViewportData.MinZ	= 0;
-	ViewportData.MaxZ	= 0.1f;
+	ViewportData.MaxZ	= g_CV_ReallyCloseMaxZ.m_Val;
 
 
 	PD3DDEVICE->SetViewport(&ViewportData);

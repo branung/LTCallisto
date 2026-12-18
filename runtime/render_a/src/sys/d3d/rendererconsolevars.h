@@ -38,6 +38,9 @@ RCONVAR(g_CV_CacheTextures, "CacheTextures", int, 0);
 RCONVAR(g_CV_ModelNear, "reallyclose_near", float, 0.1f);
 RCONVAR(g_CV_ModelFar, "reallyclose_far", float, 7.0f);
 RCONVAR(g_CV_PVModelFOV, "PVModelFOV", float, 75.0f);
+// Depth range the really-close pass writes into. Jupiter crushes it to the front tenth so a player-view weapon is never
+// hidden by the world; 1.0 lets really-close objects sort against ordinary ones by their actual Z
+RCONVAR(g_CV_ReallyCloseMaxZ, "reallyclose_maxz", float, 0.1f);
 RCONVAR(g_CV_PVModelAspect, "PVModelAspect", float, 0.0f);
 RCONVAR(g_CV_PVModelSceneFOV, "PVModelSceneFOV", int, 0); // Project really close models through the scene's own projection as LT1 does, with only near and far changed
 RCONVAR(g_CV_PVModelEnvmapVelocity, "PVModelEnvmapVelocity", float, 128.0f);
