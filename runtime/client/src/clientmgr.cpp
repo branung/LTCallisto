@@ -56,6 +56,7 @@
 #include "ltmessage_client.h"
 #include "lt1driver.h"
 #include "stringmgr.h"
+#include "unfreed_strings.h"
 #include "debuggeometry.h"
 #include "setupobject.h"
 #include "systimer.h"
@@ -1572,13 +1573,6 @@ void CClientMgr::UpdateAllSounds()
 // Internal helpers.
 // ------------------------------------------------------------------ //
 
-static void ClientStringWhine(const char *pString, void *pUser)
-{
-    con_WhitePrintf("Unfreed string: %s", pString);
-}
-
-
-
 static void FreeSpriteList(LTList *pList)
 {
     LTLink *pCur, *pNext, *pListHead;
@@ -1786,7 +1780,7 @@ void CClientMgr::Term()
 
     // Kill the ClientDE interface..
     ci_Term();
-    str_ShowAllStringsAllocated(ClientStringWhine, NULL);
+    UnfreedStrings_Report("");
 
     // Kill the file manager.
     client_file_mgr->Term();

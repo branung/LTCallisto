@@ -28,6 +28,7 @@
 #include "soundtrack.h"
 #include "s_concommand.h"
 #include "stringmgr.h"
+#include "unfreed_strings.h"
 #include "sysstreamsim.h"
 #include "game_serialize.h"
 #include "server_interface.h"
@@ -386,12 +387,6 @@ void SendLoadRequest(const Model*pModel, Client *pClient)
 //	  PURPOSE:
 // ----------------------------------------------------------------------- //
 
-// This is implemented in servermain.cpp.
-void _ServerStringWhine(const char *pString, void *pUser) 
-{
-	dsi_PrintToConsole("Unfreed (server) string: %s", pString);
-}
-
  
 CServerMgr::CServerMgr() :
 	m_nSendPackets(0),
@@ -572,7 +567,7 @@ void CServerMgr::Term()
 	sm_TermConsoleCommands(console_state->State());
 
 	// Whine about all the strings they didn't free.
-	str_ShowAllStringsAllocated(_ServerStringWhine, LTNULL);
+	UnfreedStrings_Report(" (server)");
 
 	// Get rid of the file trees.
 	server_filemgr->Term();
