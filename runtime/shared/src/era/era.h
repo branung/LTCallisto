@@ -18,12 +18,14 @@ class LTObject;
 class MoveState;
 struct LTRotation;
 
-// EngineEra's values. Never renumbered, as configs and var tables write the number.
-// 2 and 3 are kept for LT1.5 (KISS) and LT2 (NOLF), which this tree doesn't build
+// EngineEra's values, in the order of the engine lines. Never renumbered, as configs and var tables write the number
 enum EngineEraId
 {
 	ENGINE_ERA_JUPITER = 0,   // no era set: Jupiter's own routines
 	ENGINE_ERA_LT1     = 1,   // LithTech 1.0: Shogo, Blood 2
+	ENGINE_ERA_LT1_5   = 2,   // LithTech 1.5: KISS
+	ENGINE_ERA_LT2     = 3,   // the LT2 line before Jupiter: NOLF
+	ENGINE_ERA_LT2_5   = 4,   // LithTech 2.5: Die Hard's own set
 	ENGINE_ERA_COUNT
 };
 
