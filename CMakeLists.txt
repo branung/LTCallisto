@@ -288,6 +288,14 @@ if(BUILD_DIEHARD)
     endif()
     add_subdirectory(DieHard/ClientRes)         # CRes
     add_subdirectory(DieHard/ServerRes)         # SRes
+    option(BUILD_DIEHARD_OBJECTDLL "Build Die Hard's object module" ON)
+    if(BUILD_DIEHARD_OBJECTDLL)
+        add_subdirectory(DieHard/ObjectDLL)     # Object.lto
+    endif(BUILD_DIEHARD_OBJECTDLL)
+    option(BUILD_DIEHARD_CLIENTSHELL "Build Die Hard's client shell" ON)
+    if(BUILD_DIEHARD_CLIENTSHELL)
+        add_subdirectory(DieHard/ClientShellDLL) # CShell
+    endif(BUILD_DIEHARD_CLIENTSHELL)
 endif(BUILD_DIEHARD)
 
 # Each game's modules go in a folder of their own under OUT's Games folder, where LTCallisto finds them
@@ -342,7 +350,7 @@ lt_game_output(Blood2NM   BLOOD2NM_ClientShellDLL BLOOD2NM_ClientRes BLOOD2NM_Ob
 
 lt_game_output(NOLF       NOLF_ClientShellDLL NOLF_ClientRes NOLF_ObjectDLL NOLF_ServerRes)
 
-lt_game_output(DieHard    DIEHARD_ClientRes DIEHARD_ServerRes DIEHARD_ObjectDLL)
+lt_game_output(DieHard    DIEHARD_ClientShellMatched DIEHARD_ClientRes DIEHARD_ServerRes DIEHARD_ObjectDLL)
 
 if(BUILD_TOOLS)
     add_subdirectory(tools/DtxView)			# TOOLS_DtxView

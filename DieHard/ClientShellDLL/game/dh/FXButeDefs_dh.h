@@ -1,0 +1,211 @@
+// The FX bute manager's constants
+#ifndef __FXBUTEDEFS_DH_H__
+#define __FXBUTEDEFS_DH_H__
+
+#define FXBMGR_INVALID_ID				255
+#define FXBMGR_MAX_NAME_LENGTH			32
+#define FXBMGR_MAX_FILE_PATH			64
+
+#define FXBMGR_IMPACTFX_TAG				"ImpactFX"
+#define FXBMGR_IMPACTFX_NAME			"Name"
+#define FXBMGR_IMPACTFX_SOUND			"Sound"
+#define FXBMGR_IMPACTFX_SOUNDRADIUS		"SoundRadius"
+#define FXBMGR_IMPACTFX_AISOUNDRADIUS	"AISoundRadius"
+#define FXBMGR_IMPACTFX_CREATEMARK		"CreateMark"
+#define FXBMGR_IMPACTFX_IMPACTONSKY		"ImpactOnSky"
+#define FXBMGR_IMPACTFX_DOSURFACEFX		"DoSurfaceFX"
+#define FXBMGR_IMPACTFX_SCREENTINT		"ScreenTint"
+#define FXBMGR_IMPACTFX_BLASTMARK		"BlastMark"
+#define FXBMGR_IMPACTFX_PUSHERNAME		"PusherName"
+#define FXBMGR_IMPACTFX_MARK			"Mark"
+#define FXBMGR_IMPACTFX_MARKSCALE		"MarkScale"
+#define FXBMGR_IMPACTFX_TINTCOLOR		"TintColor"
+#define FXBMGR_IMPACTFX_TINTRAMPUP		"TintRampUp"
+#define FXBMGR_IMPACTFX_TINTRAMPDOWN	"TintRampDown"
+#define FXBMGR_IMPACTFX_TINTMAXTIME		"TintMaxTime"
+#define FXBMGR_IMPACTFX_BLASTCOLOR		"BlastColor"
+#define FXBMGR_IMPACTFX_BLASTTIMEMIN	"BlastTimeMin"
+#define FXBMGR_IMPACTFX_BLASTTIMEMAX	"BlastTimeMax"
+#define FXBMGR_IMPACTFX_BLASTFADEMIN	"BlastFadeMin"
+#define FXBMGR_IMPACTFX_BLASTFADEMAX	"BlastFadeMax"
+#define FXBMGR_IMPACTFX_DEBRISNAME		"DebrisName"
+#define FXBMGR_IMPACTFX_SCALENAME		"ScaleName"
+#define FXBMGR_IMPACTFX_PEXPLNAME		"PExplName"
+#define FXBMGR_IMPACTFX_DLIGHTNAME		"DLightName"
+#define FXBMGR_IMPACTFX_PDEBRISNAME		"PolyDebrisName"
+
+#define FXBMGR_FIREFX_TAG				"FireFX"
+#define FXBMGR_PROJECTILEFX_TAG			"ProjectileFX"
+#define FXBMGR_PROXCLASS_TAG			"ProxClassData"
+#define FXBMGR_SCALEFX_TAG				"ScaleFX"
+#define FXBMGR_PSHOWERFX_TAG			"PShowerFX"
+#define FXBMGR_POLYDEBRISFX_TAG			"PolyDebrisFX"
+#define FXBMGR_PEXPLFX_TAG				"PExplFX"
+#define FXBMGR_DLIGHTFX_TAG				"DLightFX"
+#define FXBMGR_SOUNDFX_TAG				"SoundFX"
+#define FXBMGR_PUSHERFX_TAG				"PusherFX"
+#define FXBMGR_PVFX_TAG					"PVFX"
+#define FXBMGR_PARTMUZZLEFX_TAG			"ParticleMuzzleFX"
+#define FXBMGR_MUZZLEFX_TAG				"MuzzleFX"
+#define FXBMGR_TRACERFX_TAG				"TracerFX"
+#define FXBMGR_BEAMFX_TAG				"BeamFX"
+#define FXBMGR_BEAMFX_NAME				"Name"
+#define FXBMGR_BEAMFX_TEXTURE			"Texture"
+#define FXBMGR_BEAMFX_DURATION			"Duration"
+#define FXBMGR_BEAMFX_WIDTH				"Width"
+#define FXBMGR_BEAMFX_INITIALALPHA		"InitialAlpha"
+#define FXBMGR_BEAMFX_FINALALPHA		"FinalAlpha"
+#define FXBMGR_BEAMFX_COLOR				"Color"
+#define FXBMGR_BEAMFX_ALIGNUP			"AlignUp"
+#define FXBMGR_BEAMFX_ALIGNFLAT			"AlignFlat"
+
+#define FXBMGR_FIREFX_NAME				"Name"
+#define FXBMGR_FIREFX_MUZZLESMOKE		"MuzzleSmoke"
+#define FXBMGR_FIREFX_EJECTSHELLS		"EjectShells"
+#define FXBMGR_FIREFX_MUZZLELIGHT		"MuzzleLight"
+#define FXBMGR_FIREFX_FIRESOUND			"FireSound"
+#define FXBMGR_FIREFX_EXITMARK			"ExitMark"
+#define FXBMGR_FIREFX_EXITDEBRIS		"ExitDebris"
+#define FXBMGR_FIREFX_SHELLMODEL		"ShellModel"
+#define FXBMGR_FIREFX_SHELLSKIN			"ShellSkin"
+#define FXBMGR_FIREFX_SHELLSCALE		"ShellScale"
+#define FXBMGR_FIREFX_BEAMFXNAME		"BeamName"
+#define FXBMGR_PROJECTILEFX_NAME		"Name"
+#define FXBMGR_PROJECTILEFX_SMOKETRAIL	"SmokeTrail"
+#define FXBMGR_PROJECTILEFX_FLARE		"Flare"
+#define FXBMGR_PROJECTILEFX_LIGHT		"Light"
+#define FXBMGR_PROJECTILEFX_FLYSOUND	"FlySound"
+#define FXBMGR_PROJECTILEFX_CLASS		"Class"
+#define FXBMGR_PROJECTILEFX_CLASSDATA	"ClassData"
+#define FXBMGR_PROJECTILEFX_MODEL		"Model"
+#define FXBMGR_PROJECTILEFX_MODELSCALE	"ModelScale"
+#define FXBMGR_PROJECTILEFX_SKIN		"Skin"
+#define FXBMGR_PROJECTILEFX_SOUND		"Sound"
+#define FXBMGR_PROJECTILEFX_SOUNDRADIUS	"SoundRadius"
+#define FXBMGR_PROJECTILEFX_FLARESPRITE	"FlareSprite"
+#define FXBMGR_PROJECTILEFX_FLARESCALE	"FlareScale"
+#define FXBMGR_PROJECTILEFX_LIGHTCOLOR	"LightColor"
+#define FXBMGR_PROJECTILEFX_LIGHTRADIUS	"LightRadius"
+#define FXBMGR_PROJECTILEFX_GRAVITY		"Gravity"
+#define FXBMGR_PROJECTILEFX_LIFETIME	"Lifetime"
+#define FXBMGR_PROJECTILEFX_VELOCITY	"Velocity"
+#define FXBMGR_PROJECTILEFX_ALTVELOCITY	"AltVelocity"
+#define FXBMGR_PROJECTILEFX_SMOKETRAILTYPE	"SmokeTrailType"
+#define FXBMGR_PROXCLASS_ACTRADIUS		"ActivateRadius"
+#define FXBMGR_PROXCLASS_ARMDELAY		"ArmDelay"
+#define FXBMGR_PROXCLASS_ARMSND			"ArmSound"
+#define FXBMGR_PROXCLASS_ARMSNDRADIUS	"ArmSndRadius"
+#define FXBMGR_PROXCLASS_ACTDELAY		"ActivateDelay"
+#define FXBMGR_PROXCLASS_ACTSND			"ActivateSound"
+#define FXBMGR_PROXCLASS_ACTSNDRADIUS	"ActivateSndRadius"
+#define FXBMGR_PVFX_NAME				"Name"
+#define FXBMGR_PVFX_SOCKET				"Socket"
+#define FXBMGR_PVFX_SCALENAME			"ScaleName"
+#define FXBMGR_PVFX_DLIGHTNAME			"DLightName"
+#define FXBMGR_PVFX_SOUNDNAME			"SoundName"
+#define FXBMGR_PARTMUZZLEFX_NAME		"Name"
+#define FXBMGR_PARTMUZZLEFX_FILE		"File"
+#define FXBMGR_PARTMUZZLEFX_LENGTH		"Length"
+#define FXBMGR_PARTMUZZLEFX_DURATION	"Duration"
+#define FXBMGR_PARTMUZZLEFX_RADIUS		"Radius"
+#define FXBMGR_PARTMUZZLEFX_MAXSCALE	"MaxScale"
+#define FXBMGR_PARTMUZZLEFX_NUMBER		"NumParticles"
+#define FXBMGR_PARTMUZZLEFX_COLOR1		"Color1"
+#define FXBMGR_PARTMUZZLEFX_COLOR2		"Color2"
+#define FXBMGR_MUZZLEFX_DURATION		"Duration"
+#define FXBMGR_MUZZLEFX_NAME			"Name"
+#define FXBMGR_MUZZLEFX_PMUZZLEFXNAME	"PMuzzleFXName"
+#define FXBMGR_MUZZLEFX_SCALEFXNAME		"ScaleFXName"
+#define FXBMGR_MUZZLEFX_DLIGHTFXNAME	"DLightFXName"
+#define FXBMGR_TRACERFX_NAME			"Name"
+#define FXBMGR_TRACERFX_TEXTURE			"Texture"
+#define FXBMGR_TRACERFX_FREQUENCY		"Frequency"
+#define FXBMGR_TRACERFX_VELOCITY		"Velocity"
+#define FXBMGR_TRACERFX_WIDTH			"Width"
+#define FXBMGR_TRACERFX_INITIALALPHA	"InitialAlpha"
+#define FXBMGR_TRACERFX_FINALALPHA		"FinalAlpha"
+#define FXBMGR_TRACERFX_COLOR			"Color"
+
+#define	FXBMGR_DLIGHTFX_COLOR			"Color"
+#define	FXBMGR_DLIGHTFX_MAXRADIUS		"MaxRadius"
+#define	FXBMGR_DLIGHTFX_MAXTIME			"MaxTime"
+#define	FXBMGR_DLIGHTFX_MINRADIUS		"MinRadius"
+#define	FXBMGR_DLIGHTFX_MINTIME			"MinTime"
+#define	FXBMGR_DLIGHTFX_NAME			"Name"
+#define	FXBMGR_DLIGHTFX_RAMPDOWNTIME	"RampDownTime"
+#define	FXBMGR_DLIGHTFX_RAMPUPTIME		"RampUpTime"
+#define	FXBMGR_PARTMUZZLEFX_ADDITIVE	"Additive"
+#define	FXBMGR_PARTMUZZLEFX_MULTIPLY	"Multiply"
+#define	FXBMGR_PEXPLFX_ADDITIVE			"Additive"
+#define	FXBMGR_PEXPLFX_COLOR1			"Color1"
+#define	FXBMGR_PEXPLFX_COLOR2			"Color2"
+#define	FXBMGR_PEXPLFX_CREATEDEBRIS		"CreateDebris"
+#define	FXBMGR_PEXPLFX_DOBUBBLES		"DoBubbles"
+#define	FXBMGR_PEXPLFX_FADETIME			"FadeTime"
+#define	FXBMGR_PEXPLFX_FILE				"File"
+#define	FXBMGR_PEXPLFX_GRAVITY			"Gravity"
+#define	FXBMGR_PEXPLFX_IGNOREWIND		"IgnoreWind"
+#define	FXBMGR_PEXPLFX_LIFETIME			"LifeTime"
+#define	FXBMGR_PEXPLFX_MAXDRIFTVEL		"MaxDriftVel"
+#define	FXBMGR_PEXPLFX_MAXVEL			"MaxVel"
+#define	FXBMGR_PEXPLFX_MINDRIFTVEL		"MinDriftVel"
+#define	FXBMGR_PEXPLFX_MINVEL			"MinVel"
+#define	FXBMGR_PEXPLFX_MULTIPLY			"Multiply"
+#define	FXBMGR_PEXPLFX_NAME				"Name"
+#define	FXBMGR_PEXPLFX_NUMEMITTERS		"NumEmitters"
+#define	FXBMGR_PEXPLFX_NUMPERPUFF		"NumPerPuff"
+#define	FXBMGR_PEXPLFX_NUMSTEPS			"NumSteps"
+#define	FXBMGR_PEXPLFX_OFFSETTIME		"OffsetTime"
+#define	FXBMGR_PEXPLFX_POSOFFSET		"PosOffset"
+#define	FXBMGR_PEXPLFX_RADIUS			"Radius"
+#define	FXBMGR_PEXPLFX_ROTATEDEBRIS		"RotateDebris"
+
+#define FXBMGR_SOUNDFX_NAME				"Name"
+#define FXBMGR_SOUNDFX_FILE				"File"
+#define FXBMGR_SOUNDFX_RADIUS			"Radius"
+#define FXBMGR_SOUNDFX_PITCHSHIFT		"PitchShift"
+#define FXBMGR_SOUNDFX_LOOP				"Loop"
+
+#define FXBMGR_PUSHERFX_NAME			"Name"
+#define FXBMGR_PUSHERFX_RADIUS			"Radius"
+#define FXBMGR_PUSHERFX_STARTDELAY		"StartDelay"
+#define FXBMGR_PUSHERFX_DURATION		"Duration"
+#define FXBMGR_PUSHERFX_STRENGTH		"Strength"
+
+// DIEHARD: three debris names, 25 scale effects, five particle explosions, five lights and three poly
+// debris; no particle showers
+#define IMPACT_MAX_DEBRISFX_TYPES	3
+#define IMPACT_MAX_SCALEFX_TYPES	25
+#define IMPACT_MAX_PEXPLFX_TYPES	5
+#define IMPACT_MAX_DLIGHTFX_TYPES	5
+#define IMPACT_MAX_PDEBRISFX_TYPES	3
+
+#define FIRE_MAX_BEAMFX				5
+
+#define	PV_MAX_SCALEFX_TYPES		10
+#define	PV_MAX_DLIGHTFX_TYPES		10
+#define PV_MAX_SOUNDFX_TYPES		10
+
+// The impact flags
+#define WFX_MARK			(1<<0)
+#define WFX_TINTSCREEN		(1<<2)
+#define WFX_BLASTMARK		(1<<3)
+#define WFX_IMPACTONSKY		(1<<13)
+
+// The fire and projectile flags (NOLF's WeaponFXTypes.h).
+#define WFX_MUZZLE			(1<<5)
+#define WFX_SHELL			(1<<6)
+#define WFX_LIGHT			(1<<7)
+#define WFX_FIRESOUND		(1<<8)
+#define WFX_EXITMARK		(1<<9)
+#define WFX_EXITDEBRIS		(1<<10)
+#define	PFX_SMOKETRAIL		(1<<0)
+#define	PFX_FLARE			(1<<1)
+#define PFX_LIGHT			(1<<2)
+#define PFX_FLYSOUND		(1<<3)
+
+#ifndef ARRAY_LEN
+#define ARRAY_LEN(array) (sizeof((array)) / sizeof((array)[0]))
+#endif
+
+#endif

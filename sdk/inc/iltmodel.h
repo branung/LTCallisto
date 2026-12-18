@@ -890,6 +890,23 @@ Used for models rendering.
 		return LT_UNSUPPORTED;
 	}
 
+/*!
+\param hModel Model to query
+\param pStr Buffer for the string
+\param maxLen Size of \b pStr
+\return \b LT_OK (an empty string when the model has none), \b LT_INVALIDPARAMS
+when \b hModel is not a model, \b LT_UNSUPPORTED where not implemented.
+
+The command string embedded in the model file, LT1's ServerDE::GetModelCommandString.
+Not pure, so nothing else that implements ILTModel has to change. The server implements it.
+
+Used for models.
+*/
+	virtual LTRESULT GetCommandString(HOBJECT hModel, char *pStr, uint32 maxLen)
+	{
+		return LT_UNSUPPORTED;
+	}
+
 };
 
 

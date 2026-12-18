@@ -1,0 +1,56 @@
+// Die Hard's player sound effect, NOLF's PlayerSoundFX.h as Die Hard has it
+// ----------------------------------------------------------------------- //
+//
+// MODULE  : PlayerSoundFX.h
+//
+// PURPOSE : Player Sound fx - Definition
+//
+// CREATED : 10/28/98 (was WeaponSoundFX)
+//
+// (c) 1998-2000 Monolith Productions, Inc.  All Rights Reserved
+//
+// ----------------------------------------------------------------------- //
+
+#ifndef __PLAYER_SOUND_FX_H__
+#define __PLAYER_SOUND_FX_H__
+
+#include "SpecialFX.h"
+
+struct PLAYERSOUNDCREATESTRUCT : public SFXCREATESTRUCT
+{
+    PLAYERSOUNDCREATESTRUCT();
+
+    LTVector    vPos;
+    uint8       nClientId;
+    uint8       nType;
+    uint8       nWeaponId;
+};
+
+inline PLAYERSOUNDCREATESTRUCT::PLAYERSOUNDCREATESTRUCT()
+{
+	vPos.Init();
+	nClientId	= 0;
+	nType		= 0;
+	nWeaponId	= 0;
+}
+
+class CPlayerSoundFX : public CSpecialFX
+{
+	public :
+
+		CPlayerSoundFX();
+		~CPlayerSoundFX();
+
+        virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
+        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL Update() { return LTFALSE; }
+
+	private :
+
+        LTVector	m_vPos;
+        uint8		m_nClientId;
+        uint8		m_nType;
+        uint8		m_nWeaponId;
+};
+
+#endif // __PLAYER_SOUND_FX_H__

@@ -54,6 +54,8 @@ public:
 										char *pRetFilenames, uint32 fileBufLen );
 
 
+	LTRESULT GetCommandString( HOBJECT hModel, char *pStr, uint32 maxLen );
+
 	LTRESULT CacheModelDB( const char *filename, HMODELDB & hModelDB ); //client side implementation
 	LTRESULT UncacheModelDB( HMODELDB &hModelDB );
 	LTRESULT IsModelDBLoaded( HMODELDB hModelDB);
@@ -114,6 +116,21 @@ LTRESULT CLTModelServer::GetModelDBFilename(HOBJECT hModel,  char *pFilename, ui
 
     
     return LT_OK;
+}
+
+// ------------------------------------------------------------------------
+// GetCommandString
+// The model file's command string, LT1's GetModelCommandString
+// ------------------------------------------------------------------------
+LTRESULT CLTModelServer::GetCommandString(HOBJECT hModel, char *pStr, uint32 maxLen)
+{
+	FN_NAME(CLTModelServer::GetCommandString);
+
+    CHECK_PARAMS2(hModel && hModel->m_ObjectType == OT_MODEL && pStr && maxLen);
+
+	Model *pModel = hModel->ToModel()->GetModelDB();
+	LTStrCpy(pStr, (pModel && pModel->m_CommandString) ? pModel->m_CommandString : "", maxLen);
+	return LT_OK;
 }
 
 // ------------------------------------------------------------------------
