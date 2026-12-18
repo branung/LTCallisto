@@ -34,6 +34,7 @@
 #include <algorithm>
 
 extern int32 g_bLT2AutoDeactivate;
+extern int32 g_bLT2_5DeactivateMarkOnly;
 // The world's user portals by name (s_lt1vis.cpp)
 SUserPortal *sm_LT1FindPortal(const char *pName);
 
@@ -394,6 +395,10 @@ void sm_LT25ClientActivate(Client *pClient)
 
 	bool bAutoActivate = (pClient->m_ClientFlags & CFLAG_LT25AUTOACTIVATE) != 0;
 	LT25VisitVisibleObjects(pClient->m_ViewPos, true, &LT25ClientActivateCB, &bAutoActivate);
+
+	// Die Hard's build marks objects and never puts a marked one to sleep
+	if (g_bLT2_5DeactivateMarkOnly)
+		return;
 
 	ObjectMgr *pMgr = &g_pServerMgr->m_ObjectMgr;
 	for (uint32 i = 0; i < NUM_OBJECTTYPES; ++i)

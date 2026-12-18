@@ -206,6 +206,10 @@ int32	g_bLT2_5SelfAffectPhysics = 0;
 // after each physics step. Jupiter clears it after every step, so AVP2's AIs walked slower the faster the frame rate. Server only
 int32	g_bLT2_5KeepAcceleration = 0;
 
+// Under LT2AutoDeactivate the countdown marks an object, and nothing puts a marked object to sleep, as in Die Hard's build.
+// An object then sleeps only on OBJSTATE_AUTODEACTIVATE_NOW, so a door stays awake past its deactivation time. Server only
+int32	g_bLT2_5DeactivateMarkOnly = 0;
+
 // A model piece with its own D3D material, from a compiled LT 2.5 .ltb, is lit with it when it draws with the backup render style,
 // rather than with the style's ambient 1, diffuse 0.8 and no emissive.
 int32	g_bLT2_5PieceMaterial = 0;
@@ -615,6 +619,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2_5ConParse", &g_bLT2_5ConParse),
 	EV_LONG("LT2_5SelfAffectPhysics", &g_bLT2_5SelfAffectPhysics),
 	EV_LONG("LT2_5KeepAcceleration", &g_bLT2_5KeepAcceleration),
+	EV_LONG("LT2_5DeactivateMarkOnly", &g_bLT2_5DeactivateMarkOnly),
 	EV_LONG("LT2_5PieceMaterial", &g_bLT2_5PieceMaterial),
 	EV_LONG("LT2SurfaceSprite", &g_bLT2SurfaceSprite),
 	EV_LONG("LT2ModelAlphaRef", &g_bLT2ModelAlphaRef),
