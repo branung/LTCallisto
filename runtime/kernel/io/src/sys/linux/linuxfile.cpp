@@ -26,6 +26,10 @@
 // 4 - display file open and close and read calls
 extern int32 g_CV_ShowFileAccess;
 
+// ILTLT2_5Client::SetFileOpenNotify's function: every open below reports its file's size to it when set
+#include "iltlt2_5client.h"
+ILTLT2_5Client::FileOpenFn g_pfnLT2_5FileOpen = LTNULL;
+
 CRezItm* g_pDeFileLastRezItm;
 uint32 g_nDeFileLastRezPos;
 
@@ -464,6 +468,8 @@ ILTStream* df_Open(HLTFileTree* hTree, const char *pName, int openMode)
 		{
 			dsi_ConsolePrint("stream %p open rez %s size = %u",pRezStream,pName,pRezItm->GetSize());
 		}
+		if (g_pfnLT2_5FileOpen)
+			g_pfnLT2_5FileOpen(pName, pRezItm->GetSize());
 
 		return pRezStream;
 	}
@@ -494,6 +500,8 @@ ILTStream* df_Open(HLTFileTree* hTree, const char *pName, int openMode)
 	{
 		dsi_ConsolePrint("stream %p open file %s size = %u",pUnixStream,pName,fileLen);
 	}
+	if (g_pfnLT2_5FileOpen)
+		g_pfnLT2_5FileOpen(pName, fileLen);
 
 	return pUnixStream;
 }

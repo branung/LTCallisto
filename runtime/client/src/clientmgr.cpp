@@ -1463,6 +1463,9 @@ int CClientMgr::GetErrorCode()
 }
 
 
+// Set while a game draws a load-screen frame (ILTLT2_5Client::SetLoadScreenFrame). LT2_5LoadPrecision reads it
+int32 g_bLT2_5LoadScreenFrame = 0;
+
 void CClientMgr::ShowDrawSurface(uint flags)
 {
 	#ifdef LITHTECH_ESD

@@ -60,6 +60,7 @@ set(exec_src
 	src/clientde_impl.cpp
 	src/clientmgr.cpp
 	src/clientshell.cpp
+	src/client_ltlt2_5.cpp
 	src/cmoveabstract.cpp
 	src/cnet.cpp
 	src/cobject.cpp
