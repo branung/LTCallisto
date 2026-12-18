@@ -118,6 +118,11 @@ void GetPhysicsVector (LTObject *pObj, float dt, LTVector& dr)
                     (pObj->m_Flags & FLAG_GRAVITY) != 0,
                     dt);
     }
+
+    // LT 2.5 lets every non-container object change the move it is about to make
+    extern int32 g_bLT2_5SelfAffectPhysics;
+    if (g_bLT2_5SelfAffectPhysics && !(pObj->m_Flags & FLAG_CONTAINER) && pObj->sd && pObj->sd->m_pObject)
+        pObj->sd->m_pObject->EngineMessageFn(MID_AFFECTPHYSICS, &dr, 0.0f);
 }
 
 
@@ -132,10 +137,16 @@ void PhysicsUpdateObject(LTObject *pObj)
 
     // Apply physics stuff.
     LTVector dr;
+    const LTVector vAccelKept = pObj->m_Acceleration;
     GetPhysicsVector(pObj, g_pServerMgr->m_FrameTime, dr);
 
     // Reset the acceleration.
-    pObj->m_Acceleration.Init();
+    // LT 2.5 restores it unless the step switched physics off, and clears it only before the next update
+    extern int32 g_bLT2_5KeepAcceleration;
+    if (g_bLT2_5KeepAcceleration && (pObj->m_InternalFlags & IFLAG_APPLYPHYSICS))
+        pObj->m_Acceleration = vAccelKept;
+    else
+        pObj->m_Acceleration.Init();
 
     // Call MoveObject() for it automatically if tried to move at all.
     if (dr.MagSqr() > 0.0001f)
@@ -337,6 +348,11 @@ void FullObjectUpdate(LTObject *pObj)
 
         if (pObj->sd->m_NextUpdate <= 0.0f)
         {
+            // LT 2.5 clears the acceleration here, and only here
+            extern int32 g_bLT2_5KeepAcceleration;
+            if (g_bLT2_5KeepAcceleration)
+                pObj->m_Acceleration.Init();
+
             // Call the update.
             pObj->sd->m_pObject->OnUpdate();
 

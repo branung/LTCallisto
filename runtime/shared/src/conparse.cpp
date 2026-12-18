@@ -222,6 +222,179 @@ static GNTResult cp_GetNextToken(const char* &pCurPos, char* &pTokenPos)
 
 
 
+// LT 2.5's tokenizer, transcribed from AVP2's, used under LT2_5ConParse
+extern int32 g_bLT2_5ConParse;
+
+static void cp25_AddChar(char* &pTokenPos, char *pToken, char theChar)
+{
+	*pTokenPos = theChar;
+	if((pTokenPos - pToken) >= PARSE_MAXARGLEN)
+	{
+		*pTokenPos = 0; // Just truncate it.
+		--pTokenPos; // Decrement it so it doesn't overflow but it eats up the rest of the token.
+	}
+
+	++pTokenPos;
+}
+
+static LTBOOL cp25_ParseParen(const char* &pCurPos, char* &pTokenPos, char *pToken)
+{
+	while(*pCurPos != 0 && *pCurPos != ')')
+	{
+		if(*pCurPos == SPECIAL_CHAR)
+		{
+			cp25_AddChar(pTokenPos, pToken, *pCurPos++);
+			if(*pCurPos != 0)
+				cp25_AddChar(pTokenPos, pToken, *pCurPos++);
+		}
+		else if(*pCurPos == '(')
+		{
+			// Nested parenthesis.
+			cp25_AddChar(pTokenPos, pToken, *pCurPos++);
+			cp25_ParseParen(pCurPos, pTokenPos, pToken);
+			cp25_AddChar(pTokenPos, pToken, ')');
+		}
+		else
+		{
+			cp25_AddChar(pTokenPos, pToken, *pCurPos++);
+		}
+	}
+
+	if(*pCurPos == ')')
+	{
+		++pCurPos;
+		if(pTokenPos == pToken)
+			cp25_AddChar(pTokenPos, pToken, ' ');
+
+		return LTTRUE;
+	}
+
+	return LTFALSE;
+}
+
+static LTBOOL cp25_ParseQuote(const char* &pCurPos, char* &pTokenPos, char *pToken)
+{
+	while(*pCurPos != 0 && *pCurPos != QUOTE_CHAR)
+	{
+		if(*pCurPos == SPECIAL_CHAR)
+		{
+			cp25_AddChar(pTokenPos, pToken, *pCurPos++);
+			if(*pCurPos != 0)
+				cp25_AddChar(pTokenPos, pToken, *pCurPos++);
+		}
+		else
+		{
+			cp25_AddChar(pTokenPos, pToken, *pCurPos++);
+		}
+	}
+
+	if(*pCurPos == QUOTE_CHAR)
+	{
+		++pCurPos;
+		if(pTokenPos == pToken)
+			cp25_AddChar(pTokenPos, pToken, ' ');
+
+		return LTTRUE;
+	}
+
+	return LTFALSE;
+}
+
+static GNTResult cp25_GetNextToken(const char* &pCurPos, char* &pTokenPos)
+{
+	char *pToken;
+	char curChar;
+	LTBOOL bEnd = LTFALSE;
+
+	// Skip spaces.
+	while(pCurPos[0] == ' ')
+		pCurPos++;
+
+	// Is there even a string?
+	if(pCurPos[0] == 0)
+		return GNT_NoToken;
+
+	pToken = pTokenPos;
+	while(!bEnd)
+	{
+		// Get the char.
+		curChar = *pCurPos;
+
+		// End of string?
+		if(curChar == 0)
+		{
+			bEnd = LTTRUE;
+		}
+		else if(curChar == SPECIAL_CHAR)
+		{
+			// Just add the next character to the string.
+			pCurPos++;
+			curChar = *pCurPos;
+			if(curChar == 0)
+			{
+				bEnd = LTTRUE;
+			}
+			else
+			{
+				cp25_AddChar(pTokenPos, pToken, curChar);
+				pCurPos++;
+			}
+		}
+		else if(curChar == ';' || Parse_Iscntrl(curChar))
+		{
+			// If this is the first character, then return the fact that it's a semicolon.
+			*pTokenPos = 0;
+			++pTokenPos;
+			if(pToken[0] == 0)
+			{
+				// Only increment it if it's a full semicolon delimiter, so that
+				// next time around parsing, it'll skip past the semicolon.
+				++pCurPos;
+				return GNT_GotSemicolon;
+			}
+			else
+			{
+				return GNT_GotToken;
+			}
+		}
+		else if(curChar == '(')
+		{
+			if(pTokenPos == pToken)
+			{
+				++pCurPos;
+				cp25_ParseParen(pCurPos, pTokenPos, pToken);
+			}
+			bEnd = LTTRUE;
+		}
+		else if(curChar == QUOTE_CHAR)
+		{
+			if(pTokenPos == pToken)
+			{
+				++pCurPos;
+				cp25_ParseQuote(pCurPos, pTokenPos, pToken);
+			}
+			bEnd = LTTRUE;
+		}
+		else if(curChar == ' ')
+		{
+			bEnd = LTTRUE;
+		}
+		else
+		{
+			cp25_AddChar(pTokenPos, pToken, curChar);
+			pCurPos++;
+		}
+	}
+
+	*pTokenPos = 0;
+	++pTokenPos;
+	if(pToken[0] == 0)
+		return GNT_NoToken;
+	else
+		return GNT_GotToken;
+}
+
+
 int cp_Parse(const char *pCommand, const char **pNewCommandPos, char *argBuffer, const char **argPointers, int *nArgs)
 {
 	GNTResult status;
@@ -237,7 +410,8 @@ int cp_Parse(const char *pCommand, const char **pNewCommandPos, char *argBuffer,
 	for(;;)
 	{
 		pToken = pCurArgBufferPos;
-		status = cp_GetNextToken(pCurPos, pCurArgBufferPos);
+		status = g_bLT2_5ConParse ? cp25_GetNextToken(pCurPos, pCurArgBufferPos)
+		                          : cp_GetNextToken(pCurPos, pCurArgBufferPos);
 
 		if(status == GNT_NoToken)
 		{

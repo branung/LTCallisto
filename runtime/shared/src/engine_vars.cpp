@@ -194,6 +194,18 @@ int32	g_bLT2_5ObjectLights = 0;
 // AVP2's power loader has 68. Both sides.
 int32	g_bLT2_5ModelPieces = 0;
 
+// LT 2.5's command tokenizer: an empty "()" or "" is a one-space token rather than the end of the command, a bracket
+// mid-word starts a new token, and '%' inside brackets is kept. AVP2's AI goal commands carry an empty "()". Both sides
+int32	g_bLT2_5ConParse = 0;
+
+// LT 2.5 sends each non-container object MID_AFFECTPHYSICS with its own pending move, after CalcMotion and before the move.
+// Jupiter sends it to containers only. AVP2's AIs need it to arrive anywhere. Server only
+int32	g_bLT2_5SelfAffectPhysics = 0;
+
+// LT 2.5 keeps an object's acceleration from one update to the next: it clears it just before the update and restores it
+// after each physics step. Jupiter clears it after every step, so AVP2's AIs walked slower the faster the frame rate. Server only
+int32	g_bLT2_5KeepAcceleration = 0;
+
 // A model piece with its own D3D material, from a compiled LT 2.5 .ltb, is lit with it when it draws with the backup render style,
 // rather than with the style's ambient 1, diffuse 0.8 and no emissive.
 int32	g_bLT2_5PieceMaterial = 0;
@@ -600,6 +612,9 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT1ZeroMoveSkip", &g_bLT1ZeroMoveSkip),
 	EV_LONG("LT2_5ObjectLights", &g_bLT2_5ObjectLights),
 	EV_LONG("LT2_5ModelPieces", &g_bLT2_5ModelPieces),
+	EV_LONG("LT2_5ConParse", &g_bLT2_5ConParse),
+	EV_LONG("LT2_5SelfAffectPhysics", &g_bLT2_5SelfAffectPhysics),
+	EV_LONG("LT2_5KeepAcceleration", &g_bLT2_5KeepAcceleration),
 	EV_LONG("LT2_5PieceMaterial", &g_bLT2_5PieceMaterial),
 	EV_LONG("LT2SurfaceSprite", &g_bLT2SurfaceSprite),
 	EV_LONG("LT2ModelAlphaRef", &g_bLT2ModelAlphaRef),
