@@ -155,6 +155,7 @@ CClientShell::CClientShell()
     m_GameTime = m_LastGameTime = m_GameFrameTime = 0.0f;
 
     m_HostID = INVALID_CONNID;
+    m_bTermed = false;
 
     m_pDriver = NULL;
 
@@ -212,6 +213,11 @@ void CClientShell::Term()
 {
     HHashIterator *hIterator;
     HHashElement *hElement;
+
+    // Once only, because by the time a shell replaced during its update is deleted, the globals are the new game's
+    if (m_bTermed)
+        return;
+    m_bTermed = true;
 
     // Let the client manager do its thing..
     g_pClientMgr->OnExitServer(this);
@@ -419,6 +425,11 @@ LTRESULT CClientShell::Update()
 
         dResult = ProcessPackets();
     }
+
+    // Replaced during ProcessPackets: this shell is terminated, and an error from it would disconnect the new one.
+    // The new shell takes its first update next frame.
+    if (g_pClientMgr->m_pCurShell != this)
+        return LT_OK;
 
     if (dResult != LT_OK) {
       return dResult | ERROR_DISCONNECT;

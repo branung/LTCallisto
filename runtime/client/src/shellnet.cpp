@@ -1897,6 +1897,13 @@ LTRESULT CClientShell::ProcessPackets(void)
 		{
             break;
         }
+
+		// A handler started another game, so this shell is terminated and the packets still queued are the new connection's
+		if (g_pClientMgr->m_pCurShell != this)
+		{
+			dsi_ConsolePrint("CClientShell: a new game started during this shell's update. Its packets are left to the new one.");
+			break;
+		}
     }
 
     g_pClientMgr->m_NetMgr.EndGettingPackets();
