@@ -691,14 +691,15 @@ LTBOOL CScreenConfigure::KeyRemappable (DeviceInput* pInput)
 
 	if (pInput->m_DeviceType != DEVICETYPE_KEYBOARD) return LTTRUE;
 
+	// m_ControlCode is a DirectInput key number, not an SDL scancode
 	uint16 nDIK = pInput->m_ControlCode;
-	if (nDIK == SDL_SCANCODE_ESCAPE)
+	if (nDIK == 0x01)						// DIK_ESCAPE
         return LTFALSE;
-	if (nDIK == SDL_SCANCODE_PAUSE)
+	if (nDIK == 0xC5)						// DIK_PAUSE
         return LTFALSE;
-	if (nDIK >= SDL_SCANCODE_F1 && nDIK <= SDL_SCANCODE_F10)
+	if (nDIK >= 0x3B && nDIK <= 0x44)		// DIK_F1 to DIK_F10
         return LTFALSE;
-	if (nDIK >= SDL_SCANCODE_F11 && nDIK <= SDL_SCANCODE_F15)
+	if (nDIK >= 0x57 && nDIK <= 0x66)		// DIK_F11 to DIK_F15
         return LTFALSE;
 
 

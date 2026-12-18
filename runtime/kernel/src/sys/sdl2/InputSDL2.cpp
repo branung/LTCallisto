@@ -189,7 +189,10 @@ SDL2Key g_Keys[] =
 	"Numpad /", SDLK_KP_DIVIDE, 1.0f,
 	"Numpad Enter", SDLK_KP_ENTER, 1.0f,
 
-	"Button 2", SPECIAL_MOUSECLICK_MIDDLE, 1.0f
+	"Button 2", SPECIAL_MOUSECLICK_MIDDLE, 1.0f,
+
+	// Escape, DirectInput key 1. Without it "##1" fell through to the name lookup and bound the 1 key
+	"Escape", SDLK_ESCAPE, 1.0f
 };
 #define NUM_KEYS (sizeof(g_Keys)/sizeof(g_Keys[0]))
 
@@ -351,6 +354,14 @@ static SDL2Key* input_sdl2_FindPadKey(const char *pName)
 	// "##pov 0", the hat's DirectInput index name
 	if (strnicmp(pName, "pov", 3) == 0)
 		return &g_PadKeys[PAD_POV];
+
+	// "##<n>" is the object number input_sdl2_TrackDevice reports, which a binding menu can write back as the trigger
+	if (isdigit((unsigned char)pName[0]))
+	{
+		int nPad = atoi(pName);
+		if (nPad < PAD_NUM)
+			return &g_PadKeys[nPad];
+	}
 
 	return LTNULL;
 }
@@ -622,7 +633,9 @@ SDL2Key* input_sdl2_FindKey(const char *pName, const char* deviceName, float ran
 	if (stricmp(deviceName, "##mouse") == 0)
 	{
 		const char *pBare = (pName[0] == '#' && pName[1] == '#') ? pName + 2 : pName;
-		if (stricmp(pBare, "z-axis") == 0 || stricmp(pBare, "wheel") == 0)
+		// "##2" is the wheel too, because DirectInput's mouse objects are X 0, Y 1, Z 2 and the buttons 3, 4, 5
+		if (stricmp(pBare, "z-axis") == 0 || stricmp(pBare, "wheel") == 0 ||
+			(pBare != pName && strcmp(pBare, "2") == 0))
 		{
 			if (rangelow > 0.0f && rangehigh > 0.0f) return &g_Keys[4];
 			if (rangelow < 0.0f && rangehigh < 0.0f) return &g_Keys[5];
@@ -639,6 +652,15 @@ SDL2Key* input_sdl2_FindKey(const char *pName, const char* deviceName, float ran
 			return &g_Keys[0];
 		}
 		if(stricmp(pName, "y-axis") == 0)
+		{
+			return &g_Keys[1];
+		}
+		// The mouse's axes by DirectInput object number
+		if(!strcmp(pName, "0") && !stricmp(deviceName, "##mouse"))
+		{
+			return &g_Keys[0];
+		}
+		if(!strcmp(pName, "1") && !stricmp(deviceName, "##mouse"))
 		{
 			return &g_Keys[1];
 		}
@@ -669,6 +691,9 @@ SDL2Key* input_sdl2_FindKey(const char *pName, const char* deviceName, float ran
 					return &g_Keys[i];
 				}
 			}
+
+			// A number is a key number and never a key's name
+			return LTNULL;
 		}
 
 		// Fall below where it looks without the ##.
@@ -925,7 +950,9 @@ bool input_sdl2_ClearBindings(InputMgr *pMgr, const char *pDeviceName, const cha
 
 	SDL2Key *pKeys[2] = { LTNULL, LTNULL };
 
-	if (stricmp(pBare, "z-axis") == 0 || stricmp(pBare, "wheel") == 0)
+	// "##2" is the wheel too, as in FindKey
+	if (stricmp(pBare, "z-axis") == 0 || stricmp(pBare, "wheel") == 0 ||
+		(pBare != pTriggerName && strcmp(pBare, "2") == 0 && stricmp(pDeviceName, "##mouse") == 0))
 	{
 		pKeys[0] = input_sdl2_FindKey(pTriggerName, pDeviceName,  1.0f,  1.0f);
 		pKeys[1] = input_sdl2_FindKey(pTriggerName, pDeviceName, -1.0f, -1.0f);
@@ -1337,6 +1364,8 @@ bool input_sdl2_StartDeviceTrack(InputMgr *pMgr, uint32 nDeviceFlags, uint32 nBu
 	return true;
 }
 
+// m_ControlCode is DirectInput's object number: a key's DIK code, 2 for the mouse wheel and 3, 4, 5 for the mouse buttons.
+// It is the "##<n>" a rangebind takes, and some games' binding menus build the trigger from it
 bool input_sdl2_TrackDevice(DeviceInput *pInputArray, uint32 *pnInOut)
 {
 	size_t i, j;
@@ -1361,6 +1390,7 @@ bool input_sdl2_TrackDevice(DeviceInput *pInputArray, uint32 *pnInOut)
 				if (g_Keys[j].key == keycode)
 				{
 					LTStrCpy(pInputArray[cnt].m_ControlName, g_Keys[j].m_pName, sizeof(pInputArray[cnt].m_ControlName) );
+					pInputArray[cnt].m_ControlCode = (uint16)SDLScanCodeToKeyNum((SDL_Scancode)i);
 					found_keycode = 1;
 				}
 			}
@@ -1380,7 +1410,7 @@ bool input_sdl2_TrackDevice(DeviceInput *pInputArray, uint32 *pnInOut)
 			pInputArray[cnt].m_DeviceType = DEVICETYPE_MOUSE;
 			LTStrCpy(pInputArray[cnt].m_DeviceName, "##mouse", sizeof(pInputArray[cnt].m_DeviceName) );
 			pInputArray[cnt].m_ControlType = CONTROLTYPE_BUTTON;
-			pInputArray[cnt].m_ControlCode = 0;
+			pInputArray[cnt].m_ControlCode = (uint16)(3 + i);
 			pInputArray[cnt].m_nObjectId = i + 1;
 			pInputArray[cnt].m_InputValue = 1;
 			SDL2Key *pBtn = input_sdl2_MouseButton((int)i);
@@ -1396,7 +1426,7 @@ bool input_sdl2_TrackDevice(DeviceInput *pInputArray, uint32 *pnInOut)
 		pInputArray[cnt].m_DeviceType = DEVICETYPE_MOUSE;
 		LTStrCpy(pInputArray[cnt].m_DeviceName, "##mouse", sizeof(pInputArray[cnt].m_DeviceName) );
 		pInputArray[cnt].m_ControlType = CONTROLTYPE_ZAXIS;
-		pInputArray[cnt].m_ControlCode = 0;
+		pInputArray[cnt].m_ControlCode = 2;
 		pInputArray[cnt].m_nObjectId = g_mousewheel > 0 ? 3 : 4;
 		pInputArray[cnt].m_InputValue = g_mousewheel > 0 ? 1 : -1;
 		LTStrCpy(pInputArray[cnt].m_ControlName, g_Keys[g_mousewheel > 0 ? 4 : 5].m_pName, sizeof(pInputArray[cnt].m_ControlName) );
@@ -1437,7 +1467,7 @@ bool input_sdl2_TrackDevice(DeviceInput *pInputArray, uint32 *pnInOut)
 			// A trigger is reported as a button, because bound with no range
 			// it acts as one and binding screens take only buttons and keys
 			pInputArray[cnt].m_ControlType = (obj.m_eKind == PADKIND_TRIGGER) ? CONTROLTYPE_BUTTON : obj.m_nControlType;
-			pInputArray[cnt].m_ControlCode = 0;
+			pInputArray[cnt].m_ControlCode = (uint16)i;
 			pInputArray[cnt].m_nObjectId = (uint32)i;
 			pInputArray[cnt].m_InputValue = (uint32)g_PadRaw[i];
 			LTStrCpy(pInputArray[cnt].m_ControlName, obj.m_pNames[0], sizeof(pInputArray[cnt].m_ControlName));
