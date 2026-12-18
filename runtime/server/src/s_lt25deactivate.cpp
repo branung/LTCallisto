@@ -41,9 +41,13 @@ define_holder(IServerConsoleState, console_state);
 static IWorldServerBSP *world_bsp_server;
 define_holder(IWorldServerBSP, world_bsp_server);
 
-// LT2's g_bAutoDeactivate, which the server shell sets with "autodeactivate 1.0"
+// LT2's g_bAutoDeactivate, which the server shell sets with "autodeactivate 1.0".
+// Under LT2_5AutoDeactivateGlobal it is the engine variable both consoles share, as Die Hard binds it
 static bool LT25AutoDeactivateOn()
 {
+	extern int32 g_nAutoDeactivate, g_bLT2_5AutoDeactivateGlobal;
+	if (g_bLT2AutoDeactivate && g_bLT2_5AutoDeactivateGlobal)
+		return g_nAutoDeactivate != 0;
 	if (!g_bLT2AutoDeactivate || !console_state)
 		return false;
 	LTCommandVar *pVar = cc_FindConsoleVar(console_state->State(), "AutoDeactivate");

@@ -2685,6 +2685,12 @@ LTRESULT CServerMgr::DoStartWorld(const char *pWorldName, uint32 flags, uint32 n
 		RETURN_ERROR_PARAM(1, CServerMgr::DoStartWorld, LT_MISSINGWORLDFILE, pWorldName);
 	}
 
+	// Where LT2 calls model_SetWorldName: the name a local client's PreLoadWorld gets under LT2LocalPreLoadServerName
+	{
+		extern char g_szLT2ServerWorldName[];
+		LTStrCpy(g_szLT2ServerWorldName, pWorldName ? pWorldName : "", _MAX_PATH);
+	}
+
 	// Load everything up.
 	if (bSameWorld && m_pWorldFile)
 	{

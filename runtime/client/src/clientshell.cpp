@@ -74,6 +74,8 @@ extern int32 g_CV_MasterPaletteMode, g_bForceRemote;
 
 // Call PreLoadWorld for a local client too (on by default)
 extern int32 g_bLocalPreLoadWorld;
+extern int32 g_bLT2LocalPreLoadServerName;
+extern char g_szLT2ServerWorldName[];
 
 CClientShell *g_pClientShell;
 
@@ -824,7 +826,12 @@ LTRESULT CClientShell::DoLoadWorld(const CPacket_Read &cPacket, bool bLocal)
 
 	// Tell the client shell a world is about to load.
 	// Called for a local client too, as Shogo sets m_strCurrentWorldName here and nowhere else
-	if (i_client_shell != NULL && (!m_bLocal || g_bLocalPreLoadWorld))
+	if (i_client_shell != NULL && m_bLocal && g_bLT2LocalPreLoadServerName && g_szLT2ServerWorldName[0])
+	{
+		// LT2 tells a local client the world as the server was asked for it
+		i_client_shell->PreLoadWorld(g_szLT2ServerWorldName);
+	}
+	else if (i_client_shell != NULL && (!m_bLocal || g_bLocalPreLoadWorld))
 	{
 #ifdef _WIN32
 		i_client_shell->PreLoadWorld(pWorldName);

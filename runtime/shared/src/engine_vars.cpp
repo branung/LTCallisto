@@ -252,6 +252,16 @@ int32	g_bLT2AnimInfoByOrder = 0;
 // added there gets its weight set. Otherwise a model whose animation never changes is never drawn
 int32	g_bLT2AnimInfoTwice = 0;
 
+// A local client's PreLoadWorld gets the world as the server was asked for it, in the game's own spelling, 
+// as LT2's model_SetWorldName gave it.
+int32	g_bLT2LocalPreLoadServerName = 0;
+char	g_szLT2ServerWorldName[_MAX_PATH] = "";
+
+// AutoDeactivate as an engine variable, one value either console sets, as Die Hard binds it. With LT2_5AutoDeactivateGlobal
+// LT2AutoDeactivate reads it in place of the server console's variable, because Die Hard's client sets it and its server never does
+int32	g_nAutoDeactivate = 0;
+int32	g_bLT2_5AutoDeactivateGlobal = 0;
+
 int32	g_CV_MasterPaletteMode = 2;
 
 int32	g_CV_ModelTransitionMS = 200;
@@ -596,6 +606,9 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2AnimTransitionBit7", &g_bLT2AnimTransitionBit7),
 	EV_LONG("LT2AnimInfoByOrder", &g_bLT2AnimInfoByOrder),
 	EV_LONG("LT2AnimInfoTwice", &g_bLT2AnimInfoTwice),
+	EV_LONG("LT2LocalPreLoadServerName", &g_bLT2LocalPreLoadServerName),
+	EV_LONG("AutoDeactivate", &g_nAutoDeactivate),
+	EV_LONG("LT2_5AutoDeactivateGlobal", &g_bLT2_5AutoDeactivateGlobal),
 	EV_LONG("FullLightScale", &g_CV_FullLightScale),
 	EV_LONG("ForceClear", &g_CV_ForceClear),
 	EV_LONG("ModelTransitionMS", &g_CV_ModelTransitionMS),
