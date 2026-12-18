@@ -22,6 +22,11 @@ public:
 	// Reset the countdown of every object the visibility walk reaches from hObj's position
 	virtual void PingObjects(HOBJECT hObj) = 0;
 
+	// The flag word of the first user portal of that name, and storing flags & PORTAL_OPEN in it.
+	// LT_NOTFOUND for an unknown name, as LT2
+	virtual LTRESULT GetPortalFlags(const char *pName, uint32 *pFlags) = 0;
+	virtual LTRESULT SetPortalFlags(const char *pName, uint32 dwFlags) = 0;
+
 	// Die Hard's per-tracker send word, acted on under LT2_5TrackerSend: 4 sends the tracker once, then the writer stores 2
 	// and the tracker is left out of every update
 	virtual LTRESULT SetTrackerSendWord(HOBJECT hObj, uint32 nTrackerID, uint32 dwWord) = 0;

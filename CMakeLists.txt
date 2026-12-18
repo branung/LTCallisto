@@ -235,6 +235,14 @@ if(BUILD_BLOOD2)
     endif(BUILD_BLOOD2_ADDON)
 endif(BUILD_BLOOD2)
 
+# The LithTech 2.x compatibility layer, added once by whichever LT2 game needs it
+if(BUILD_MM9)
+    if(NOT TARGET LIB_LT2Compat)
+        add_subdirectory(libs/LT2Compat)        # LIB_LT2Compat, LIB_LT2CompatClient
+        add_subdirectory(tests/LT2CustomDraw)   # testLT2CustomDraw: ILTCustomDraw over ILTDrawPrim
+    endif()
+endif(BUILD_MM9)
+
 # Each game's modules go in a folder of their own under OUT's Games folder, where LTCallisto finds them
 if(WIN32)
     function(lt_game_output subdir)

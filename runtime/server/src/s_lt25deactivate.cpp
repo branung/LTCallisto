@@ -13,9 +13,8 @@
 // under the same knob; a point with no leaf, or a leaf with no lists, reaches every filed object; the clip tests add
 // 0.1 to the radius; and the client walk only gathers objects the client would be sent.
 //
-// Not reproduced: only the leaf's first list is walked, because the rest belong to portals, which aren't tracked.
-// And objects are filed afresh per walk, ordered within a node by the world tree's insertion stamp, which stands in
-// for LT2's head insertion into the node list.
+// Not reproduced: objects are filed afresh per walk, ordered within a node by the world tree's insertion stamp,
+// which stands in for LT2's head insertion into the node list.
 //
 // This is all gated behind LT2AutoDeactivate
 
@@ -35,6 +34,8 @@
 #include <algorithm>
 
 extern int32 g_bLT2AutoDeactivate;
+// The world's user portals by name (s_lt1vis.cpp)
+SUserPortal *sm_LT1FindPortal(const char *pName);
 
 static IServerConsoleState *console_state;
 define_holder(IServerConsoleState, console_state);
@@ -352,17 +353,27 @@ static void LT25VisitVisibleObjects(const LTVector &vPos, bool bClient, void (*f
 		return;
 	}
 
-	// The base list only, because the rest are portals' and none are opened
-	const uint32 nList = pLeaf->m_nFirstList;
-	if (nList >= pBsp->m_nVisLists)
-		return;
-	const SVisList &entry = pBsp->m_pVisLists[nList];
-	if ((uint32)entry.m_nOffset + entry.m_nSize > pBsp->m_nVisDataSize)
-		return;
-	w.m_pData = &pBsp->m_pVisData[entry.m_nOffset];
-	w.m_nBits = (uint32)entry.m_nSize * 8;
-	w.m_nBit = 0;
-	Visit(w, pBsp->m_nVisRoot, std::vector<LTObject *>(), 0);
+	// The leaf's lists in order: the first always, each later one only while the portal it names is open.
+	// Each list starts its own bit cursor at the root, and the stamps carry across lists, so an object reached twice wakes once
+	for (uint32 k = 0; k < pLeaf->m_nNumLists; ++k)
+	{
+		const uint32 nList = pLeaf->m_nFirstList + k;
+		if (nList >= pBsp->m_nVisLists)
+			break;
+		const SVisList &entry = pBsp->m_pVisLists[nList];
+		if (k > 0)
+		{
+			if (entry.m_nPortalId >= pBsp->m_nUserPortals ||
+				!(pBsp->m_pUserPortals[entry.m_nPortalId].m_Flags & PORTAL_OPEN))
+				continue;
+		}
+		if ((uint32)entry.m_nOffset + entry.m_nSize > pBsp->m_nVisDataSize)
+			continue;
+		w.m_pData = &pBsp->m_pVisData[entry.m_nOffset];
+		w.m_nBits = (uint32)entry.m_nSize * 8;
+		w.m_nBit = 0;
+		Visit(w, pBsp->m_nVisRoot, std::vector<LTObject *>(), 0);
+	}
 }
 
 // LT2's sm_ActivateObjectCB. The ShouldSendToClient test is in the gather
@@ -431,6 +442,28 @@ public:
 		if (!pObj || !LT25AutoDeactivateOn())
 			return;
 		LT25VisitVisibleObjects(pObj->GetPos(), false, &LT25PingCB, LTNULL);
+	}
+
+	// LT2's si_GetPortalFlags: the flag word of the first portal of that name
+	virtual LTRESULT GetPortalFlags(const char *pName, uint32 *pFlags)
+	{
+		SUserPortal *pPortal = sm_LT1FindPortal(pName);
+		if (!pPortal)
+			return LT_NOTFOUND;
+		if (pFlags)
+			*pFlags = pPortal->m_Flags;
+		return LT_OK;
+	}
+
+	// LT2's sm_SetPortalFlags stores flags & PORTAL_OPEN. It also tells each client, whose renderer isn't gated by portal here.
+	// Not gated on the knob, because only the walk above reads the flag and it runs only under the knob
+	virtual LTRESULT SetPortalFlags(const char *pName, uint32 dwFlags)
+	{
+		SUserPortal *pPortal = sm_LT1FindPortal(pName);
+		if (!pPortal)
+			return LT_NOTFOUND;
+		pPortal->m_Flags = (uint16)(dwFlags & PORTAL_OPEN);
+		return LT_OK;
 	}
 
 	// The tracker's send word, stored whether or not LT2_5TrackerSend is on, because only the writer reads it
