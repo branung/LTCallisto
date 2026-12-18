@@ -8,7 +8,7 @@
 
 #include <stdio.h>
 #include "iltclient.h"
-#include "ILTStream.h"
+#include "iltstream.h"
 
 class VarTrack
 {
@@ -21,7 +21,7 @@ class VarTrack
 		m_pVarName = NULL;
 	}
 
-    inline LTBOOL Init(ILTClient *pClientDE, char *pVarName, char *pStartVal, float fStartVal)
+    inline LTBOOL Init(CLTClient *pClientDE, char *pVarName, char *pStartVal, float fStartVal)
 	{
 		char tempStr[128], tempStr2[256];
 
@@ -62,9 +62,10 @@ class VarTrack
 			return defVal;
 	}
 
-	inline char* GetStr(char *pDefault="")
+	// const, because a string literal is a const char* and GetVarValueString returns one
+	inline const char* GetStr(const char *pDefault = "")
 	{
-		char *pRet;
+		const char *pRet;
 
 		if(m_pClientDE && m_hVar)
 		{
@@ -125,7 +126,7 @@ class VarTrack
 protected:
 
 	HCONSOLEVAR	m_hVar;
-    ILTClient   *m_pClientDE;
+    CLTClient   *m_pClientDE;
 	char		*m_pVarName;
 };
 

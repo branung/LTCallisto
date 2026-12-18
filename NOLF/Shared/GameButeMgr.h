@@ -11,7 +11,7 @@
 #ifndef __GAME_BUTE_MGR_H__
 #define __GAME_BUTE_MGR_H__
 
-#include "ButeMgr.h"
+#include "butemgr.h"
 
 void GBM_DisplayError(const char* szMsg);
 
@@ -19,7 +19,7 @@ class CGameButeMgr
 {
 	public :
 
-        virtual LTBOOL Init(ILTCSBase *pInterface, const char* szAttributeFile="") = 0;
+        virtual LTBOOL Init(CLTCSBase *pInterface, const char* szAttributeFile="") = 0;
 
 		CGameButeMgr()
 		{
@@ -40,7 +40,7 @@ class CGameButeMgr
 		char*		m_pCryptKey;
         LTBOOL       m_bInRezFile;
 
-        LTBOOL       Parse(ILTCSBase *pInterface, const char* sButeFile);
+        LTBOOL       Parse(CLTCSBase *pInterface, const char* sButeFile);
 };
 
 #endif // __GAME_BUTE_MGR_H__

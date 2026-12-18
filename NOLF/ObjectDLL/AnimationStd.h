@@ -61,24 +61,24 @@ namespace Animation
 
 			// Case sensitive compare
 
-			operator==(const CStr& sStr) const
+			int operator==(const CStr& sStr) const
 			{
 				return !strcmp(m_szString, sStr.m_szString);
 			}
 
-			operator==(const char* szStr) const
+			int operator==(const char* szStr) const
 			{
 				return !strcmp(m_szString, szStr);
 			}
 
 			// Case insensitive compare
 
-			operator^=(const CStr& sStr) const
+			int operator^=(const CStr& sStr) const
 			{
 				return !stricmp(m_szString, sStr.m_szString);
 			}
 
-			operator^=(const char* szStr) const
+			int operator^=(const char* szStr) const
 			{
 				return !stricmp(m_szString, szStr);
 			}
@@ -343,13 +343,13 @@ namespace Animation
 
 			// Methods
 
-            const CMap<CStr, CStr, t_nSize>::FnHash& GetFnHash() const
+            const typename CMap<CStr, CStr, t_nSize>::FnHash& GetFnHash() const
 			{
 				static FnHashCStr fnHashCStr;
 				return fnHashCStr;
 			}
 
-            const CMap<CStr, CStr, t_nSize>::FnCompare& GetFnCompare() const
+            const typename CMap<CStr, CStr, t_nSize>::FnCompare& GetFnCompare() const
 			{
 				static FnCompareCStr fnCompareCStr;
 				return fnCompareCStr;
@@ -384,13 +384,13 @@ namespace Animation
 
 			// Methods
 
-            const CMap<CStr, t_Cls, t_nSize>::FnHash& GetFnHash() const
+            const typename CMap<CStr, t_Cls, t_nSize>::FnHash& GetFnHash() const
 			{
 				static FnHashCStr fnHashCStr;
 				return fnHashCStr;
 			}
 
-            const CMap<CStr, t_Cls, t_nSize>::FnCompare& GetFnCompare() const
+            const typename CMap<CStr, t_Cls, t_nSize>::FnCompare& GetFnCompare() const
 			{
 				static FnCompareCStr fnCompareCStr;
 				return fnCompareCStr;

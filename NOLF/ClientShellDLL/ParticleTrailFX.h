@@ -30,6 +30,7 @@ class CParticleTrailFX : public CSpecialFX
 {
 	public :
 
+#if !(defined(DH_PORT) && defined(_MSC_VER))
 		CParticleTrailFX() : CSpecialFX()
 		{
 			VEC_INIT(m_vLastPos);
@@ -45,6 +46,9 @@ class CParticleTrailFX : public CSpecialFX
 			m_nNumPerPuff	= 1;
 			m_fSegmentTime	= 1.0f;
 		}
+#else	// Die Hard defines the same body out of line, and MSVC would report the inline copy as a duplicate
+		CParticleTrailFX();
+#endif
 
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
         virtual LTBOOL Update();

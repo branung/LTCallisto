@@ -39,7 +39,7 @@ class CWeaponModel
 		virtual ~CWeaponModel();
 
         LTBOOL	Init();
-        LTBOOL	Create(ILTClient* pClientDE, uint8 nWeaponId, uint8 nAmmoId, uint32 dwAmmo);
+        LTBOOL	Create(CLTClient* pClientDE, uint8 nWeaponId, uint8 nAmmoId, uint32 dwAmmo);
         void	ChangeWeapon(uint8 nCommandId, LTBOOL bCanDeselect=LTTRUE);
 
 		void	SetupModel();

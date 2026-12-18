@@ -44,9 +44,14 @@ class CCameraFX;
 class CGameTexMgr;
 
 
-class CGameClientShell : public IClientShell
+// IClientShellStub gives empty bodies to the Jupiter methods LT2 never had.
+// A method whose signature drifts from the base stops overriding without an error.
+class CGameClientShell : public IClientShellStub
 {
 	public:
+
+        // Supplies IBase::_InterfaceImplementation, which the module system uses to name this class
+        declare_interface(CGameClientShell);
 
 		CGameClientShell();
 		~CGameClientShell();
@@ -60,10 +65,10 @@ class CGameClientShell : public IClientShell
         void  ShakeScreen(LTVector vAmount);
         void  PauseGame(LTBOOL bPause, LTBOOL bPauseSound=LTFALSE);
 
-		void  HandleRecord(int argc, char **argv);
-		void  HandlePlaydemo(int argc, char **argv);
-		void  HandleCheat(int argc, char **argv);
-		void  HandleExitLevel(int argc, char **argv);
+		void  HandleRecord(int argc, const char **argv);
+		void  HandlePlaydemo(int argc, const char **argv);
+		void  HandleCheat(int argc, const char **argv);
+		void  HandleExitLevel(int argc, const char **argv);
 
 		void  ExitLevel();
 
@@ -88,7 +93,7 @@ class CGameClientShell : public IClientShell
 		int GetCurrentMission() const {return m_nCurrentMission;}
 		int GetCurrentLevel()	const {return m_nCurrentLevel;}
 
-		LTBOOL DoJoinGame(char* sIpAddress);
+		LTBOOL DoJoinGame(const char* sIpAddress);
 
 		//returns LTTRUE if the passed in address matches the current server address
 		LTBOOL CheckServerAddress(char *pszTestAddress, int nPort);
@@ -204,7 +209,8 @@ class CGameClientShell : public IClientShell
 
         void        ChangeWeapon(uint8 nWeaponId, uint8 nAmmoId, uint32 dwAmmo);
         void        DemoSerialize(ILTStream *pStream, LTBOOL bLoad);
-		void		CSPrint(char* msg, ...);
+		//! const, because callers pass GetStringData's result, which Jupiter returns as const char*
+		void		CSPrint(const char* msg, ...);
 
         void        SetInputState(LTBOOL bAllowInput);
 
@@ -259,10 +265,11 @@ class CGameClientShell : public IClientShell
         uint32      OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid);
 		void		OnEngineTerm();
         void        OnEvent(uint32 dwEventID, uint32 dwParam);
-        LTRESULT    OnObjectMove(HOBJECT hObj, LTBOOL bTeleport, LTVector *pPos);
-        LTRESULT    OnObjectRotate(HOBJECT hObj, LTBOOL bTeleport, LTRotation *pNewRot);
+        // Jupiter's IClientShell declares these two with bool, so LTBOOL here would override nothing
+        LTRESULT    OnObjectMove(HOBJECT hObj, bool bTeleport, LTVector *pPos);
+        LTRESULT    OnObjectRotate(HOBJECT hObj, bool bTeleport, LTRotation *pNewRot);
         LTRESULT    OnTouchNotify(HOBJECT hMain, CollisionInfo *pInfo, float forceMag);
-		void		PreLoadWorld(char *pWorldName);
+		void		PreLoadWorld(const char *pWorldName);
 		void		OnEnterWorld();
 		void		OnExitWorld();
 		void		PreUpdate();
@@ -275,6 +282,9 @@ class CGameClientShell : public IClientShell
 		void		OnKeyUp(int key);
         void        SpecialEffectNotify(HLOCALOBJ hObj, HMESSAGEREAD hMessage);
 		void		OnObjectRemove(HLOCALOBJ hObj);
+        // Jupiter sends the message id as the message's first byte.
+        // The first form reads it as a uint8 and calls the LT2 form below.
+        void        OnMessage(ILTMessage_Read *pMessage);
         void        OnMessage(uint8 messageID, HMESSAGEREAD hMessage);
 		void		OnModelKey(HLOCALOBJ hObj, ArgList *pArgs);
 		void		OnPlaySound(PlaySoundInfo* pPlaySoundInfo);

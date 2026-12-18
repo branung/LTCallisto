@@ -42,7 +42,7 @@ public:
 	virtual ~CInterfaceSurfMgr();
 
 	// Intialization/Termination
-    LTBOOL       Init(ILTClient *pClientDE);
+    LTBOOL       Init(CLTClient *pClientDE);
 	void		Term();
 
 	// Returns a handle to a surface from its bitmap filename.
@@ -63,7 +63,7 @@ protected:
 	int			FindSurfaceIndex(HSURFACE hSurface);
 
 protected:
-    ILTClient       *m_pClientDE;       // Pointer to client interface
+    CLTClient       *m_pClientDE;       // Pointer to client interface
 
 	// Array of shared surfaces
 	CMoArray<CSharedSurface *>	m_sharedSurfaceArray;

@@ -110,7 +110,7 @@ struct DamageStruct
 };
 
 
-class CDestructible : public IAggregate
+class CDestructible : public LT2Aggregate
 {
 	public :
 

@@ -50,7 +50,7 @@ class CMuzzleFlashParticleFX : public CBaseParticleSystemFX
 
         virtual LTBOOL Init(HLOCALOBJ hServObj, HMESSAGEREAD hRead);
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
         virtual LTBOOL Update();
 
 	private :

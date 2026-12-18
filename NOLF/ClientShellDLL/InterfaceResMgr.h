@@ -9,7 +9,7 @@
 #pragma once
 #endif // _MSC_VER > 1000
 
-#include "LTGUIMgr.h"
+#include "ltguimgr.h"
 #include "InterfaceSurfMgr.h"
 
 class CGameClientShell;
@@ -23,7 +23,7 @@ public:
 	CInterfaceResMgr();
 	virtual ~CInterfaceResMgr();
 
-    LTBOOL               Init (ILTClient* pClientDE, CGameClientShell* pClientShell);
+    LTBOOL               Init (CLTClient* pClientDE, CGameClientShell* pClientShell);
 	void				Term();
 	HSURFACE			GetSharedSurface(char *lpszPath)	{ return m_InterfaceSurfMgr.GetSurface(lpszPath); }
 	void				FreeSharedSurface(char *lpszPath)	{ m_InterfaceSurfMgr.FreeSurface(lpszPath); }
@@ -80,6 +80,15 @@ public:
 	int					GetYOffset()						{return m_Offset.y;}
     LTFLOAT              GetXRatio()                         {return m_fXRatio;}
     LTFLOAT              GetYRatio()                         {return m_fYRatio;}
+    // Scales a 3D interface object's distance so it keeps a constant pixel size at any resolution
+    LTFLOAT              GetInterfaceZRatio()                {return m_fZRatio;}
+
+    // While a folder is up the interface draws at 640x480, and the engine scales it onto the island rectangle.
+    // Mouse coordinates arrive in screen space and go through ScreenToInterface first.
+    LTBOOL               IsUpscaled()                        {return m_bUpscaled;}
+    void                 SetUpscaleState(LTBOOL bOn)         {m_bUpscaled = bOn;}
+    const LTRect&        GetIslandRect()                     {return m_rcIsland;}
+    void                 ScreenToInterface(int &x, int &y);
 
     uint32              GetScreenWidth();
     uint32              GetScreenHeight();
@@ -131,6 +140,11 @@ protected:
     LTIntPt              m_Offset;
     LTFLOAT              m_fXRatio;
     LTFLOAT              m_fYRatio;
+    LTFLOAT              m_fZRatio;
+    LTBOOL               m_bUpscaled;
+    LTRect               m_rcIsland;
+    LTFLOAT              m_fIslandScaleX;
+    LTFLOAT              m_fIslandScaleY;
     uint32              m_dwScreenWidth;
     uint32              m_dwScreenHeight;
 

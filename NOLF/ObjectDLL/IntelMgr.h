@@ -59,9 +59,9 @@ class CIntelMgr : public CGameButeMgr
 		~CIntelMgr();
 
 		void		CacheAll();
-        void        Reload(ILTCSBase *pInterface) { Term(); m_buteMgr.Term(); Init(pInterface); }
+        void        Reload(CLTCSBase *pInterface) { Term(); m_buteMgr.Term(); Init(pInterface); }
 
-        LTBOOL      Init(ILTCSBase *pInterface, const char* szAttributeFile=INTELMGR_DEFAULT_FILE);
+        LTBOOL      Init(CLTCSBase *pInterface, const char* szAttributeFile=INTELMGR_DEFAULT_FILE);
 		void		Term();
 
         INTEL*      GetIntel(uint32 nId);

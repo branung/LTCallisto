@@ -25,7 +25,7 @@ class CBasePolyDrawFX : public CSpecialFX
 {
 	public :
 
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
         void DrawAll(ILTCustomDraw *pDraw);
 
 		~CBasePolyDrawFX()

@@ -1,7 +1,7 @@
 #ifndef __GameSettings_H
 #define __GameSettings_H
 
-#include "clientutilities.h"
+#include "ClientUtilities.h"
 
 // Values for 3 position options..
 
@@ -26,7 +26,7 @@ public:
 	CGameSettings();
 	~CGameSettings()	{}
 
-    LTBOOL       Init (ILTClient* pClientDE, CGameClientShell* pClientShell);
+    LTBOOL       Init (CLTClient* pClientDE, CGameClientShell* pClientShell);
 
     LTBOOL       GetBoolVar(char *pVar);
     void        SetBoolVar(char *pVar, LTBOOL bVal);
@@ -105,7 +105,7 @@ public:
 
 private:
 
-    ILTClient*          m_pClientDE;
+    CLTClient*          m_pClientDE;
 	CGameClientShell*	m_pClientShell;
 	RMode				CurrentRenderer;
 

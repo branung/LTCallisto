@@ -30,7 +30,7 @@ class CGlobalMgr
 		CGlobalMgr() {}
 		virtual ~CGlobalMgr();
 
-        LTBOOL Init(ILTCSBase *pInterface);
+        LTBOOL Init(CLTCSBase *pInterface);
 
 		CFXButeMgr		m_FXButeMgr;		// Same as g_pFXButeMgr
 		CDebrisMgr		m_DebrisMgr;		// Same as g_pDebrisMgr

@@ -16,7 +16,7 @@
 #include "ltengineobjects.h"
 #include "iobjectplugin.h"
 
-class GameBase : public BaseClass
+class GameBase : public LT2BaseClass
 {
 	public :
 

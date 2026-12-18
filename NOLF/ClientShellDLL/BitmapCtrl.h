@@ -9,7 +9,7 @@
 #pragma once
 #endif // _MSC_VER > 1000
 
-#include "LTGUIMgr.h"
+#include "ltguimgr.h"
 #include "stdlith.h"
 
 class CBitmapCtrl : public CLTGUICtrl
@@ -17,7 +17,7 @@ class CBitmapCtrl : public CLTGUICtrl
 public:
 	CBitmapCtrl();
 	virtual ~CBitmapCtrl();
-    LTBOOL   Create(ILTClient *pClientDE, char *lpszNormalBmp,char *lpszSelectedBmp = NULL,char *lpszDisabledBmp = NULL,
+    LTBOOL   Create(CLTClient *pClientDE, char *lpszNormalBmp,char *lpszSelectedBmp = NULL,char *lpszDisabledBmp = NULL,
                         CLTGUICommandHandler *pCommandHandler = LTNULL, uint32 dwCommandID = LTNULL, uint32 dwParam1 = 0, uint32 dwParam2 = 0);
 
 

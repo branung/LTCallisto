@@ -19,13 +19,13 @@ class CAmmoData
 	 CAmmoData() {m_nID = WMGR_INVALID_ID; m_nCount = 0;}
 	virtual ~CAmmoData() {}
 
-    inline void WriteToMessage(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+    inline void WriteToMessage(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 	{
         pInterface->WriteToMessageFloat(hWrite, (LTFLOAT)m_nID);
         pInterface->WriteToMessageFloat(hWrite, (LTFLOAT)m_nCount);
 	}
 
-    inline void ReadFromMessage(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+    inline void ReadFromMessage(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 	{
         m_nID    = (int) pInterface->ReadFromMessageFloat(hRead);
         m_nCount = (int) pInterface->ReadFromMessageFloat(hRead);
@@ -42,12 +42,12 @@ class CWeaponData
 	CWeaponData() {m_nID = WMGR_INVALID_ID;}
 	virtual ~CWeaponData() {}
 
-    inline void WriteToMessage(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+    inline void WriteToMessage(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 	{
         pInterface->WriteToMessageFloat(hWrite, (LTFLOAT)m_nID);
 	}
 
-    inline void ReadFromMessage(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+    inline void ReadFromMessage(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 	{
         m_nID = (int) pInterface->ReadFromMessageFloat(hRead);
 	}
@@ -62,12 +62,12 @@ class CModData
 	CModData() {m_nID = WMGR_INVALID_ID;}
 	virtual ~CModData() {}
 
-    inline void WriteToMessage(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+    inline void WriteToMessage(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 	{
         pInterface->WriteToMessageFloat(hWrite, (LTFLOAT)m_nID);
 	}
 
-    inline void ReadFromMessage(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+    inline void ReadFromMessage(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 	{
         m_nID = (int) pInterface->ReadFromMessageFloat(hRead);
 	}
@@ -82,12 +82,12 @@ class CGearData
 	CGearData() {m_nID = WMGR_INVALID_ID;}
 	virtual ~CGearData() {}
 
-    inline void WriteToMessage(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+    inline void WriteToMessage(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 	{
         pInterface->WriteToMessageFloat(hWrite, (LTFLOAT)m_nID);
 	}
 
-    inline void ReadFromMessage(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+    inline void ReadFromMessage(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 	{
         m_nID       = (int) pInterface->ReadFromMessageFloat(hRead);
 	}
@@ -101,8 +101,8 @@ public:
 	CMissionData();
 	virtual ~CMissionData();
 
-    void        WriteToMessage(ILTCSBase *pInterface, HMESSAGEWRITE hMessage);
-    void        ReadFromMessage(ILTCSBase *pInterface, HMESSAGEREAD hMessage);
+    void        WriteToMessage(CLTCSBase *pInterface, HMESSAGEWRITE hMessage);
+    void        ReadFromMessage(CLTCSBase *pInterface, HMESSAGEREAD hMessage);
 
 	void		NewMission(int mission);
 	int			GetMissionNum()	const {return m_nMission;}

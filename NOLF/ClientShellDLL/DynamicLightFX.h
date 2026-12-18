@@ -64,7 +64,7 @@ class CDynamicLightFX : public CSpecialFX
 			m_fStartTime	= 0.0f;
 		}
 
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
         virtual LTBOOL Update();
 

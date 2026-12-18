@@ -292,10 +292,10 @@ class CMissionMgr : public CGameButeMgr
 		CMissionMgr();
 		~CMissionMgr();
 
-        LTBOOL           Init(ILTCSBase *pInterface, const char* szAttributeFile=MISSION_DEFAULT_FILE);
+        LTBOOL           Init(CLTCSBase *pInterface, const char* szAttributeFile=MISSION_DEFAULT_FILE);
 		void			Term();
 
-        void            Reload(ILTCSBase *pInterface) { Term(); Init(pInterface); }
+        void            Reload(CLTCSBase *pInterface) { Term(); Init(pInterface); }
 
 		int				GetNumMissions() const { return m_MissionList.GetLength(); }
 		MISSION*		GetMission(int nMissionId);

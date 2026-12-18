@@ -27,7 +27,7 @@ class CServerSoundMgr : public CGameSoundMgr
 		CServerSoundMgr();
 		~CServerSoundMgr();
 
-        LTBOOL      Init(ILTCSBase *pInterface, const char* szAttributeFile=SSNDMGR_DEFAULT_FILE);
+        LTBOOL      Init(CLTCSBase *pInterface, const char* szAttributeFile=SSNDMGR_DEFAULT_FILE);
 		void		Term();
 
 		void		CacheSounds(const char* pTag, const char* pAttributeBase);

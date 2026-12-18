@@ -59,7 +59,7 @@ class CDestructibleModel : public CDestructible
 		CDestructibleModel();
 		virtual ~CDestructibleModel();
 
-        void        DoExplosion(char* pTargetName=LTNULL);
+        void        DoExplosion(const char * pTargetName=LTNULL);
 
         uint8       m_nDebrisId;
 

@@ -24,7 +24,7 @@
 #include "FolderMgr.h"
 #include "LayoutMgr.h"
 #include "ServerOptionMgr.h"
-#include "LTWnd.h"
+#include "LtWnd.h"
 #include "LTDialogueWnd.h"
 #include "LTMenuWnd.h"
 #include "MissionData.h"
@@ -379,7 +379,7 @@ class CInterfaceMgr
 		HSURFACE	m_hGamePausedSurface;		// "Game Paused" message
 
         LTRect      m_rcMenuRestoreCamera;      // Camera rect to restore after leaving menus
-        LTBOOL      m_bMenuRectRestore;         // Was the camera rect full-screen before going to the menus?
+        bool        m_bMenuRectRestore;         // Was the camera rect full-screen before going to the menus?
 
 		LTBOOL		m_bUseInterfaceCamera;
 

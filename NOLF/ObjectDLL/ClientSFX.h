@@ -14,7 +14,7 @@
 #include "ltengineobjects.h"
 
 
-class CClientSFX : public BaseClass
+class CClientSFX : public LT2BaseClass
 {
 	public :
 

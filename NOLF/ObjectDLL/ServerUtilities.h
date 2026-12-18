@@ -42,8 +42,10 @@
 #define SAVE_HSTRING(variable)  g_pLTServer->WriteToMessageHString(hWrite, variable);
 #define LOAD_HSTRING(variable)  variable = g_pLTServer->ReadFromMessageHString(hRead);
 #define SAVE_RANGE(variable) g_pLTServer->WriteToMessageFloat(hWrite, (float)variable.GetMin()); g_pLTServer->WriteToMessageFloat(hWrite, (float)variable.GetMax());
-#define LOAD_RANGE(variable) variable.Set(g_pLTServer->ReadFromMessageFloat(hRead), g_pLTServer->ReadFromMessageFloat(hRead));
-#define LOAD_RANGE_CAST(variable, type) variable.Set((type)g_pLTServer->ReadFromMessageFloat(hRead), (type)g_pLTServer->ReadFromMessageFloat(hRead));
+// LOAD_RANGE reads its two floats in VC6's right to left order, so the saved min becomes the max.
+// Each read is its own statement so every compiler keeps that order.
+#define LOAD_RANGE(variable) { const float fRangeRead1_ = g_pLTServer->ReadFromMessageFloat(hRead); const float fRangeRead2_ = g_pLTServer->ReadFromMessageFloat(hRead); variable.Set(fRangeRead2_, fRangeRead1_); }
+#define LOAD_RANGE_CAST(variable, type) { const float fRangeRead1_ = g_pLTServer->ReadFromMessageFloat(hRead); const float fRangeRead2_ = g_pLTServer->ReadFromMessageFloat(hRead); variable.Set((type)fRangeRead2_, (type)fRangeRead1_); }
 
 // FindNamedObject will return LT_OK if exactly one object of that name is found,
 // LT_NOTFOUND if no objects of that name are found, or LT_ERROR if more than one

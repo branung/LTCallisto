@@ -13,7 +13,7 @@
 #define _LTTEXTWND_H_
 
 // Includes
-#include "LTWnd.h"
+#include "LtWnd.h"
 #include "LithFontDefs.h"
 
 class CLTGUIFont;

@@ -66,7 +66,7 @@ class CSoundFX : public CSpecialFX
 		void Play();
 
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
         virtual LTBOOL Update();
 
 		inline void	Stop() 

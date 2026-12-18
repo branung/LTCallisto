@@ -25,10 +25,10 @@ class CPropDef
 		enum	PropType { PT_UNKNOWN_TYPE, PT_FLOAT_TYPE, PT_DWORD_TYPE, PT_BYTE_TYPE, PT_BOOL_TYPE, PT_VECTOR_TYPE };
 
         LTBOOL   Init(char* pName, PropType eType, void* pAddress);
-		char*	GetPropName();
+		const char*	GetPropName();
         LTBOOL   GetStringValue(CString & str);
 
-        LTBOOL   SetValue(char* pPropName, char* pValue);
+        LTBOOL   SetValue(const char* pPropName, const char* pValue);
 
 	private :
 
@@ -44,7 +44,7 @@ class CPropDef
 };
 
 
-class CEditable : public IAggregate
+class CEditable : public LT2Aggregate
 {
 	public :
 
@@ -62,7 +62,7 @@ class CEditable : public IAggregate
         uint32 ObjectMessageFn(LPBASECLASS pObject, HOBJECT hSender, uint32 messageID, HMESSAGEREAD hRead);
 
 		void	TriggerMsg(LPBASECLASS pObject, HOBJECT hSender, const char* szMsg);
-		void	EditProperty(LPBASECLASS pObject, char* pPropName, char* pPropValue);
+		void	EditProperty(LPBASECLASS pObject, const char * pPropName, const char * pPropValue);
 		void	ListProperties(LPBASECLASS pObject);
 
 	private :

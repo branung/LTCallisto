@@ -86,12 +86,21 @@ public:
 	void				SendTo(const void *pData, unsigned long len, const char *sAddr, unsigned long port);
 };
 
-class CGameServerShell : public IServerShell
+// LT2ServerShell maps LT2's shell callbacks onto Jupiter's IServerShell
+class CGameServerShell : public LT2ServerShell
 {
 	public :
 
-        CGameServerShell(ILTServer *pServerDE);
+        // Supplies IBase::_InterfaceImplementation, which the module system uses to name this class
+        declare_interface(CGameServerShell);
+
+        CGameServerShell();
 		~CGameServerShell();
+
+        // The shell is a static object, so its constructor runs before the engine sets g_pLTServer.
+        // Setup that uses g_pLTServer belongs in OnServerInitialized.
+        LTRESULT OnServerInitialized();
+        void     OnServerTerm();
 
 		void	ExitLevel(LTBOOL bSendMsgToClient=LTTRUE);
 
@@ -271,7 +280,7 @@ class CGameServerShell : public IServerShell
 		void FirstUpdate();
 		void UpdateTimeOfDay(LTFLOAT timeElapsed);
 
-        LTRESULT SwitchToWorld(char *pWorldName, char *pNextWorldName);
+        LTRESULT SwitchToWorld(const char *pWorldName, char *pNextWorldName);
 		void StartNextMultiplayerLevel();
         void ReportError(HCLIENT hClient, uint8 nErrorType);
 

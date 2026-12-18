@@ -24,7 +24,7 @@ public:
 	CDamageFXMgr();
 	~CDamageFXMgr();
 
-    LTBOOL       Init(ILTCSBase *pInterface, const char* szAttributeFile=DM_DEFAULT_FILE);
+    LTBOOL       Init(CLTCSBase *pInterface, const char* szAttributeFile=DM_DEFAULT_FILE);
 
     LTBOOL       WriteFile() { return m_buteMgr.Save(); }
 	void		Reload()    { m_buteMgr.Parse(m_strAttributeFile); }

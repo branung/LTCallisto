@@ -86,7 +86,7 @@ struct DTINFO
 //
 // ----------------------------------------------------------------------- //
 
-inline LTBOOL SpecificObjectFilterFn(HOBJECT hObj, void *pUserData)
+inline bool SpecificObjectFilterFn(HOBJECT hObj, void *pUserData)
 {
     if (!hObj) return LTFALSE;
 

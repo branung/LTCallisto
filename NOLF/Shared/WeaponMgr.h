@@ -16,7 +16,7 @@
 #include "GameButeMgr.h"
 #include "ltbasetypes.h"
 #include "DamageTypes.h"
-#include "CommandIds.h"
+#include "CommandIDs.h"
 #include "TemplateList.h"
 #include "FXButeMgr.h"
 
@@ -362,7 +362,7 @@ class CWeaponMgr : public CGameButeMgr
         void        ReadWeapon(char* szString, uint8 & nWeaponId, uint8 & nAmmoId);
 #endif // _CLIENTBUILD
 
-        LTBOOL      Init(ILTCSBase *pInterface, const char* szAttributeFile=WEAPON_DEFAULT_FILE);
+        LTBOOL      Init(CLTCSBase *pInterface, const char* szAttributeFile=WEAPON_DEFAULT_FILE);
 		void		Term();
 
 		void		CacheAll();
@@ -370,8 +370,8 @@ class CWeaponMgr : public CGameButeMgr
 
 		void		CalculateWeaponPath(WeaponPath & wp);
 
-        LTBOOL      WriteFile(ILTCSBase *pInterface);
-        void        Reload(ILTCSBase *pInterface);
+        LTBOOL      WriteFile(CLTCSBase *pInterface);
+        void        Reload(CLTCSBase *pInterface);
 
 		int			GetNumWeapons()		const { return m_WeaponList.GetLength(); }
 		int			GetNumAmmoTypes()	const { return m_AmmoList.GetLength();; }
@@ -391,7 +391,7 @@ class CWeaponMgr : public CGameButeMgr
 		int			GetLastWeaponCommandId();
 
 		WEAPON*		GetWeapon(int nWeaponId);
-		WEAPON*		GetWeapon(char* pWeaponName);
+		WEAPON*		GetWeapon(const char* pWeaponName);
 
 		AMMO*		GetAmmo(int nAmmoId);
 		AMMO*		GetAmmo(char* pAmmoName);
@@ -544,7 +544,11 @@ class CWeaponMgrPlugin : public IObjectPlugin
 		CFXButeMgrPlugin	m_FXButeMgrPlugin;
 
         static LTBOOL            sm_bInitted;
+#ifndef DH_BUTEMGR
 		static CWeaponMgr		sm_ButeMgr;
+#else
+		// Abstract under Die Hard's CGameButeMgr. Die Hard uses no plugin.
+#endif
 };
 
 #endif // _CLIENTBUILD

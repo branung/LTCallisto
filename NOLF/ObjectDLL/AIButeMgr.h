@@ -6,7 +6,7 @@
 #include "GameButeMgr.h"
 #include "ltbasetypes.h"
 #include "DamageTypes.h"
-#include "CommandIds.h"
+#include "CommandIDs.h"
 #include "CharacterAlignment.h"
 #include "AIUtils.h"
 
@@ -180,7 +180,7 @@ class CAIButeMgr : public CGameButeMgr
 		CAIButeMgr();
 		~CAIButeMgr();
 
-        LTBOOL       Init(ILTCSBase *pInterface, const char* szAttributeFile = "Attributes\\AIButes.txt");
+        LTBOOL       Init(CLTCSBase *pInterface, const char* szAttributeFile = "Attributes\\AIButes.txt");
 		void		Term();
 
 		// Templates

@@ -27,7 +27,7 @@ class CClientButeMgr : public CGameButeMgr
 		CClientButeMgr();
 		~CClientButeMgr();
 
-        LTBOOL       Init(ILTCSBase *pInterface, const char* szAttributeFile=CBMGR_DEFAULT_FILE);
+        LTBOOL       Init(CLTCSBase *pInterface, const char* szAttributeFile=CBMGR_DEFAULT_FILE);
 		void		Term();
 
         LTBOOL       WriteFile() { return m_buteMgr.Save(); }

@@ -16,7 +16,7 @@
 #include "Globals.h"
 #include "SharedBaseFXStructs.h"
 #include "ModelButeMgr.h"
-#include "SFXMsgIDs.h"
+#include "SFXMsgIds.h"
 #include "SharedMovement.h"
 #include "CharacterAlignment.h"
 
@@ -52,8 +52,8 @@ struct CHARCREATESTRUCT : public SFXCREATESTRUCT
 	void SetChatting(LTBOOL bChatting) { if ( bChatting ) byFXFlags |= eChat; else byFXFlags &= ~eChat; }
 	inline LTBOOL IsChatting() const { return byFXFlags & eChat ? LTTRUE : LTFALSE; }
 
-    virtual void Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    virtual void Read(ILTCSBase *pInterface, HMESSAGEREAD hRead);
+    virtual void Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    virtual void Read(CLTCSBase *pInterface, HMESSAGEREAD hRead);
 
     LTBOOL          bIsPlayer;
     uint8           byFXFlags;
@@ -95,8 +95,8 @@ struct BODYCREATESTRUCT : public SFXCREATESTRUCT
 {
 	BODYCREATESTRUCT();
 
-    virtual void Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    virtual void Read(ILTCSBase *pInterface, HMESSAGEREAD hRead);
+    virtual void Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    virtual void Read(CLTCSBase *pInterface, HMESSAGEREAD hRead);
 
 //	ModelId			eModelId;
 //	ModelSkeleton	eModelSkeleton;
@@ -155,8 +155,8 @@ struct STEAMCREATESTRUCT : public SFXCREATESTRUCT
 	STEAMCREATESTRUCT();
 	~STEAMCREATESTRUCT();
 
-    virtual void Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    virtual void Read(ILTCSBase *pInterface, HMESSAGEREAD hRead);
+    virtual void Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    virtual void Read(CLTCSBase *pInterface, HMESSAGEREAD hRead);
 
 	// Server-side only...
 
@@ -215,8 +215,8 @@ struct EXPLOSIONCREATESTRUCT : public SFXCREATESTRUCT
 {
 	EXPLOSIONCREATESTRUCT();
 
-    virtual void Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    virtual void Read(ILTCSBase *pInterface, HMESSAGEREAD hRead);
+    virtual void Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    virtual void Read(CLTCSBase *pInterface, HMESSAGEREAD hRead);
 
     uint8       nImpactFX;
     LTFLOAT      fDamageRadius;
@@ -245,8 +245,8 @@ struct SPRINKLETYPECREATESTRUCT
     SPRINKLETYPECREATESTRUCT();
 	~SPRINKLETYPECREATESTRUCT();
 
-    virtual void Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    virtual void Read(ILTCSBase *pInterface, HMESSAGEREAD hRead);
+    virtual void Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    virtual void Read(CLTCSBase *pInterface, HMESSAGEREAD hRead);
 
     HSTRING      m_hFilename;
     HSTRING      m_hSkinName;
@@ -286,8 +286,8 @@ struct SPRINKLESCREATESTRUCT : public SFXCREATESTRUCT
 {
     SPRINKLESCREATESTRUCT();
 
-    virtual void Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    virtual void Read(ILTCSBase *pInterface, HMESSAGEREAD hRead);
+    virtual void Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    virtual void Read(CLTCSBase *pInterface, HMESSAGEREAD hRead);
 
     uint32                      m_nTypes;
 	SPRINKLETYPECREATESTRUCT	m_Types[MAX_SPRINKLE_TYPES];
@@ -312,8 +312,8 @@ struct LTCREATESTRUCT : public SFXCREATESTRUCT
 	LTCREATESTRUCT();
 	~LTCREATESTRUCT();
 
-    virtual void Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    virtual void Read(ILTCSBase *pInterface, HMESSAGEREAD hRead);
+    virtual void Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    virtual void Read(CLTCSBase *pInterface, HMESSAGEREAD hRead);
 
     LTVector     vColor;
     LTVector     vDims;
@@ -345,8 +345,8 @@ struct MINECREATESTRUCT : public SFXCREATESTRUCT
 {
 	MINECREATESTRUCT();
 
-    virtual void Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    virtual void Read(ILTCSBase *pInterface, HMESSAGEREAD hRead);
+    virtual void Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    virtual void Read(CLTCSBase *pInterface, HMESSAGEREAD hRead);
 
     LTFLOAT  fMinRadius;
     LTFLOAT  fMaxRadius;
@@ -371,8 +371,8 @@ struct PVCREATESTRUCT : public SFXCREATESTRUCT
 {
 	PVCREATESTRUCT();
 
-    virtual void Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    virtual void Read(ILTCSBase *pInterface, HMESSAGEREAD hRead);
+    virtual void Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    virtual void Read(CLTCSBase *pInterface, HMESSAGEREAD hRead);
 
 	PlayerPhysicsModel	ePhysicsModel;
 };
@@ -403,8 +403,8 @@ struct OBJSPRITECREATESTRUCT : public SFXCREATESTRUCT
 	OBJSPRITECREATESTRUCT();
 	~OBJSPRITECREATESTRUCT();
 
-    virtual void Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    virtual void Read(ILTCSBase *pInterface, HMESSAGEREAD hRead);
+    virtual void Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    virtual void Read(CLTCSBase *pInterface, HMESSAGEREAD hRead);
 
 	// Server-side only...
 

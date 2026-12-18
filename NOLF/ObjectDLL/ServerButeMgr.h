@@ -25,7 +25,7 @@ class CServerButeMgr : public CGameButeMgr
 		CServerButeMgr();
 		~CServerButeMgr();
 
-        LTBOOL       Init(ILTCSBase *pInterface, const char* szAttributeFile="Attributes\\ServerButes.txt");
+        LTBOOL       Init(CLTCSBase *pInterface, const char* szAttributeFile="Attributes\\ServerButes.txt");
 		void		Term();
 
         LTBOOL       WriteFile() { return m_buteMgr.Save(); }

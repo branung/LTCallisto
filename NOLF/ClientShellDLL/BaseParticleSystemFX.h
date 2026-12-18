@@ -82,11 +82,11 @@ class CBaseParticleSystemFX : public CSpecialFX
 
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
         virtual LTBOOL Update();
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
 
 	protected :
 
-		char*		m_pTextureName;			// Name of the particle texture
+		const char*	m_pTextureName;			// Name of the particle texture
         LTFLOAT      m_fGravity;             // Gravity of particle system
         LTFLOAT      m_fRadius;              // Radius of particle system
         uint32      m_dwFlags;              // Particle system setup flags

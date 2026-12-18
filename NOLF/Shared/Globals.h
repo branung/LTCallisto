@@ -62,17 +62,8 @@ inline T MaxAbs( T a, T b)
     return (T)fabs(a) > (T)fabs(b) ? a : b;
 }
 
-template< class T >
-inline T Min( T a, T b)
-{
-    return a < b ? a : b;
-}
-
-template< class T >
-inline T Max( T a, T b)
-{
-    return a > b ? a : b;
-}
+// Min and Max are Jupiter's, because a second pair would make every call ambiguous
+#include "physics/math_phys.h"
 
 template< class T >
 inline T Clamp( T val, T min, T max )

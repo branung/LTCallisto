@@ -27,7 +27,7 @@ class CClientSoundMgr : public CGameSoundMgr
 		CClientSoundMgr();
 		~CClientSoundMgr();
 
-        virtual LTBOOL	Init(ILTCSBase *pInterface, const char* szAttributeFile=CSNDMGR_DEFAULT_FILE);
+        virtual LTBOOL	Init(CLTCSBase *pInterface, const char* szAttributeFile=CSNDMGR_DEFAULT_FILE);
 		virtual void	Term();
 
         HLTSOUND	PlaySoundLocal(char *pName, SoundPriority ePriority,

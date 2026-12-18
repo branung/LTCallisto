@@ -116,6 +116,12 @@ int GetCommandKey(int nActionCode);
 //get the name of the key bound to an action, "" if no binding can be found.
 void GetCommandKeyStr(int nActionCode, char *pBuf, int nBufLen);
 
+#ifdef _WIN32
 #define IsKeyDown(key)		(GetAsyncKeyState(key) & 0x80000000)
+#else
+// Off Windows, ClientKeyDown answers from SDL for the same Windows virtual key code
+#include "KeyState.h"
+#define IsKeyDown(key)		(ClientKeyDown(key))
+#endif
 
 #endif // __CLIENT_UTILITIES_H__

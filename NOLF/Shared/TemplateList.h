@@ -19,7 +19,7 @@
 #define __TEMPLATE_LIST_H__
 
 #include "ltlink.h"
-#include "globals.h"
+#include "Globals.h"
 #include "BankedList.h"
 
 enum TListItemType { TLIT_FIRST=0, TLIT_NEXT, TLIT_CURRENT, TLIT_LAST };
@@ -38,8 +38,8 @@ class CTList
 		CTList();
 		~CTList();
 
-        void Save(ILTCSBase *pInterface, HMESSAGEWRITE hWrite, SaveDataFn saveFn);
-        void Load(ILTCSBase *pInterface, HMESSAGEREAD hRead, LoadDataFn loadFn);
+        void Save(CLTCSBase *pInterface, HMESSAGEWRITE hWrite, SaveDataFn saveFn);
+        void Load(CLTCSBase *pInterface, HMESSAGEREAD hRead, LoadDataFn loadFn);
 
         LTBOOL   Init(LTBOOL bManageData=LTFALSE);
 		void	Add(T);
@@ -268,7 +268,7 @@ T* CTList<T>::GetItem(TListItemType et)
 }
 
 template <class T>
-void CTList<T>::Save(ILTCSBase *pInterface, HMESSAGEWRITE hWrite, SaveDataFn saveFn)
+void CTList<T>::Save(CLTCSBase *pInterface, HMESSAGEWRITE hWrite, SaveDataFn saveFn)
 {
 	if (!hWrite  || !saveFn) return;
 
@@ -286,7 +286,7 @@ void CTList<T>::Save(ILTCSBase *pInterface, HMESSAGEWRITE hWrite, SaveDataFn sav
 
 
 template <class T>
-void CTList<T>::Load(ILTCSBase *pInterface, HMESSAGEREAD hRead, LoadDataFn loadFn)
+void CTList<T>::Load(CLTCSBase *pInterface, HMESSAGEREAD hRead, LoadDataFn loadFn)
 {
 	if (!hRead || !loadFn) return;
 

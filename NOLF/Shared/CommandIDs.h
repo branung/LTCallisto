@@ -74,4 +74,13 @@
 #define COMMAND_ID_UNASSIGNED		99	// always leave this unassigned - used in input code
 
 
+// Jupiter's server cannot ask which commands a client holds, so the client sends them with its position.
+// Bit N is command N, which covers every command the server polls.
+
+#define PLAYER_CMD_FIRST	COMMAND_ID_FORWARD		// 0
+#define PLAYER_CMD_LAST		COMMAND_ID_LOOKDOWN		// 17
+
+#define PLAYER_CMD_BIT(id)	(((uint32)1) << (id))
+
+
 #endif // __COMMAND_IDS_H__

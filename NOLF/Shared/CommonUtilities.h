@@ -31,10 +31,10 @@
 // Externs
 
 extern ILTMath*  g_pMathLT;
-extern ILTModel* g_pModelLT;
+extern CLTModel* g_pModelLT;
 extern ILTTransform* g_pTransLT;
 extern ILTPhysics* g_pPhysicsLT;
-extern ILTCSBase* g_pBaseLT;
+extern CLTCSBase* g_pBaseLT;
 
 inline LTBOOL IsMainWorld(HOBJECT hObj)
 {
@@ -66,7 +66,7 @@ float WaveFn_SlowOn(float val);
 WaveFn GetWaveFn(WaveType type);
 
 // Should be used by objects allowing the wave type to be specified.
-WaveType ParseWaveType(char *pStr);
+WaveType ParseWaveType(const char *pStr);
 
 
 uint16 Color255VectorToWord( LTVector *pVal );
@@ -83,16 +83,16 @@ uint8 CompressRotationByte(ILTCommon *pCommon, LTRotation *pRotation);
 void UncompressRotationByte(ILTCommon *pCommon, uint8 rot, LTRotation *pRotation);
 
 #ifdef _CLIENTBUILD
-#include "..\ClientShellDLL\ClientUtilities.h"
-#include "..\ClientShellDLL\GameClientShell.h"
+#include "../ClientShellDLL/ClientUtilities.h"
+#include "../ClientShellDLL/GameClientShell.h"
 extern CGameClientShell* g_pGameClientShell;
 #else
-#include "..\ObjectDLL\ServerUtilities.h"
-#include "..\ObjectDLL\GameServerShell.h"
+#include "../ObjectDLL/ServerUtilities.h"
+#include "../ObjectDLL/GameServerShell.h"
 extern CGameServerShell* g_pGameServerShell;
 #endif
 
-inline LTBOOL ObjListFilterFn(HOBJECT hTest, void *pUserData)
+inline bool ObjListFilterFn(HOBJECT hTest, void *pUserData)
 {
 	// Filters out objects for a raycast.  pUserData is a list of HOBJECTS terminated
 	// with a NULL HOBJECT.

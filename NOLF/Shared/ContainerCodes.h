@@ -49,7 +49,7 @@ enum ContainerCode {
 #define	WFLAG_SNOW			(WFLAG_LIGHT_SNOW | WFLAG_NORMAL_SNOW | WFLAG_HEAVY_SNOW)
 
 
-inline ContainerCode GetContainerCode(ILTCSBase *pInterface, LTVector vPos)
+inline ContainerCode GetContainerCode(CLTCSBase *pInterface, LTVector vPos)
 {
 	ContainerCode eContainerCode = CC_NO_CONTAINER;
 

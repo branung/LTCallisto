@@ -78,7 +78,7 @@ class CModelButeMgr : public CGameButeMgr
 		CModelButeMgr();
 		~CModelButeMgr();
 
-        LTBOOL       Init(ILTCSBase *pInterface, const char* szAttributeFile=MBMGR_DEFAULT_FILE);
+        LTBOOL       Init(CLTCSBase *pInterface, const char* szAttributeFile=MBMGR_DEFAULT_FILE);
 		void		Term();
 
 		CButeMgr*	GetButeMgr() { return &m_buteMgr; }
@@ -143,7 +143,7 @@ class CModelButeMgr : public CGameButeMgr
         const LTVector&  GetNScriptPtRotOffset(ModelNScript eModelNScript, int nPt);
 
 #ifndef _CLIENTBUILD
-		ModelStyle		GetModelStyleFromProperty(char* pPropVal);
+		ModelStyle		GetModelStyleFromProperty(const char * pPropVal);
 #endif
 
 		// Files
@@ -370,7 +370,12 @@ class CModelButeMgrPlugin : public IObjectPlugin
 	protected :
 
         static LTBOOL            sm_bInitted;
+#ifndef DH_BUTEMGR
 		static CModelButeMgr	sm_ButeMgr;
+#else
+		// Abstract under Die Hard's CGameButeMgr, whose Init(const char*) is pure.
+		// Die Hard uses no plugin.
+#endif
 };
 
 #endif // _CLIENTBUILD

@@ -15,6 +15,12 @@
 
 #include "BaseFolder.h"
 
+// HANDLE comes from windows.h on Windows and from Sync.h elsewhere.
+// Off Windows its WaitForSingleObject returns without waiting, so the loading thread does not synchronize.
+#ifndef _WIN32
+#include "Sync.h"
+#endif
+
 class CLoadingScreen
 {
 // External functions

@@ -172,13 +172,13 @@ class CSurfaceMgr : public CGameButeMgr
 		~CSurfaceMgr();
 
 		void			CacheAll();
-        void            Reload(ILTCSBase *pInterface) { Term(); m_buteMgr.Term(); Init(pInterface); }
+        void            Reload(CLTCSBase *pInterface) { Term(); m_buteMgr.Term(); Init(pInterface); }
 
-        LTBOOL           Init(ILTCSBase *pInterface, const char* szAttributeFile=SRFMGR_DEFAULT_FILE);
+        LTBOOL           Init(CLTCSBase *pInterface, const char* szAttributeFile=SRFMGR_DEFAULT_FILE);
 		void			Term();
 
 		SURFACE*		GetSurface(SurfaceType eId);
-		SURFACE*		GetSurface(char* pName);
+		SURFACE*		GetSurface(const char* pName);
 
 		int				GetNumSurface() const { return m_SurfaceList.GetLength(); }
 

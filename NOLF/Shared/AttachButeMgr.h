@@ -16,7 +16,7 @@ class CAttachButeMgr : public CGameButeMgr
 		CAttachButeMgr();
 		~CAttachButeMgr();
 
-        LTBOOL       Init(ILTCSBase *pInterface, const char* szAttributeFile = "Attributes\\Attachments.txt");
+        LTBOOL       Init(CLTCSBase *pInterface, const char* szAttributeFile = "Attributes\\Attachments.txt");
 		void		Term();
 
 		// Attachments

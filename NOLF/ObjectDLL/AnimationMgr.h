@@ -7,6 +7,9 @@
 
 // CAnimationProp
 
+// CAnimationContext names CAnimationMgr before its class, and only MSVC finds it through the friend declaration
+class CAnimationMgr;
+
 class CAnimationProp
 {
 	public :

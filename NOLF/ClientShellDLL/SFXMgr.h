@@ -30,7 +30,7 @@ class CSFXMgr
         CSFXMgr()  {}
 		~CSFXMgr() {}
 
-        LTBOOL   Init(ILTClient* pClientDE);
+        LTBOOL   Init(CLTClient* pClientDE);
 
         CSpecialFX* FindSpecialFX(uint8 nType, HLOCALOBJ hObj);
 

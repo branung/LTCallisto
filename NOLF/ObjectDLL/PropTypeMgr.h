@@ -70,9 +70,9 @@ class CPropTypeMgr : public CGameButeMgr
 		~CPropTypeMgr();
 
 		void			CacheAll();
-        void            Reload(ILTCSBase *pInterface) { Term(); m_buteMgr.Term(); Init(pInterface); }
+        void            Reload(CLTCSBase *pInterface) { Term(); m_buteMgr.Term(); Init(pInterface); }
 
-        LTBOOL           Init(ILTCSBase *pInterface, const char* szAttributeFile=PTMGR_DEFAULT_FILE);
+        LTBOOL           Init(CLTCSBase *pInterface, const char* szAttributeFile=PTMGR_DEFAULT_FILE);
 		void			Term();
 
         PROPTYPE*       GetPropType(uint32 nId);

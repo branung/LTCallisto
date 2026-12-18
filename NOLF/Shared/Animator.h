@@ -51,7 +51,7 @@ class CAnimator
 
 		// Methods
 
-		virtual void Init(ILTCSBase *pInterface, HOBJECT hObject);
+		virtual void Init(CLTCSBase *pInterface, HOBJECT hObject);
 
 		// Updates
 
@@ -116,7 +116,7 @@ class CAnimator
 		AniTracker		m_eAniTrackerPitchUp;
 		AniTracker		m_eAniTrackerPitch;
 
-		ILTCSBase*		m_pInterface;
+		CLTCSBase*		m_pInterface;
 
 		LTBOOL			m_bHackToAvoidTheUsualOneFrameOffBullshit;
 		LTFLOAT			m_fPitchTarget;

@@ -25,7 +25,7 @@
 #include "ModelButeMgr.h"
 #include "SharedMovement.h"
 #include "Editable.h"
-#include "SFXMsgIDs.h"
+#include "SFXMsgIds.h"
 #include "SharedFXStructs.h"
 
 #define INVALID_ANI				((HMODELANIM)-1)
@@ -325,20 +325,20 @@ class CCharacter : public GameBase
         virtual LTBOOL  CanLipSync() { return LTTRUE; }
 		virtual LTBOOL	DoDialogueSubtitles() { return LTFALSE; }
 
-		virtual void    PlayDialogSound(char* pSound, CharacterSoundType eType=CST_DIALOG);
+		virtual void    PlayDialogSound(const char* pSound, CharacterSoundType eType=CST_DIALOG);
         LTBOOL          IsPlayingDialogSound() const { return (LTBOOL)!!m_hCurDlgSnd; }
         LTBOOL          IsPlayingDialogue() { return (m_bPlayingTextDialogue || IsPlayingDialogSound()); }
 
 		virtual void	KillDlgSnd();
 		void			KillDialogueSound() { KillDlgSnd(); }
 
-        LTBOOL          PlayDialogue(char *szDialogue, CinematicTrigger* pCinematic, BOOL bWindow = FALSE,
-                            BOOL bStayOpen = FALSE, const char *szCharOverride = NULL, char *szDecisions = NULL, unsigned char byMood=0);
-        LTBOOL          PlayDialogue(DWORD dwID, CinematicTrigger* pCinematic,  BOOL bWindow = FALSE, BOOL bStayOpen = FALSE,
-                            const char *szCharOverride = NULL, char *szDecisions = NULL, unsigned char byMood=0);
+        LTBOOL          PlayDialogue(const char *szDialogue, CinematicTrigger* pCinematic, BOOL bWindow = FALSE,
+                            BOOL bStayOpen = FALSE, const char *szCharOverride = NULL, const char *szDecisions = NULL, unsigned char byMood=0);
+        LTBOOL          PlayDialogue(uint32 dwID, CinematicTrigger* pCinematic,  BOOL bWindow = FALSE, BOOL bStayOpen = FALSE,
+                            const char *szCharOverride = NULL, const char *szDecisions = NULL, unsigned char byMood=0);
 
-        LTBOOL           DoDialogueWindow(CinematicTrigger* pCinematic,DWORD dwID, BOOL bStayOpen = FALSE,
-							const char *szCharOverride = NULL, char *szDecisions = NULL);
+        LTBOOL           DoDialogueWindow(CinematicTrigger* pCinematic,uint32 dwID, BOOL bStayOpen = FALSE,
+							const char *szCharOverride = NULL, const char *szDecisions = NULL);
 
         virtual void    StopDialogue(LTBOOL bCinematicDone = LTFALSE);
 
@@ -396,9 +396,9 @@ class CCharacter : public GameBase
 
         virtual LTBOOL   ProcessTriggerMsg(const char* pMsg);
 		virtual void	ProcessDamageMsg(HMESSAGEREAD hRead);
-        virtual LTBOOL   ProcessCommand(char** pTokens, int nArgs, char* pNextCommand);
+        virtual LTBOOL   ProcessCommand(const char** pTokens, int nArgs, const char* pNextCommand);
 
-        virtual void    PlaySound(char *pSoundName, LTFLOAT fRadius=BC_DEFAULT_SOUND_RADIUS, LTBOOL bAttached=LTTRUE);
+        virtual void    PlaySound(const char *pSoundName, LTFLOAT fRadius=BC_DEFAULT_SOUND_RADIUS, LTBOOL bAttached=LTTRUE);
 
         virtual LTVector HandHeldWeaponFirePos(CWeapon* pWeapon);
 

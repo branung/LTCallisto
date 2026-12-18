@@ -86,7 +86,7 @@ struct ObjectivesList
         return LTFALSE;
 	}
 
-    inline void Save(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+    inline void Save(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 	{
 		if (!hWrite) return;
 
@@ -98,7 +98,7 @@ struct ObjectivesList
 		}
 	}
 
-    inline void Load(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+    inline void Load(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 	{
 		if (!hRead) return;
 

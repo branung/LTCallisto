@@ -20,8 +20,8 @@ public:
 	// pFont		   - Font which is used to display text in the message box.
 	// hText		   - Text to be displayed in the message box
 	// pCommandHandler - Command handler which recieves a message when a key (call AddKey first) is pressed
-    LTBOOL       Create(ILTClient *pClientDE, HSURFACE hBack, CLTGUIFont *pFont, HSTRING hText=LTNULL, CLTGUICommandHandler *pCommandHandler=LTNULL);
-    LTBOOL       Create(ILTClient *pClientDE, char *lpszBackground, CLTGUIFont *pFont, HSTRING hText=LTNULL, CLTGUICommandHandler *pCommandHandler=LTNULL);
+    LTBOOL       Create(CLTClient *pClientDE, HSURFACE hBack, CLTGUIFont *pFont, HSTRING hText=LTNULL, CLTGUICommandHandler *pCommandHandler=LTNULL);
+    LTBOOL       Create(CLTClient *pClientDE, char *lpszBackground, CLTGUIFont *pFont, HSTRING hText=LTNULL, CLTGUICommandHandler *pCommandHandler=LTNULL);
 	void		Destroy();
 
 	// Render the message box.
@@ -88,7 +88,7 @@ protected:
 	int			GetButtonFromPoint(int x, int y);
 
 protected:
-    ILTClient                   *m_pClientDE;
+    CLTClient                   *m_pClientDE;
 
 	HSURFACE					m_hBackgroundSurf;	// Background surface
 	CLTGUIFont					*m_pFont;			// Font for rendering the text

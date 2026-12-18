@@ -26,13 +26,14 @@ struct SFXCREATESTRUCT
 
 	HOBJECT	hServerObj;
 
-    virtual void Write(ILTCSBase *pIface, HMESSAGEWRITE hMessage) {}
-    virtual void Read(ILTCSBase *pIface, HMESSAGEREAD hMessage) {}
+    virtual void Write(CLTCSBase *pIface, HMESSAGEWRITE hMessage) {}
+    virtual void Read(CLTCSBase *pIface, HMESSAGEREAD hMessage) {}
 
 	// Server-side only...
 #ifndef _CLIENTBUILD
-    virtual void Load(HMESSAGEREAD hRead)   { Read(g_pLTServer, hRead); }
-    virtual void Save(HMESSAGEWRITE hWrite) { Write(g_pLTServer, hWrite); }
+    // CLTServer does not convert to CLTCSBase, so LT2Compat_CSBase converts it
+    virtual void Load(HMESSAGEREAD hRead)   { Read(LT2Compat_CSBase(g_pLTServer), hRead); }
+    virtual void Save(HMESSAGEWRITE hWrite) { Write(LT2Compat_CSBase(g_pLTServer), hWrite); }
 	virtual	void ReadProps() {}
 #endif
 };

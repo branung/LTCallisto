@@ -48,7 +48,7 @@ class CSpecialFX
 			}
 		}
 
-        virtual LTBOOL CreateObject(ILTClient* pClientDE)
+        virtual LTBOOL CreateObject(CLTClient* pClientDE)
 		{
             if (!pClientDE) return LTFALSE;
 			m_pClientDE = pClientDE;
@@ -124,7 +124,7 @@ class CSpecialFX
 
 	protected :
 
-        ILTClient*  m_pClientDE;
+        CLTClient*  m_pClientDE;
 		HOBJECT		m_hObject;			// Special FX object
 		HOBJECT		m_hServerObject;	// Local handle to Server-side object
         LTVector     m_vLastServPos;     // Last position of the server object

@@ -81,9 +81,9 @@ class CDebrisMgr : public CGameButeMgr
 		~CDebrisMgr();
 
 		void			CacheAll();
-        void            Reload(ILTCSBase *pInterface) { Term(); m_buteMgr.Term(); Init(pInterface); }
+        void            Reload(CLTCSBase *pInterface) { Term(); m_buteMgr.Term(); Init(pInterface); }
 
-        LTBOOL           Init(ILTCSBase *pInterface, const char* szAttributeFile=DEBRISMGR_DEFAULT_FILE);
+        LTBOOL           Init(CLTCSBase *pInterface, const char* szAttributeFile=DEBRISMGR_DEFAULT_FILE);
 		void			Term();
 
         DEBRIS*         GetDebris(uint8 nId);
@@ -131,7 +131,11 @@ class CDebrisMgrPlugin : public IObjectPlugin
 
 	protected :
 
+#ifndef DH_BUTEMGR
 		static CDebrisMgr		sm_DebrisMgr;
+#else
+		// Abstract under Die Hard's CGameButeMgr. Die Hard uses no plugin.
+#endif
 };
 
 #endif // _CLIENTBUILD

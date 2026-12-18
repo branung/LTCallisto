@@ -24,18 +24,18 @@ class CObjEditMgr
         LTBOOL   Init();
 		void	ToggleEditMode();
 
-		void	HandleListCommands(int argc, char **argv);
-		void	HandleCommand(int argc, char **argv);
-		void	HandleTrigger(int argc, char **argv);
-		void	HandleEdit(int argc, char **argv);
-		void	HandleSelect(int argc, char **argv);
-		void	HandleList(int argc, char **argv);
+		void	HandleListCommands(int argc, const char **argv);
+		void	HandleCommand(int argc, const char **argv);
+		void	HandleTrigger(int argc, const char **argv);
+		void	HandleEdit(int argc, const char **argv);
+		void	HandleSelect(int argc, const char **argv);
+		void	HandleList(int argc, const char **argv);
 
 		void	HandleEditObjectInfo(HMESSAGEREAD hMessage);
 		void	OnKeyDown(int nKey);
 
         LTBOOL   IsEditMode()        const { return m_bEditMode; }
-		char*	GetCurObjectName()	const;
+		const char*	GetCurObjectName()	const;
 
 	protected :
 

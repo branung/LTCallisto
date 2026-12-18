@@ -9,7 +9,7 @@
 #pragma once
 #endif // _MSC_VER > 1000
 
-#include "LTGUIMgr.h"
+#include "ltguimgr.h"
 #include "BitmapCtrl.h"
 #include "GroupCtrl.h"
 #include "ListCtrl.h"

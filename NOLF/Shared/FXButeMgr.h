@@ -21,10 +21,10 @@
 #include "DebrisMgr.h"
 
 #ifdef  _CLIENTBUILD
-#include "..\ClientShellDLL\SpecialFX.h"
-#include "..\ClientShellDLL\BaseScaleFX.h"
-#include "..\ClientShellDLL\DynamicLightFX.h"
-#include "..\ClientShellDLL\SoundFX.h"
+#include "../ClientShellDLL/SpecialFX.h"
+#include "../ClientShellDLL/BaseScaleFX.h"
+#include "../ClientShellDLL/DynamicLightFX.h"
+#include "../ClientShellDLL/SoundFX.h"
 #endif
 
 class CFXButeMgr;
@@ -452,10 +452,10 @@ class CFXButeMgr : public CGameButeMgr
 		CFXButeMgr();
 		~CFXButeMgr();
 
-        LTBOOL           Init(ILTCSBase *pInterface, const char* szAttributeFile=FXBMGR_DEFAULT_FILE);
+        LTBOOL           Init(CLTCSBase *pInterface, const char* szAttributeFile=FXBMGR_DEFAULT_FILE);
 		void			Term();
 
-        void            Reload(ILTCSBase *pInterface);
+        void            Reload(CLTCSBase *pInterface);
 
 #if defined(_CLIENTBUILD)
         CSpecialFX* CreateScaleFX(CScaleFX* pScaleFX, LTVector vPos,
@@ -528,7 +528,7 @@ class CFXButeMgr : public CGameButeMgr
 #endif // _CLIENTBUILD
 
 		IMPACTFX*		GetImpactFX(int nImpactFXId);
-		IMPACTFX*		GetImpactFX(char* pName);
+		IMPACTFX*		GetImpactFX(const char* pName);
 
 		PROJECTILEFX*	GetProjectileFX(int nProjFXId);
 		PROJECTILEFX*	GetProjectileFX(char* pName);
@@ -586,7 +586,11 @@ class CFXButeMgrPlugin : public IObjectPlugin
 	protected :
 
 		CDebrisMgrPlugin		m_DebrisMgrPlugin;
+#ifndef DH_BUTEMGR
 		static CFXButeMgr		sm_FXButeMgr;
+#else
+		// Abstract under Die Hard's CGameButeMgr. Die Hard uses no plugin.
+#endif
 };
 
 #endif // _CLIENTBUILD

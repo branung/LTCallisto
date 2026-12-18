@@ -64,7 +64,7 @@ public:
 	BOOL	ShowPic(BOOL bShow = TRUE) { return(m_Pic.ShowWindow(bShow)); }
 	BOOL	SetPic(char *szBitmap);
 	void	SetText(const char *szString) { m_csText = szString; }
-	BOOL	DisplayText(char *szText, char *szAvatar, BOOL bStayOpen, char *szDecisions = NULL);
+	BOOL	DisplayText(const char *szText, char *szAvatar, BOOL bStayOpen, char *szDecisions = NULL);
 	BOOL	DisplayText(DWORD dwID, char *szAvatar, BOOL bStayOpen, char *szDecisions = NULL);
 	BOOL	DisplayTempText(char *szText);
 	BOOL	Skip();

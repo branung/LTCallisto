@@ -29,7 +29,7 @@ public:
 	// pFont		- Font to use for this string.
 	// pMessageCtrl - control which receives messages when the "enter" key is pressed.
 	// dwWidth		- Width to format the text. 0 indicate not formatting
-    LTBOOL           Create ( ILTClient *pClientDE, uint32 dwCommandID, HSTRING hText, CLTGUIFont *pFont,
+    LTBOOL           Create ( CLTClient *pClientDE, uint32 dwCommandID, HSTRING hText, CLTGUIFont *pFont,
                              CLTGUICommandHandler *pCommandHandler, uint32 dwWidth = 0,  uint32 dwHeight = 0,
                              uint32 dwParam1 = 0, uint32 dwParam2 = 0);
 

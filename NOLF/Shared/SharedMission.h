@@ -25,8 +25,8 @@ struct PLAYERRANK
 	PLAYERRANK();
 
 	void	Reset();
-    void    Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    void    Read(ILTCSBase *pInterface, HMESSAGEREAD hRead);
+    void    Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    void    Read(CLTCSBase *pInterface, HMESSAGEREAD hRead);
 	void	WriteRankData(CButeMgr & buteMgr);
 	void	ReadRankData(CButeMgr & buteMgr);
 	void	ClearRankData(CButeMgr & buteMgr);
@@ -70,10 +70,10 @@ struct MISSIONSUMMARY
     LTBOOL   Init(CButeMgr & buteMgr, char* aTagName, MISSION* pMission);
 	void	WriteGlobalData(CButeMgr & buteMgr, char* aTagName);
 	void	ClearGlobalData(CButeMgr & buteMgr, char* aTagName);
-    void    WriteInstantData(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    void    ReadInstantData(ILTCSBase *pInterface, HMESSAGEREAD hRead);
-    void    WriteClientData(ILTCSBase *pInterface, HMESSAGEWRITE hWrite);
-    void    ReadClientData(ILTCSBase *pInterface, HMESSAGEREAD hWrite);
+    void    WriteInstantData(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    void    ReadInstantData(CLTCSBase *pInterface, HMESSAGEREAD hRead);
+    void    WriteClientData(CLTCSBase *pInterface, HMESSAGEWRITE hWrite);
+    void    ReadClientData(CLTCSBase *pInterface, HMESSAGEREAD hWrite);
 
 	// These values are not stored in the butes file...
 

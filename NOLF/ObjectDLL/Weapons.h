@@ -17,7 +17,7 @@
 #include "ltbasedefs.h"
 #include "Weapon.h"
 #include "Projectile.h"
-class BaseClass;
+class LT2BaseClass;
 class ILTServer;
 class CPlayerObj;
 

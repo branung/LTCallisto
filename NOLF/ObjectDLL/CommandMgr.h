@@ -76,8 +76,8 @@ struct CMD_STRUCT_PARAM
 	int		nNumTimes;
 	int		nMinTimes;
 	int		nMaxTimes;
-	char*	pCmd;
-	char*	pId;
+	const char*	pCmd;
+	const char*	pId;
 };
 
 struct CMD_PROCESS_STRUCT

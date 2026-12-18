@@ -20,7 +20,7 @@
 						m_pVarName = NULL;
 					}
 
-        LTBOOL       Init(ILTServer *pServerDE, char *pVarName, char *pStartVal, float fStartVal)
+        LTBOOL       Init(CLTServer *pServerDE, char *pVarName, char *pStartVal, float fStartVal)
 		{
 			char tempStr[128];
 
@@ -61,12 +61,13 @@
 
 		char*		GetStr(char *pDefault="")
 		{
-			char *pRet;
+			// Jupiter's GetVarValueString returns const char*, and nothing writes through the result
+			const char *pRet;
 
 			if(m_pServerDE && m_hVar)
 			{
 				if(pRet = m_pServerDE->GetVarValueString(m_hVar))
-					return pRet;
+					return const_cast<char*>(pRet);
 			}
 			return pDefault;
 		}
@@ -93,7 +94,7 @@
 	protected:
 
 		HCONVAR		m_hVar;
-        ILTServer   *m_pServerDE;
+        CLTServer   *m_pServerDE;
 		char		*m_pVarName;
 	};
 

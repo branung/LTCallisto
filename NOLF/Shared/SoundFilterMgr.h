@@ -52,7 +52,7 @@ class CSoundFilterMgr : public CGameButeMgr
 		CSoundFilterMgr();
 		~CSoundFilterMgr();
 
-        LTBOOL          Init(ILTCSBase *pInterface, const char* szAttributeFile=SFM_DEFAULT_FILE);
+        LTBOOL          Init(CLTCSBase *pInterface, const char* szAttributeFile=SFM_DEFAULT_FILE);
 		void			Term();
 
         SOUNDFILTER*    GetFilter(uint8 nId);

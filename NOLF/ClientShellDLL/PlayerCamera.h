@@ -30,7 +30,7 @@ class CPlayerCamera
 		// Constructor
 		CPlayerCamera();
 
-        LTBOOL Init(ILTClient* pClientDE);
+        LTBOOL Init(CLTClient* pClientDE);
 
 		// Update the position & orientation of the camera based on the target
         void CameraUpdate(LTFLOAT deltaTime);
@@ -89,7 +89,7 @@ class CPlayerCamera
 
 		// Target object for the camera to follow
 		HLOCALOBJ		m_hTarget;
-        ILTClient*       m_pClientDE;
+        CLTClient*       m_pClientDE;
 
         LTRotation       m_rRotation;        // Replaces m_Angles
         LTVector         m_vPos;             // Replaces m_Pos

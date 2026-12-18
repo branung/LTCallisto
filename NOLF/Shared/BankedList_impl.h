@@ -20,7 +20,8 @@ private:
 	typedef T t_Type;
 
     friend t_Parent;
-    friend t_Parent::t_Iter;
+    // typename, because t_Parent::t_Iter is a dependent name
+    friend typename t_Parent::t_Iter;
 
 	// Is this bank currently full?
 	LTBOOL IsFull();
@@ -625,12 +626,14 @@ uint32 CBankedList<T>::GetFootprint()
 	}
 
 	// Add in the empty banks
-	t_Bank *pFinger = m_pEmptyHead;
+	pFinger = m_pEmptyHead;
 	while (pFinger)
 	{
 		nSize += sizeof(*pFinger);
 		pFinger = pFinger->GetNext();
 	}
+
+	return nSize;
 }
 
 template <typename T>
@@ -737,6 +740,8 @@ LTBOOL CBankedList<T>::PreAlloc(uint32 nMinItems)
 		pNewBank->InsertList(m_pEmptyHead);
 		m_pEmptyHead = pNewBank;
 	}
+	// Nothing reads this answer, but the function must return one
+	return LTTRUE;
 }
 
 template <typename T>

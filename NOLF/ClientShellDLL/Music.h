@@ -84,7 +84,7 @@ class CMusic
 		~CMusic() { Term(); }
 
 		// Initialize mgr
-        LTBOOL Init(ILTClient *pClientDE);
+        LTBOOL Init(CLTClient *pClientDE);
 
 		// Terminate mgr
 		void Term();
@@ -105,7 +105,7 @@ class CMusic
 
 		// Process a music trigger message from the server
 		void ProcessMusicMessage(HMESSAGEREAD hMessage);
-		void ProcessMusicMessage(char* pMessage);
+		void ProcessMusicMessage(const char* pMessage);
 
 		// Begin playing music
 		void Play(int32 nIntensity = -1, int32 nStart = LTDMEnactDefault);
@@ -146,7 +146,7 @@ class CMusic
 		// Member variables...
 
 		// pointer to the ClientDE interface for LithTech
-        ILTClient *                 m_pClientDE;
+        CLTClient *                 m_pClientDE;
 
 		// pointer to the LithTech DirectMusic interface
 		ILTDirectMusicMgr*			m_pMusicMgr;

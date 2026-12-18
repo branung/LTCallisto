@@ -82,7 +82,7 @@ class CFolderMgr
 public:
 	CFolderMgr();
 	virtual ~CFolderMgr();
-    LTBOOL               Init (ILTClient* pClientDE, CGameClientShell* pClientShell);
+    LTBOOL               Init (CLTClient* pClientDE, CGameClientShell* pClientShell);
 	void				Term();
 
 	void				HandleKeyDown (int vkey, int rep);
@@ -123,7 +123,7 @@ private:
 
 private:
 	//important references
-    ILTClient*          m_pClientDE;
+    CLTClient*          m_pClientDE;
 	CGameClientShell*	m_pClientShell;
 
 

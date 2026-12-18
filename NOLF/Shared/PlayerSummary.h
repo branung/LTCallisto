@@ -29,13 +29,13 @@ class CPlayerSummaryMgr
 		CPlayerSummaryMgr();
 		~CPlayerSummaryMgr();
 
-        LTBOOL  Init(ILTCSBase *pInterface, const char* szAttributeFile=PLAYERSUMMARY_FILENAME);
+        LTBOOL  Init(CLTCSBase *pInterface, const char* szAttributeFile=PLAYERSUMMARY_FILENAME);
 		void	Term();
 
-        void    RefreshData(ILTCSBase *pInterface);
+        void    RefreshData(CLTCSBase *pInterface);
 
-        LTBOOL  Load(ILTCSBase *pInterface, HMESSAGEREAD hRead);
-        LTBOOL  Save(ILTCSBase *pInterface, HMESSAGEWRITE hWrite=LTNULL);
+        LTBOOL  Load(CLTCSBase *pInterface, HMESSAGEREAD hRead);
+        LTBOOL  Save(CLTCSBase *pInterface, HMESSAGEWRITE hWrite=LTNULL);
 
         inline void SetInRezFile(LTBOOL bInRezFile) { m_bInRezFile = bInRezFile; }
 
@@ -86,7 +86,7 @@ class CPlayerSummaryMgr
 		char*		m_pCryptKey;
         LTBOOL		m_bInRezFile;
 
-        LTBOOL      Parse(ILTCSBase *pInterface, const char* sButeFile);
+        LTBOOL      Parse(CLTCSBase *pInterface, const char* sButeFile);
 
 
 	private :

@@ -67,7 +67,7 @@ public:
     CLIENT_INFO* GetClientByID(uint32 nID);
 
     uint32  GetNumClients();
-    char*   GetPlayerName (uint32 nID);
+    const char*   GetPlayerName (uint32 nID);
 
 	void	UpdateFragDisplay();
 
