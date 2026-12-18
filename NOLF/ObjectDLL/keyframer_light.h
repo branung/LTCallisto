@@ -29,7 +29,7 @@
 	};
 
 
-	class KeyframerLight : public BaseClass
+	class KeyframerLight : public LT2BaseClass
 	{
 	public:
 
@@ -59,7 +59,7 @@
     void ReadKLProps(ILTPreLight *pLightLT, HPREOBJECT hObject, KLProps *pProps);
 
 	// Returns TRUE if hObj is a KeyframerLight.
-    LTBOOL IsKeyframerLight(ILTServer *pServerDE, HOBJECT hObj);
+    LTBOOL IsKeyframerLight(CLTServer *pServerDE, HOBJECT hObj);
 
 	// Sets up m_iFrames and m_fPercentBetween to interpolate through the animation's frames.
     void SetupLightAnimPosition(LAInfo &info, uint32 nTotalFrames, float fPercent);

@@ -73,7 +73,7 @@ class CAIHumanState : public CAIState
 		virtual LTBOOL Init(CAIHuman* pAIHuman);
 
 		virtual void Load(HMESSAGEREAD hRead);
-		virtual void Save(HMESSAGEREAD hWrite);
+		virtual void Save(HMESSAGEWRITE hWrite);
 
 		// Update
 
@@ -239,7 +239,7 @@ class CAIHumanStateDrowsy : DEFINE_FACTORY_CLASS(CAIHumanStateDrowsy), public CA
 
 		// Handlers
 
-		LTBOOL HandleCommand(char** pTokens, int nArgs);
+		LTBOOL HandleCommand(const char** pTokens, int nArgs);
 		void HandleDamage(const DamageStruct& damage);
 
 		// Simple acccessors
@@ -525,7 +525,7 @@ class CAIHumanStateAttackFromCover : DEFINE_FACTORY_CLASS(CAIHumanStateAttackFro
 
 		// Handlers
 
-		LTBOOL HandleCommand(char** pTokens, int nArgs);
+		LTBOOL HandleCommand(const char** pTokens, int nArgs);
 		void HandleNameValuePair(char *szName, char *szValue);
 		void HandleDamage(const DamageStruct& damage);
 
@@ -582,7 +582,7 @@ class CAIHumanStateAttackFromVantage : DEFINE_FACTORY_CLASS(CAIHumanStateAttackF
 
 		// Handlers
 
-		LTBOOL HandleCommand(char** pTokens, int nArgs);
+		LTBOOL HandleCommand(const char** pTokens, int nArgs);
 		void HandleDamage(const DamageStruct& damage);
 
 		// Simple acccessors
@@ -1400,7 +1400,7 @@ class CAIHumanStateTalk : DEFINE_FACTORY_CLASS(CAIHumanStateTalk), public CAIHum
 		// Handlers
 
 		void HandleNameValuePair(char *szName, char *szValue);
-		LTBOOL HandleCommand(char** pTokens, int nArgs);
+		LTBOOL HandleCommand(const char** pTokens, int nArgs);
 		void HandleBrokenLink(HOBJECT hObject);
 
 		// Simple acccessors
@@ -1741,7 +1741,7 @@ class CAIHumanStateHeliAttack : DEFINE_FACTORY_CLASS(CAIHumanStateHeliAttack), p
 
 		void HandleDamage(const DamageStruct& damage);
 		void HandleNameValuePair(char *szName, char *szValue);
-		LTBOOL HandleCommand(char** pTokens, int nArgs);
+		LTBOOL HandleCommand(const char** pTokens, int nArgs);
 		void HandleBrokenLink(HOBJECT hObject);
 
 		// Damage
@@ -1851,7 +1851,7 @@ class CAIHumanStateIngeSing : DEFINE_FACTORY_CLASS(CAIHumanStateIngeSing), publi
 
 		// Handlers
 
-		LTBOOL HandleCommand(char** pTokens, int nArgs);
+		LTBOOL HandleCommand(const char** pTokens, int nArgs);
 		void HandleNameValuePair(char *szName, char *szValue);
 		void HandleBrokenLink(HOBJECT hObject);
 		void HandleDamage(const DamageStruct& damage);

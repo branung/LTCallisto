@@ -2,11 +2,17 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ClientRes.h"
-#include "gameclientshell.h"
+#include "GameClientShell.h"
 #include "InterfaceResMgr.h"
 #include "ClientButeMgr.h"
+#include "LayoutMgr.h"
+#include "VarTrack.h"
+
+// UIUpscale 1 scales the 640x480 interface to fill the screen, keeping its aspect.
+// 0 keeps NOLF's centered 640x480 island with the layout's shade color around it.
+static VarTrack g_vtUIUpscale;
 
 
 CInterfaceResMgr*   g_pInterfaceResMgr = LTNULL;
@@ -46,6 +52,10 @@ CInterfaceResMgr::CInterfaceResMgr()
 	m_dwScreenHeight = -1;
 
 	m_fXRatio = 1.0f;
+	m_fZRatio = 1.0f;
+	m_bUpscaled = LTFALSE;
+	m_rcIsland.left = m_rcIsland.top = 0; m_rcIsland.right = 640; m_rcIsland.bottom = 480;
+	m_fIslandScaleX = m_fIslandScaleY = 1.0f;
 	m_fYRatio = 1.0f;
 
 }
@@ -59,10 +69,10 @@ CInterfaceResMgr::~CInterfaceResMgr()
 // Function name	: CInterfaceResMgr::Init
 // Description	    :
 // Return type      : LTBOOL
-// Argument         : ILTClient* pClientDE
+// Argument         : CLTClient* pClientDE
 // Argument         : CGameClientShell* pClientShell
 //////////////////////////////////////////////////////////////////////
-LTBOOL CInterfaceResMgr::Init(ILTClient* pClientDE, CGameClientShell* pClientShell)
+LTBOOL CInterfaceResMgr::Init(CLTClient* pClientDE, CGameClientShell* pClientShell)
 {
 	if (!pClientDE)
 	{
@@ -104,6 +114,9 @@ LTBOOL CInterfaceResMgr::Init(ILTClient* pClientDE, CGameClientShell* pClientShe
 
 	// Init the InterfaceSurfMgr class
     m_InterfaceSurfMgr.Init(g_pLTClient);
+
+	if (!g_vtUIUpscale.IsInitted())
+		g_vtUIUpscale.Init(g_pLTClient, "UIUpscale", LTNULL, 1.0f);
 
 	// set resolution dependant variables
 	ScreenDimsChanged();
@@ -565,9 +578,74 @@ void CInterfaceResMgr::ScreenDimsChanged()
 	m_fXRatio = (float)currentMode.m_Width / 640.0f;
 	m_fYRatio = (float)currentMode.m_Height / USABLE_HEIGHT_F;
 
+	// 3D interface objects recede by a resolution ratio to keep their pixel size.
+	// Under Hor+ widescreen that is the Y ratio, because the horizontal FOV widens with the aspect.
+	m_fZRatio = m_fXRatio;
+	{
+		HCONSOLEVAR hWide = g_pLTClient->GetConsoleVar("WidescreenFOV");
+		const float fAspect = (currentMode.m_Height > 0)
+			? (float)currentMode.m_Width / (float)currentMode.m_Height : 0.0f;
+		if (hWide && g_pLTClient->GetVarValueFloat(hWide) != 0.0f &&
+		    fAspect > (4.0f / 3.0f) + 0.001f)
+		{
+			m_fZRatio = m_fYRatio;
+		}
+	}
+
 	m_dwScreenWidth = currentMode.m_Width;
 	m_dwScreenHeight = currentMode.m_Height;
 
+	// The upscaled interface lays out at 640x480 while a folder is up, and the engine scales its 2D onto the island.
+	// The interface camera renders into the same rectangle. The HUD keeps NOLF's own layout.
+	m_rcIsland.left = m_rcIsland.top = 0;
+	m_rcIsland.right = (int)currentMode.m_Width;
+	m_rcIsland.bottom = (int)currentMode.m_Height;
+	m_fIslandScaleX = m_fIslandScaleY = 1.0f;
+	char szCmd[128];
+	if (m_bUpscaled && g_vtUIUpscale.GetFloat() > 0.0f &&
+	    currentMode.m_Width > 0 && currentMode.m_Height > 0)
+	{
+		const float fSX = (float)currentMode.m_Width / 640.0f;
+		const float fSY = (float)currentMode.m_Height / USABLE_HEIGHT_F;
+		const float fS = (fSX < fSY) ? fSX : fSY;
+		const int nW = (int)(640.0f * fS + 0.5f);
+		const int nH = (int)(USABLE_HEIGHT_F * fS + 0.5f);
+		m_rcIsland.left = ((int)currentMode.m_Width - nW) / 2;
+		m_rcIsland.top = ((int)currentMode.m_Height - nH) / 2;
+		m_rcIsland.right = m_rcIsland.left + nW;
+		m_rcIsland.bottom = m_rcIsland.top + nH;
+		m_fIslandScaleX = (float)nW / 640.0f;
+		m_fIslandScaleY = (float)nH / USABLE_HEIGHT_F;
+
+		m_Offset.x = m_Offset.y = 0;
+		m_fXRatio = m_fYRatio = m_fZRatio = 1.0f;
+		m_dwScreenWidth = 640;
+		m_dwScreenHeight = USABLE_HEIGHT_I;
+
+		// The scaled blit only scales on the optimized surface path, which OptimizeSurfaces turns on
+		g_pLTClient->RunConsoleString("OptimizeSurfaces 1");
+		sprintf(szCmd, "UI2DScaleX %f", m_fIslandScaleX);   g_pLTClient->RunConsoleString(szCmd);
+		sprintf(szCmd, "UI2DScaleY %f", m_fIslandScaleY);   g_pLTClient->RunConsoleString(szCmd);
+		sprintf(szCmd, "UI2DOffsetX %d", m_rcIsland.left);  g_pLTClient->RunConsoleString(szCmd);
+		sprintf(szCmd, "UI2DOffsetY %d", m_rcIsland.top);   g_pLTClient->RunConsoleString(szCmd);
+		// The margins get the layout's shade color, as NOLF paints them
+		sprintf(szCmd, "UI2DMarginColor %d", (int)(g_pLayoutMgr ? g_pLayoutMgr->GetShadeColor() : 0));
+		g_pLTClient->RunConsoleString(szCmd);
+	}
+	else
+	{
+		g_pLTClient->RunConsoleString("UI2DScaleX 0");
+		g_pLTClient->RunConsoleString("UI2DScaleY 0");
+	}
+}
+
+// Maps a screen mouse position into interface space while the interface is upscaled
+void CInterfaceResMgr::ScreenToInterface(int &x, int &y)
+{
+	if (!m_bUpscaled || m_fIslandScaleX <= 0.0f || m_fIslandScaleY <= 0.0f)
+		return;
+	x = (int)((float)(x - m_rcIsland.left) / m_fIslandScaleX);
+	y = (int)((float)(y - m_rcIsland.top) / m_fIslandScaleY);
 }
 
 

@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "VolumeBrushTypes.h"
 #include "Character.h"
 #include "SFXMsgIds.h"
@@ -28,7 +28,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL LiquidFilterFn(HOBJECT hObj, void *pUserData)
+bool LiquidFilterFn(HOBJECT hObj, void *pUserData)
 {
     if (!hObj || !g_pLTServer) return LTFALSE;
 
@@ -270,7 +270,7 @@ END_CLASS_DEFAULT(Ladder, VolumeBrush, NULL, NULL)
 
 void Ladder::UpdatePhysics(ContainerPhysics* pCPStruct)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
 	if (IsCharacter(pCPStruct->m_hObject))

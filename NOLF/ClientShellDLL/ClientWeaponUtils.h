@@ -24,7 +24,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL AttackerLiquidFilterFn(HLOCALOBJ hObj, void *pUserData);
+bool AttackerLiquidFilterFn(HLOCALOBJ hObj, void *pUserData);
 
 
 // ----------------------------------------------------------------------- //

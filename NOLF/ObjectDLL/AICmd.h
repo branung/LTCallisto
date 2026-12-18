@@ -38,7 +38,7 @@ enum Task
 	eTaskTicket,
 };
 
-class AICmd : public BaseClass
+class AICmd : public LT2BaseClass
 {
 	public :
 

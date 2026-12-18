@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "RandomSpawner.h"
 #include "ServerUtilities.h"
 #include "ObjectMsgs.h"
@@ -18,7 +18,7 @@ BEGIN_CLASS(RandomSpawner)
 	ADD_STRINGPROP(Spawner, "")
 	ADD_LONGINTPROP(Number, 1)
 
-END_CLASS_DEFAULT(RandomSpawner, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(RandomSpawner, LT2BaseClass, NULL, NULL)
 
 // Statics
 
@@ -32,7 +32,7 @@ const char s_szSpawnTrigger[] = "DEFAULT";
 //
 // ----------------------------------------------------------------------- //
 
-RandomSpawner::RandomSpawner() : BaseClass()
+RandomSpawner::RandomSpawner() : LT2BaseClass()
 {
     m_bFirstUpdate = LTTRUE;
 
@@ -139,7 +139,7 @@ uint32 RandomSpawner::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fDa
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // ----------------------------------------------------------------------- //
@@ -158,13 +158,13 @@ uint32 RandomSpawner::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAG
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMsg);
 		}
 		break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 // --------------------------------------------------------------------------- //
@@ -264,7 +264,7 @@ LTBOOL RandomSpawner::Update()
 
 void RandomSpawner::Save(HMESSAGEWRITE hWrite)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
     g_pLTServer->WriteToMessageDWord(hWrite, m_bFirstUpdate);
@@ -287,7 +287,7 @@ void RandomSpawner::Save(HMESSAGEWRITE hWrite)
 
 void RandomSpawner::Load(HMESSAGEREAD hRead)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
     m_bFirstUpdate = (LTBOOL)g_pLTServer->ReadFromMessageDWord(hRead);

@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ModelButeMgr.h"
 #include "CommonUtilities.h"
 
@@ -126,7 +126,7 @@ CModelButeMgr::~CModelButeMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CModelButeMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CModelButeMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pModelButeMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;
@@ -563,7 +563,7 @@ const char*	CModelButeMgr::GetStyleName(ModelStyle eStyle)
 
 #ifndef _CLIENTBUILD
 
-ModelStyle CModelButeMgr::GetModelStyleFromProperty(char* pPropVal)
+ModelStyle CModelButeMgr::GetModelStyleFromProperty(const char * pPropVal)
 {
 	if (!pPropVal || !pPropVal[0]) return (ModelStyle)0;
 
@@ -934,7 +934,7 @@ LTRESULT CModelButeMgrPlugin::PreHook_EditStringList(
 		char szFile[256];
 		sprintf(szFile, "%s\\%s", szRezPath, MBMGR_DEFAULT_FILE);
         sm_ButeMgr.SetInRezFile(LTFALSE);
-        sm_ButeMgr.Init(g_pLTServer, szFile);
+        sm_ButeMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
         sm_bInitted = LTTRUE;
 	}
 

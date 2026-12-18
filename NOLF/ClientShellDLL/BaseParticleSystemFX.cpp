@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "BaseParticleSystemFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -55,7 +55,7 @@ LTBOOL CBaseParticleSystemFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CBaseParticleSystemFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CBaseParticleSystemFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 
@@ -68,7 +68,7 @@ LTBOOL CBaseParticleSystemFX::CreateObject(ILTClient *pClientDE)
 	if (m_hServerObject)
 	{
         LTVector vZero(0, 0, 0), vServObjPos;
-        if (vPos.Equals(vZero))
+        if (LT2Compat_VecEquals(vPos, vZero))
         {
 			pClientDE->GetObjectPos(m_hServerObject, &vServObjPos);
 			vPos = vServObjPos;
@@ -141,7 +141,7 @@ LTBOOL CBaseParticleSystemFX::SetupSystem()
 	{
 		dwFlags2 |= FLAG2_MULTIPLY;
 	}
-    g_pLTClient->Common()->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags2);
+    g_pLTClient->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags2);
 
 
 	VEC_SET(m_vColorRange, m_vColor2.x - m_vColor1.x,

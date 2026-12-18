@@ -1,13 +1,24 @@
 // FolderCustomControls.cpp: implementation of the CFolderCustomControls class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderCustomControls.h"
 #include "FolderMgr.h"
 #include "FolderCommands.h"
 #include "ClientRes.h"
-#include "keyfixes.h"
+#include "KeyFixes.h"
+#ifdef _WIN32
 #include "dinput.h"
+#else
+// DirectInput key numbers for KeyRemappable(), which dinput.h supplies on Windows.
+// It reads the code from byte 63 of the control name, which the SDL input layer does not write.
+#define DIK_ESCAPE  0x01
+#define DIK_F1      0x3B
+#define DIK_F10     0x44
+#define DIK_F11     0x57
+#define DIK_F15     0x66
+#define DIK_PAUSE   0xC5
+#endif
 
 extern CommandID g_CommandArray[];
 
@@ -343,7 +354,7 @@ void CFolderCustomControls::UnBind(int commandIndex, uint32 deviceType)
 
 					// Set the binding
 					if (g_pInterfaceResMgr->IsEnglish() && ptr->strTriggerName[0] == ';')
-						sprintf(tempStr, "rangebind \"%s\" \"##39\" 0 0 \"\"", szDevice);
+						sprintf(tempStr, "rangebind \"%s\" \"39\" 0 0 \"\"", szDevice);
 					else
 						sprintf(tempStr, "rangebind \"%s\" \"%s\" 0 0 \"\"", szDevice, ptr->strTriggerName);
                     g_pLTClient->CPrint(tempStr);
@@ -430,7 +441,7 @@ void CFolderCustomControls::Bind(int commandIndex, char *lpszControlName, uint32
 		char tempStr[256];
 
 		if (diCode)
-			sprintf(tempStr, "rangebind \"%s\" \"##%d\" 0 0 \"%s\"", szDevice, diCode, CommandName(m_pEntries[commandIndex].nAction));
+			sprintf(tempStr, "rangebind \"%s\" \"%d\" 0 0 \"%s\"", szDevice, diCode, CommandName(m_pEntries[commandIndex].nAction));
 		else
 			sprintf(tempStr, "rangebind \"%s\" \"%s\" 0 0 \"%s\"", szDevice, lpszControlName, CommandName(m_pEntries[commandIndex].nAction));
 		g_pLTClient->CPrint(tempStr);
@@ -867,7 +878,9 @@ void CFolderCustomControls::FillControlList()
 		{
 			continue;
 		}
-		for (int i = 0; i < m_nEntries; i++)
+		// i is used again by the second loop below, as MSVC 6 allowed
+		int i;
+		for (i = 0; i < m_nEntries; i++)
 		{
 			SAFE_STRCPY (m_pEntries[i].strControlName[dev], "");
 		}
@@ -1096,7 +1109,7 @@ void CFolderCustomControls::RebindWheel(int nUpAction,int nDownAction)
 		sprintf(downStr,"-0.10 -255.0 \"%s\"",CommandName(nDownAction));
 	}
 
-	sprintf(tempStr, "rangebind \"%s\" \"##z-axis\" %s %s", szDevice, upStr, downStr);
+	sprintf(tempStr, "rangebind \"%s\" \"z-axis\" %s %s", szDevice, upStr, downStr);
     g_pLTClient->CPrint(tempStr);
     g_pLTClient->RunConsoleString(tempStr);
 }

@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderMods.h"
 #include "FolderCommands.h"
 #include "MissionData.h"
@@ -47,7 +47,7 @@ LTBOOL CFolderMods::Build()
 	if (strlen(sIntegratedStr) == 0)
 	{
         HSTRING hTemp = g_pLTClient->FormatString(IDS_INTEGRATED);
-        char *pTemp = g_pLTClient->GetStringData(hTemp);
+        const char *pTemp = g_pLTClient->GetStringData(hTemp);
 		strncpy(sIntegratedStr,pTemp,ARRAY_LEN(sIntegratedStr));
         g_pLTClient->FreeString(hTemp);
 	}
@@ -400,7 +400,7 @@ HSTRING CFolderMods::GetHelpString(uint32 dwHelpId, int nControlIndex)
 		int nameId = pMod->nDescriptionId;
 
         HSTRING hTemp = g_pLTClient->FormatString(nameId);
-        char *pName = g_pLTClient->GetStringData(hTemp);
+        const char *pName = g_pLTClient->GetStringData(hTemp);
 
 
 
@@ -475,7 +475,7 @@ void CFolderMods::CreateModelSFX()
 	VEC_ADD(vModPos,vModPos,m_vOffset);
 
 	VEC_MULSCALAR(vTemp, vF, vModPos.z);
-	VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetXRatio());
+	VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetInterfaceZRatio());
 	VEC_ADD(vPos, vPos, vTemp);
 
 	VEC_MULSCALAR(vTemp, vR, vModPos.x);
@@ -602,7 +602,7 @@ void CFolderMods::FillArray()
 		CModData* currMods[255];
 
 		numCurrMods = pData->GetMods(currMods,255);
-		for (i=0; i< numCurrMods; i++)
+		for (int i=0; i< numCurrMods; i++)
 		{
 			nMID = currMods[i]->m_nID;
 			m_nMods[nMID] = SEL_DEFAULT;
@@ -612,14 +612,14 @@ void CFolderMods::FillArray()
 	else
 	{
 
-		for (i=0; i < pMission->nNumDefaultMods; i++)
+		for (int i=0; i < pMission->nNumDefaultMods; i++)
 		{
 			nMID = pMission->aDefaultMods[i];
 			m_nMods[nMID] = SEL_DEFAULT;
 		}
 	}
 
-	for (i=0; i < pMission->nNumRequiredMods; i++)
+	for (int i=0; i < pMission->nNumRequiredMods; i++)
 	{
 		nMID = pMission->aRequiredMods[i];
 		m_nMods[nMID] = SEL_REQUIRED;
@@ -632,7 +632,7 @@ void CFolderMods::FillArray()
 	{
 		WEAPON* pWeapon = g_pWeaponMgr->GetWeapon(wid);
 		// for each weapon, step through all of its mods
-		for (i = 0; i < pWeapon->nNumModTypes; i++)
+		for (int i= 0; i < pWeapon->nNumModTypes; i++)
 		{
 			nMID = pWeapon->aModTypes[i];
 			if (!g_pWeaponMgr->IsValidModType(nMID))

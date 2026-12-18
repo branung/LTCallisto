@@ -78,7 +78,7 @@ class CAnimatorAIVehicle : public CAnimator
 		CAnimatorAIVehicle();
 		~CAnimatorAIVehicle();
 
-		void Init(ILTCSBase *pInterface, HOBJECT hObject);
+		void Init(CLTCSBase *pInterface, HOBJECT hObject);
 
 		// Updates
 

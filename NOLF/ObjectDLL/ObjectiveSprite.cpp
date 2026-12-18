@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ObjectiveSprite.h"
 #include "iltserver.h"
 #include "ObjectMsgs.h"
@@ -136,7 +136,7 @@ uint32 ObjectiveSprite::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESS
 	{
  		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			if (stricmp(szMsg, "COMPLETE") == 0)
 			{
@@ -461,7 +461,7 @@ void ObjectiveSprite::CreateSFXMsg()
 {
     HMESSAGEWRITE hMessage = g_pLTServer->StartSpecialEffectMessage(this);
     g_pLTServer->WriteToMessageByte(hMessage, SFX_OBJSPRITE_ID);
-    m_ObjSpriteStruct.Write(g_pLTServer, hMessage);
+    m_ObjSpriteStruct.Write(LT2Compat_CSBase(g_pLTServer), hMessage);
     g_pLTServer->EndMessage(hMessage);
 }
 

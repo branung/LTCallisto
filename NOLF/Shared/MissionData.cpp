@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "MissionData.h"
 #include "WeaponMgr.h"
 
@@ -422,7 +422,7 @@ DWORD CMissionData::GetWeaponIndex(int nID)
 	return ndx;
 }
 
-void CMissionData::WriteToMessage(ILTCSBase *pInterface, HMESSAGEWRITE hMessage)
+void CMissionData::WriteToMessage(CLTCSBase *pInterface, HMESSAGEWRITE hMessage)
 {
 	if (!hMessage) return;
 
@@ -482,7 +482,7 @@ void CMissionData::WriteToMessage(ILTCSBase *pInterface, HMESSAGEWRITE hMessage)
 
 }
 
-void CMissionData::ReadFromMessage(ILTCSBase *pInterface, HMESSAGEREAD hMessage)
+void CMissionData::ReadFromMessage(CLTCSBase *pInterface, HMESSAGEREAD hMessage)
 {
 	if (!hMessage) return;
 

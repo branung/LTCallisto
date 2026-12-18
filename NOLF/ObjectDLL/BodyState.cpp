@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "BodyState.h"
 #include "Body.h"
 #include "AIVolumeMgr.h"
@@ -56,8 +56,8 @@ void CBodyState::Init(Body* pBody)
 
     g_pLTServer->SetObjectFlags(m_pBody->m_hObject, dwFlags);
 
-    g_pLTServer->SetVelocity(m_pBody->m_hObject, &LTVector(0,0,0));
-    g_pLTServer->SetAcceleration(m_pBody->m_hObject, &LTVector(0,0,0));
+    g_pLTServer->SetVelocity(m_pBody->m_hObject, LT2_TEMP(LTVector(0,0,0)));
+    g_pLTServer->SetAcceleration(m_pBody->m_hObject, LT2_TEMP(LTVector(0,0,0)));
 }
 
 void CBodyState::InitLoad(Body* pBody)
@@ -510,7 +510,7 @@ void CBodyStateLedge::Update()
 			dwFlags |= FLAG_GRAVITY;
             g_pLTServer->SetObjectFlags(m_pBody->m_hObject, dwFlags);
 
-			g_pLTServer->SetVelocity(m_pBody->m_hObject, &LTVector(pVolume->GetLedgeDir().x*100.0f,-500,pVolume->GetLedgeDir().y*100.0f));
+			g_pLTServer->SetVelocity(m_pBody->m_hObject, LT2_TEMP(LTVector(pVolume->GetLedgeDir().x*100.0f,-500,pVolume->GetLedgeDir().y*100.0f)));
 		}
 	}
 }
@@ -1152,7 +1152,7 @@ void CBodyStateExplode::InitLoad(Body* pBody)
 	m_hAniStop = g_pLTServer->GetAnimIndex(m_pBody->m_hObject, "DXFStop");
 }
 
-LTBOOL FlyingFilterFn(HOBJECT hObj, void *pUserData)
+bool FlyingFilterFn(HOBJECT hObj, void *pUserData)
 {
     if ( !hObj ) return LTFALSE;
 

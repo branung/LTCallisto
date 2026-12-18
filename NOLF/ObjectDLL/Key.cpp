@@ -8,8 +8,8 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
-#include "key.h"
+#include "Stdafx.h"
+#include "Key.h"
 #include "iltserver.h"
 
 
@@ -23,7 +23,7 @@ BEGIN_CLASS(Key)
 	ADD_VECTORPROP_FLAG(BezierPrev, PF_BEZIERPREVTANGENT)
 	ADD_VECTORPROP_FLAG(BezierNext, PF_BEZIERNEXTTANGENT)
 	ADD_LONGINTPROP(LightFrames, 1)
-END_CLASS_DEFAULT(Key, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(Key, LT2BaseClass, NULL, NULL)
 
 
 // ----------------------------------------------------------------------- //
@@ -34,7 +34,7 @@ END_CLASS_DEFAULT(Key, BaseClass, NULL, NULL)
 //
 // ----------------------------------------------------------------------- //
 
-Key::Key() : BaseClass(OT_NORMAL)
+Key::Key() : LT2BaseClass(OT_NORMAL)
 {
 	m_fTimeStamp		= 0.0f;
 	m_fSoundRadius		= 0.0f;
@@ -62,7 +62,7 @@ Key::Key() : BaseClass(OT_NORMAL)
 
 Key::~Key()
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (pServerDE)
 	{
 		if (m_hstrSoundName) pServerDE->FreeString (m_hstrSoundName);
@@ -104,7 +104,7 @@ uint32 Key::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 
@@ -118,7 +118,7 @@ uint32 Key::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 
 LTBOOL Key::ReadProp(ObjectCreateStruct *)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
     if (!pServerDE) return LTFALSE;
 
 	GenericProp genProp;
@@ -190,7 +190,7 @@ LTBOOL Key::ReadProp(ObjectCreateStruct *)
 
 LTBOOL Key::InitialUpdate(LTVector* pMovement)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
     if (!pServerDE) return LTFALSE;
 
 	pServerDE->SetNextUpdate (m_hObject, 0.0f);

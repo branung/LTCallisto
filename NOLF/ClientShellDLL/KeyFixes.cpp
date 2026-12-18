@@ -1,9 +1,13 @@
 
-#include "stdafx.h"
+#include "Stdafx.h"
 //#include "windows.h"
 #include "string.h"
 #include "stdio.h"
 
+
+// Keyboard layout remapping is Win32, so off Windows this takes the strncpy fallback
+// that Windows takes when the layout lookup fails
+#ifdef _WIN32
 
 SHORT g_pEnglishCharToScanCodeTable[] =
 	{
@@ -26,8 +30,11 @@ SHORT g_pEnglishCharToScanCodeTable[] =
 	};
 
 
+#endif // _WIN32
+
 void ConvertKeyToCurrentKeyboard(char* sNewKey, char* sOldKey, int nNewKeyMaxSize)
 {
+#ifdef _WIN32
 	if (strlen(sOldKey) == 1)
 	{
 		HKL nDefaultKeyboard = GetKeyboardLayout(0);
@@ -56,6 +63,7 @@ void ConvertKeyToCurrentKeyboard(char* sNewKey, char* sOldKey, int nNewKeyMaxSiz
 			}
 		}
 	}
+#endif // _WIN32
 
 	strncpy(sNewKey, sOldKey, nNewKeyMaxSize);
 	sNewKey[nNewKeyMaxSize-1] = '\0';

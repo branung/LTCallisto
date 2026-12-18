@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "CommandMgr.h"
 #include "ServerUtilities.h"
 
@@ -333,8 +333,8 @@ LTBOOL CCommandMgr::ProcessDelayId(ConParse & parse, int nCmdIndex)
 
 LTBOOL CCommandMgr::ProcessMsg(ConParse & parse, int nCmdIndex)
 {
-	char* pObjectNames	= parse.m_Args[1];
-	char* pMsg			= parse.m_Args[2];
+	const char* pObjectNames	= parse.m_Args[1];
+	const char* pMsg			= parse.m_Args[2];
 
     if (!pObjectNames || !pMsg) return LTFALSE;
 
@@ -371,8 +371,8 @@ LTBOOL CCommandMgr::ProcessMsg(ConParse & parse, int nCmdIndex)
 LTBOOL CCommandMgr::ProcessRand(ConParse & parse, int nCmdIndex)
 {
     LTFLOAT fPercent = (LTFLOAT) atof(parse.m_Args[1]);
-	char* pCmd1		= parse.m_Args[2];
-	char* pCmd2		= parse.m_Args[3];
+	const char* pCmd1		= parse.m_Args[2];
+	const char* pCmd2		= parse.m_Args[3];
 
     if (fPercent < 0.001f || fPercent > 1.0f || !pCmd1 || !pCmd2) return LTFALSE;
 
@@ -495,7 +495,7 @@ LTBOOL CCommandMgr::ProcessLoopId(ConParse & parse, int nCmdIndex)
 
 LTBOOL CCommandMgr::ProcessAbort(ConParse & parse, int nCmdIndex)
 {
-	char* pId = parse.m_Args[1];
+	const char* pId = parse.m_Args[1];
 
 	if (!pId || pId[0] == CMDMGR_NULL_CHAR)
 	{

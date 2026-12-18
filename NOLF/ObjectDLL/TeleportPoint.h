@@ -15,7 +15,7 @@
 
 #include "ltengineobjects.h"
 
-class TeleportPoint : public BaseClass
+class TeleportPoint : public LT2BaseClass
 {
 	public :
 

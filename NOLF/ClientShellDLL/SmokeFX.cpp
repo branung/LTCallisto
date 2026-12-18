@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SmokeFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -62,7 +62,7 @@ LTBOOL CSmokeFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CSmokeFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CSmokeFX::CreateObject(CLTClient *pClientDE)
 {
     if (!pClientDE ) return LTFALSE;
 

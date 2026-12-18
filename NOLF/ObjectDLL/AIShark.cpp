@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIShark.h"
 #include "CharacterHitBox.h"
 #include "AIVolumeMgr.h"
@@ -193,7 +193,7 @@ void AI_Shark::HandleModelString(ArgList* pArgList)
 
 	CAIAnimal::HandleModelString(pArgList);
 
-	char* pKey = pArgList->argv[0];
+	const char* pKey = pArgList->argv[0];
 	if (!pKey) return;
 
 	if (stricmp(pKey, c_szKeyBite) == 0)
@@ -241,7 +241,7 @@ LTBOOL AI_Shark::ReadProp(ObjectCreateStruct *pData)
 
 	if ( m_hstrAttributeTemplate )
 	{
-        char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
+        const char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
 		int nTemplateID = g_pAIButeMgr->GetTemplateIDByName(szAttributeTemplate);
 
 		if ( nTemplateID < 0 )
@@ -334,7 +334,7 @@ void AI_Shark::ComputeSquares()
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL AI_Shark::HandleCommand(char** pTokens, int nArgs)
+LTBOOL AI_Shark::HandleCommand(const char** pTokens, int nArgs)
 {
 	// Let base class have a whack at it...
 
@@ -501,7 +501,7 @@ void AI_Shark::UpdateMovement()
 
 			if ( (vPos.y + m_vDims.y) > vTop.y )
 			{
-				g_pLTServer->TeleportObject(m_hObject, &LTVector(vPos.x, vTop.y - m_vDims.y, vPos.z));
+				g_pLTServer->TeleportObject(m_hObject, LT2_TEMP(LTVector(vPos.x, vTop.y - m_vDims.y, vPos.z)));
 			}
 
 		}
@@ -713,7 +713,7 @@ void AI_Shark::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
     uint32 dwState;
 	LOAD_DWORD(dwState);
 
-	if (dwState != (DWORD)-1)
+	if (dwState != (uint32)-1)
 	{
 		SetState((CAISharkState::AISharkStateType)dwState);
 

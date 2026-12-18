@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ProjectileFX.h"
 #include "GameClientShell.h"
 #include "ParticleTrailFX.h"
@@ -89,7 +89,7 @@ LTBOOL CProjectileFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CProjectileFX::CreateObject(ILTClient* pClientDE)
+LTBOOL CProjectileFX::CreateObject(CLTClient* pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !m_hServerObject) return LTFALSE;
 
@@ -575,7 +575,7 @@ void CProjectileFX::Detonate(CollisionInfo* pInfo)
 		{
 			eType = GetSurfaceType(pInfo->m_hObject);
 		}
-		else if (pInfo->m_hPoly)
+		else if (!(pInfo->m_hPoly == INVALID_HPOLY))
 		{
 			eType = GetSurfaceType(pInfo->m_hPoly);
 

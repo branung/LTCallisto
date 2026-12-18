@@ -10,11 +10,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include <stdio.h>
 #include "iltserver.h"
 #include "ClientLightFX.h"
-#include "SfxMsgIds.h"
+#include "SFXMsgIds.h"
 #include "ClientServerShared.h"
 #include "ServerUtilities.h"
 #include "ObjectMsgs.h"
@@ -398,7 +398,7 @@ uint32 ClientLightFX::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAG
 // ----------------------------------------------------------------------- //
 void ClientLightFX::HandleTrigger( HOBJECT hSender, HMESSAGEREAD hRead )
 {
-	const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+	const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
     uint32 dwUsrFlags = g_pLTServer->GetObjectUserFlags(m_hObject);
     uint32 dwFlags    = g_pLTServer->GetObjectFlags(m_hObject);
@@ -652,7 +652,7 @@ LTBOOL ClientLightFX::Update()
 void ClientLightFX::SendEffectMessage()
 {
 	char lightAnimName[512];
-	char *pObjectName;
+	const char *pObjectName;
 	HLIGHTANIM hLightAnim;
 
 	HMESSAGEWRITE hMessage = g_pLTServer->StartSpecialEffectMessage(this);
@@ -741,7 +741,7 @@ void ClientLightFX::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 
 void ClientLightFX::CacheFiles()
 {
-    char* pFile = LTNULL;
+    const char* pFile = LTNULL;
 
 	if (m_hstrRampUpSound)
 	{

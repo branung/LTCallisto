@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PlayerStats.h"
 #include "WeaponMgr.h"
 #include <stdio.h>
@@ -102,7 +102,7 @@ namespace
 }
 
 
-static LTBOOL DoVectorPolyFilterFn(HPOLY hPoly, void *pUserData)
+static bool DoVectorPolyFilterFn(HPOLY hPoly, void *pUserData)
 {
 	// Make sure we hit a surface type we care about...
 
@@ -116,7 +116,7 @@ static LTBOOL DoVectorPolyFilterFn(HPOLY hPoly, void *pUserData)
     return LTTRUE;
 }
 
-static LTBOOL ActivateFilterFn(HOBJECT hTest, void *pUserData)
+static bool ActivateFilterFn(HOBJECT hTest, void *pUserData)
 {
 	CPlayerStats* pStats = (CPlayerStats*)pUserData;
 	if (!pStats) return LTFALSE;
@@ -1294,7 +1294,7 @@ void CPlayerStats::SetMultiplayerObjectives(HMESSAGEREAD hMessage)
     uint8 nNumCompObj = g_pLTClient->ReadFromMessageByte(hMessage);
 
 	//read list of completed objectives
-	for (i = 0; i < nNumCompObj; i++)
+	for (int i= 0; i < nNumCompObj; i++)
 	{
         uint32 dwId = g_pLTClient->ReadFromMessageDWord(hMessage);
 		m_Objectives.Add(dwId);
@@ -1709,8 +1709,8 @@ void CPlayerStats::Save(HMESSAGEWRITE hWrite)
 {
     if (!g_pLTClient || !g_pWeaponMgr) return;
 
-    m_Objectives.Save(g_pLTClient, hWrite);
-    m_CompletedObjectives.Save(g_pLTClient, hWrite);
+    m_Objectives.Save(LT2Compat_CSBase(g_pLTClient), hWrite);
+    m_CompletedObjectives.Save(LT2Compat_CSBase(g_pLTClient), hWrite);
 
     g_pLTClient->WriteToMessageDWord(hWrite, m_nHealth);
     g_pLTClient->WriteToMessageDWord(hWrite, m_nDamage);
@@ -1769,8 +1769,8 @@ void CPlayerStats::Load(HMESSAGEREAD hRead)
 {
     if (!g_pLTClient || !g_pWeaponMgr) return;
 
-    m_Objectives.Load(g_pLTClient, hRead);
-    m_CompletedObjectives.Load(g_pLTClient, hRead);
+    m_Objectives.Load(LT2Compat_CSBase(g_pLTClient), hRead);
+    m_CompletedObjectives.Load(LT2Compat_CSBase(g_pLTClient), hRead);
 
     m_nHealth           = g_pLTClient->ReadFromMessageDWord(hRead);
     m_nDamage           = g_pLTClient->ReadFromMessageDWord(hRead);
@@ -2059,7 +2059,7 @@ void CPlayerStats::PrepareInventory()
 
 	// Make sure the summary file is up-to-date...
 
-    pPSummary->RefreshData(g_pLTClient);
+    pPSummary->RefreshData(LT2Compat_CSBase(g_pLTClient));
 
 	if (nNumAmmoTypes > 0)
 	{
@@ -2108,7 +2108,7 @@ void CPlayerStats::SaveInventory()
 	CPlayerSummaryMgr *pPSummary = g_pGameClientShell->GetPlayerSummary();
 
 	// Make sure the summary file is up-to-date...
-    pPSummary->RefreshData(g_pLTClient);
+    pPSummary->RefreshData(LT2Compat_CSBase(g_pLTClient));
 
 
 	if (nNumAmmoTypes > 0)
@@ -4250,7 +4250,7 @@ void CPlayerStats::DrawTargetName()
 			if ( pCharacterFX )
 			{
 				HLTCOLOR hColor = kWhite;
-				char* szName = "";
+				const char* szName = "";
 
 				if ( !pCharacterFX->m_cs.bIsPlayer ) return;
 
@@ -4278,7 +4278,7 @@ void CPlayerStats::DrawTargetName()
 				{
 					LTFLOAT fAlpha = GetConsoleFloat("TargetNameTransparency", 1.0f);
 					uint32 r, g, b;
-					GETRGB(hColor, r, g, b);
+					r = GETR(hColor); g = GETG(hColor); b = GETB(hColor);
 					hColor = SETRGB(r*fAlpha, g*fAlpha, b*fAlpha);
 
 					HSTRING hstrName = g_pLTClient->CreateString(szName);
@@ -4297,7 +4297,9 @@ void CPlayerStats::DrawTargetName()
 					}
 
 					int nTest = (int)(g_pLTClient->GetTime()*10.0f)%255;
-					g_pLTClient->FillRect(m_hTargetNameSurface, &LTRect(0,0,m_nTargetNameWidth,m_nTargetNameHeight), kBlack);
+					// A named rectangle, because FillRect takes an LTRect* and a temporary has no address
+					LTRect rcFill(0,0,m_nTargetNameWidth,m_nTargetNameHeight);
+					g_pLTClient->FillRect(m_hTargetNameSurface, &rcFill, kBlack);
 					pFont->Draw(hstrName, m_hTargetNameSurface, 0, 0, LTF_JUSTIFY_LEFT, kWhite);
 					g_pLTClient->OptimizeSurface(m_hTargetNameSurface, kBlack);
 					g_pLTClient->FreeString(hstrName);

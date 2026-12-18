@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include <stdio.h>
 #include "AIHuman.h"
 #include "iltserver.h"
@@ -287,7 +287,7 @@ LTBOOL CAIHuman::ReadProp(ObjectCreateStruct *pData)
 
 	if ( m_hstrAttributeTemplate )
 	{
-        char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
+        const char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
 		int nTemplateID = g_pAIButeMgr->GetTemplateIDByName(szAttributeTemplate);
 
 		if ( nTemplateID < 0 )
@@ -579,7 +579,7 @@ void CAIHuman::HandleGadget(uint8 nAmmoID)
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL CAIHuman::HandleCommand(char **pTokens, int nArgs)
+LTBOOL CAIHuman::HandleCommand(const char** pTokens, int nArgs)
 {
 	// Let base class have a whack at it...
 
@@ -1077,11 +1077,11 @@ void CAIHuman::UpdateMovement()
 
 		// Move us
 
-        g_pLTServer->TeleportObject(m_hObject, &LTVector(m_vMovePos+vNudge));
+        g_pLTServer->TeleportObject(m_hObject, LT2_TEMP(LTVector(m_vMovePos+vNudge)));
 	}
 	else
 	{
-        g_pLTServer->MoveObject(m_hObject, &LTVector(m_vMovePos+vNudge));
+        g_pLTServer->MoveObject(m_hObject, LT2_TEMP(LTVector(m_vMovePos+vNudge)));
 	}
 
 	// Clear out movement info
@@ -1292,7 +1292,7 @@ void CAIHuman::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 	uint32 dwState;
 	LOAD_DWORD(dwState);
 
-	if (dwState != (DWORD)-1)
+	if (dwState != (uint32)-1)
 	{
 		SetState((CAIHumanState::AIHumanStateType)dwState, LTFALSE);
 
@@ -1598,7 +1598,7 @@ LTRESULT CAIHumanPlugin::PreHook_EditStringList(const char* szRezPath, const cha
 		char szFile[256];
 		sprintf(szFile, "%s\\Attributes\\AIButes.txt", szRezPath);
 		s_AIButeMgr.SetInRezFile(LTFALSE);
-        s_AIButeMgr.Init(g_pLTServer, szFile);
+        s_AIButeMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
 		s_bPluginInitted = LTTRUE;
 	}
 

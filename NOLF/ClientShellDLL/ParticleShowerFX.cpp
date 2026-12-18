@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ParticleShowerFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -47,7 +47,7 @@ LTBOOL CParticleShowerFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CParticleShowerFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CParticleShowerFX::CreateObject(CLTClient *pClientDE)
 {
     if (!pClientDE ) return LTFALSE;
 

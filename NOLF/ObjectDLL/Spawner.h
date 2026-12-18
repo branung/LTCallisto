@@ -14,9 +14,9 @@
 #include "ltengineobjects.h"
 
 
-BaseClass *SpawnObject( char *pszSpawn, const LTVector& vPos, const LTRotation& rRot );
+LT2BaseClass *SpawnObject( char *pszSpawn, const LTVector& vPos, const LTRotation& rRot );
 
-class Spawner : public BaseClass
+class Spawner : public LT2BaseClass
 {
 	public :
 

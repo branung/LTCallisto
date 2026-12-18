@@ -1,7 +1,7 @@
 // BaseFolder.cpp: implementation of the CBaseFolder class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "BaseFolder.h"
 #include "FolderMgr.h"
 #include "FolderCommands.h"
@@ -2241,7 +2241,7 @@ void CBaseFolder::CreateScaleFX(char *szFXName)
 		{
 			LTVector vNewPos;
 			g_pLTClient->GetObjectPos(hSFX, &vNewPos);
-			vNewPos.z *= g_pInterfaceResMgr->GetXRatio();
+			vNewPos.z *= g_pInterfaceResMgr->GetInterfaceZRatio();
 			g_pLTClient->SetObjectPos(hSFX, &vNewPos);
 		}
 
@@ -2280,7 +2280,7 @@ void CBaseFolder::CreateCharFX(INT_CHAR *pChar)
 	    g_pLTClient->RotateAroundAxis(&rRot, &g_vU, fRot);
 
 		VEC_MULSCALAR(vTemp, g_vF, vModPos.z);
-		VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetXRatio());
+		VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetInterfaceZRatio());
 		VEC_ADD(vPos, vPos, vTemp);
 
 		VEC_MULSCALAR(vTemp, g_vR, vModPos.x);

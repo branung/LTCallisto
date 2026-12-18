@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "WeatherFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -90,7 +90,7 @@ LTBOOL CWeatherFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CWeatherFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CWeatherFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CVolumeBrushFX::CreateObject(pClientDE) || !g_pClientButeMgr) return LTFALSE;
 

@@ -1,9 +1,12 @@
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "GameClientShell.h"
 #include "iltclient.h"
 #include "GameSettings.h"
 #include "stdio.h"
+// Off Windows, Stdafx.h supplies what this file needs from windows.h
+#ifdef _WIN32
 #include "windows.h"
+#endif
 #include "ClientRes.h"
 #include "GameClientShell.h"
 
@@ -22,7 +25,7 @@ CGameSettings::CGameSettings()
 //
 //////////////////////////////////////////////////////////////////
 
-LTBOOL CGameSettings::Init (ILTClient* pClientDE, CGameClientShell* pClientShell)
+LTBOOL CGameSettings::Init (CLTClient* pClientDE, CGameClientShell* pClientShell)
 {
     if (!pClientDE || !pClientShell) return LTFALSE;
 
@@ -120,7 +123,8 @@ LTBOOL CGameSettings::ImplementRendererSetting()
 	memset (&current, 0, sizeof (RMode));
     if (m_pClientDE->GetRenderMode (&current) != LT_OK) return LTFALSE;
 
-	if (strcmp (CurrentRenderer.m_RenderDLL, current.m_RenderDLL) == 0 && strcmp (CurrentRenderer.m_Description, current.m_Description) == 0)
+	// Jupiter has one renderer, so the description alone identifies it
+	if (strcmp (CurrentRenderer.m_Description, current.m_Description) == 0)
 	{
 		if (CurrentRenderer.m_Width == current.m_Width && CurrentRenderer.m_Height == current.m_Height)
 		{
@@ -146,7 +150,6 @@ LTBOOL CGameSettings::ImplementRendererSetting()
 
 	m_pClientDE->GetRenderMode (&current);
 	if (stricmp (CurrentRenderer.m_Description, current.m_Description) != 0 ||
-		stricmp (CurrentRenderer.m_RenderDLL, current.m_RenderDLL) != 0 ||
 		CurrentRenderer.m_Width != current.m_Width || CurrentRenderer.m_Height != current.m_Height)
 	{
 		// SetRenderMode() returned success, but it really didn't work

@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "BaseSelectionFolder.h"
 #include "ClientRes.h"
 #include "InterfaceMgr.h"
@@ -109,7 +109,7 @@ LTBOOL CBaseSelectionFolder::Build()
 	if (strlen(m_sSelectStr) == 0)
 	{
         HSTRING hTemp = g_pLTClient->FormatString(IDS_SELECT);
-        char *pTemp = g_pLTClient->GetStringData(hTemp);
+        const char *pTemp = g_pLTClient->GetStringData(hTemp);
 		strncpy(m_sSelectStr,pTemp,ARRAY_LEN(m_sSelectStr));
         g_pLTClient->FreeString(hTemp);
 

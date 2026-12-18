@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "CharacterMgr.h"
 #include "AI.h"
 #include "Scanner.h"
@@ -146,7 +146,7 @@ void CCharacterMgr::PostStartWorld(uint8 nLoadGameFlags)
 		if (hMusicControlFile)
 		{
 			// Is it set to anything?
-			char* pVal = g_pLTServer->GetVarValueString(hMusicControlFile);
+			const char* pVal = g_pLTServer->GetVarValueString(hMusicControlFile);
 			if (pVal && pVal[0] != 0)
 			{
 				g_pMusicMgr->Init(pVal);

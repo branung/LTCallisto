@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIAnimalStrategy.h"
 #include "CharacterMgr.h"
 #include "AIAnimal.h"
@@ -350,7 +350,7 @@ void CAIDogStrategyFollowPath::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIDogStrategyFollowPath::Save(HMESSAGEREAD hWrite)
+void CAIDogStrategyFollowPath::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -451,7 +451,7 @@ void CAIDogStrategyOneShotAni::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIDogStrategyOneShotAni::Save(HMESSAGEREAD hWrite)
+void CAIDogStrategyOneShotAni::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -768,7 +768,7 @@ void CAIPoodleStrategyFollowPath::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIPoodleStrategyFollowPath::Save(HMESSAGEREAD hWrite)
+void CAIPoodleStrategyFollowPath::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -1082,7 +1082,7 @@ void CAISharkStrategyFollowPath::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAISharkStrategyFollowPath::Save(HMESSAGEREAD hWrite)
+void CAISharkStrategyFollowPath::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -1183,7 +1183,7 @@ void CAISharkStrategyOneShotAni::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAISharkStrategyOneShotAni::Save(HMESSAGEREAD hWrite)
+void CAISharkStrategyOneShotAni::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 

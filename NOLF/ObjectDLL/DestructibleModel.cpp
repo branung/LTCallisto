@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "DestructibleModel.h"
 #include "ClientServerShared.h"
 #include "ServerUtilities.h"
@@ -180,7 +180,7 @@ void CDestructibleModel::SetSurfaceType()
 
 		if (m_hstrSurfaceOverride)
 		{
-			char* pSurfName = g_pLTServer->GetStringData(m_hstrSurfaceOverride);
+			const char* pSurfName = g_pLTServer->GetStringData(m_hstrSurfaceOverride);
 			if (pSurfName)
 			{
 				SURFACE* pSurf = g_pSurfaceMgr->GetSurface(pSurfName);
@@ -262,7 +262,7 @@ uint32 CDestructibleModel::ObjectMessageFn(LPBASECLASS pObject, HOBJECT hSender,
 		{
 			if (IsDead() && !m_bCreatedDebris)
 			{
-                ILTServer* pServerDE = BaseClass::GetServerDE();
+                CLTServer* pServerDE = LT2BaseClass::GetServerDE();
 				if (!pServerDE) break;
 
 				SpawnItem();
@@ -286,7 +286,7 @@ uint32 CDestructibleModel::ObjectMessageFn(LPBASECLASS pObject, HOBJECT hSender,
 
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			// ConParse does not destroy szMsg, so this is safe
 			ConParse parse;
@@ -300,7 +300,7 @@ uint32 CDestructibleModel::ObjectMessageFn(LPBASECLASS pObject, HOBJECT hSender,
 					{
 						if (_stricmp(parse.m_Args[0], "FIRE") == 0)
 						{
-							char* pTargetName = parse.m_nArgs > 1 ? parse.m_Args[1] : LTNULL;
+							const char* pTargetName = parse.m_nArgs > 1 ? parse.m_Args[1] : LTNULL;
 							DoExplosion(pTargetName);
 						}
 						else if (_stricmp(parse.m_Args[0], "HIDDEN") == 0)
@@ -358,7 +358,7 @@ uint32 CDestructibleModel::ObjectMessageFn(LPBASECLASS pObject, HOBJECT hSender,
 
 LTBOOL CDestructibleModel::ReadProp(ObjectCreateStruct *)
 {
-    ILTServer* pServerDE = BaseClass::GetServerDE();
+    CLTServer* pServerDE = LT2BaseClass::GetServerDE();
 	if (!pServerDE) return LTFALSE;
 
 	GetDebrisProperties(m_nDebrisId);
@@ -416,10 +416,10 @@ LTBOOL CDestructibleModel::ReadProp(ObjectCreateStruct *)
 
 void CDestructibleModel::CreateWorldModelDebris()
 {
-    ILTServer* pServerDE = BaseClass::GetServerDE();
+    CLTServer* pServerDE = LT2BaseClass::GetServerDE();
 	if (!pServerDE) return;
 
-	char* pName = pServerDE->GetObjectName(m_hObject);
+	const char* pName = pServerDE->GetObjectName(m_hObject);
 	if (!pName || !pName[0]) return;
 
 
@@ -456,11 +456,19 @@ void CDestructibleModel::CreateWorldModelDebris()
 				if (!pDebris) break;
 
 				LTVector vVel, vRotPeriods;
-				vVel.Init(GetRandom(-200.0f, 200.0f),
-					GetRandom(100.0f, 300.0f), GetRandom(-200.0f, 200.0f));
+				// The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+				const float fRndArg32_2 = (float)(GetRandom(-200.0f, 200.0f));
+				const float fRndArg32_1 = (float)(GetRandom(100.0f, 300.0f));
+				const float fRndArg32_0 = (float)(GetRandom(-200.0f, 200.0f));
+				vVel.Init(fRndArg32_0,
+					fRndArg32_1, fRndArg32_2);
 
-				vRotPeriods.Init(GetRandom(-1.0f, 1.0f),
-					GetRandom(-1.0f, 1.0f), GetRandom(-1.0f, 1.0f));
+				// The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+				const float fRndArg31_2 = (float)(GetRandom(-1.0f, 1.0f));
+				const float fRndArg31_1 = (float)(GetRandom(-1.0f, 1.0f));
+				const float fRndArg31_0 = (float)(GetRandom(-1.0f, 1.0f));
+				vRotPeriods.Init(fRndArg31_0,
+					fRndArg31_1, fRndArg31_2);
 
 				pDebris->Start(&vRotPeriods, &vVel);
 			}
@@ -503,7 +511,7 @@ void CDestructibleModel::CreateDebris()
 //
 // ----------------------------------------------------------------------- //
 
-void CDestructibleModel::DoExplosion(char* pTargetName)
+void CDestructibleModel::DoExplosion(const char * pTargetName)
 {
 	CWeapons weapons;
 	weapons.Init(m_hObject);

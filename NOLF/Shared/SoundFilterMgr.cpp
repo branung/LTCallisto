@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SoundFilterMgr.h"
 #include "CommonUtilities.h"
 
@@ -71,7 +71,7 @@ CSoundFilterMgr::~CSoundFilterMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CSoundFilterMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CSoundFilterMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pSoundFilterMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;
@@ -308,7 +308,7 @@ LTRESULT CSoundFilterMgrPlugin::PreHook_EditStringList(
 		char szFile[256];
 		sprintf(szFile, "%s\\%s", szRezPath, SFM_DEFAULT_FILE);
         sm_SoundFilterMgr.SetInRezFile(LTFALSE);
-        sm_SoundFilterMgr.Init(g_pLTServer, szFile);
+        sm_SoundFilterMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
 	}
 
 	return LT_UNSUPPORTED;

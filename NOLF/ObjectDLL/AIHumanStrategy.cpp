@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIHumanStrategy.h"
 #include "CharacterMgr.h"
 #include "AIHuman.h"
@@ -169,7 +169,7 @@ void CAIHumanStrategyFollowPath::HandleModelString(ArgList* pArgList)
 {
 	if ( !pArgList || !pArgList->argv || pArgList->argc == 0 ) return;
 
-	char* szKey = pArgList->argv[0];
+	const char* szKey = pArgList->argv[0];
 	if ( !szKey ) return;
 
 	if ( !_stricmp(szKey, "DOOR") )
@@ -680,7 +680,7 @@ void CAIHumanStrategyFollowPath::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStrategyFollowPath::Save(HMESSAGEREAD hWrite)
+void CAIHumanStrategyFollowPath::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHumanStrategy::Save(hWrite);
 
@@ -831,7 +831,7 @@ void CAIHumanStrategyOneShotAni::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStrategyOneShotAni::Save(HMESSAGEREAD hWrite)
+void CAIHumanStrategyOneShotAni::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHumanStrategy::Save(hWrite);
 
@@ -1361,7 +1361,7 @@ void CAIHumanStrategyDodge::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStrategyDodge::Save(HMESSAGEREAD hWrite)
+void CAIHumanStrategyDodge::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHumanStrategy::Save(hWrite);
 	
@@ -1623,7 +1623,7 @@ void CAIHumanStrategyCover::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStrategyCover::Save(HMESSAGEREAD hWrite)
+void CAIHumanStrategyCover::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHumanStrategy::Save(hWrite);
 
@@ -1780,7 +1780,7 @@ void CAIHumanStrategyCover1WayCorner::Destructor()
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStrategyCover1WayCorner::Save(HMESSAGEREAD hWrite)
+void CAIHumanStrategyCover1WayCorner::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHumanStrategyCover::Save(hWrite);
 
@@ -2026,7 +2026,7 @@ void CAIHumanStrategyCover2WayCorner::Destructor()
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStrategyCover2WayCorner::Save(HMESSAGEREAD hWrite)
+void CAIHumanStrategyCover2WayCorner::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHumanStrategyCover::Save(hWrite);
 
@@ -2614,7 +2614,7 @@ void CAIHumanStrategyGrenadeThrow::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStrategyGrenadeThrow::Save(HMESSAGEREAD hWrite)
+void CAIHumanStrategyGrenadeThrow::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHumanStrategyGrenade::Save(hWrite);
 
@@ -2684,7 +2684,7 @@ void CAIHumanStrategyShoot::HandleModelString(ArgList* pArgList)
 {
 	if ( !pArgList || !pArgList->argv || pArgList->argc == 0 ) return;
 
-	char* szKey = pArgList->argv[0];
+	const char* szKey = pArgList->argv[0];
 	if ( !szKey ) return;
 
 	if ( !_stricmp(szKey, c_szKeyFireWeapon) )
@@ -2947,7 +2947,7 @@ void CAIHumanStrategyShoot::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStrategyShoot::Save(HMESSAGEREAD hWrite)
+void CAIHumanStrategyShoot::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHumanStrategy::Save(hWrite);
 
@@ -3062,7 +3062,7 @@ void CAIHumanStrategyShootBurst::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStrategyShootBurst::Save(HMESSAGEREAD hWrite)
+void CAIHumanStrategyShootBurst::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHumanStrategyShoot::Save(hWrite);
 
@@ -3317,7 +3317,7 @@ void CAIHumanStrategyFlashlight::FlashlightCreate()
 		GetAI()->Link(m_hFlashlightModel);
 
 		HATTACHMENT hAttachment;
-		if ( LT_OK == g_pLTServer->CreateAttachment(GetAI()->GetObject(), m_hFlashlightModel, "LeftHand", &LTVector(0,0,0), &LTRotation(0,0,0,1), &hAttachment) )
+		if ( LT_OK == g_pLTServer->CreateAttachment(GetAI()->GetObject(), m_hFlashlightModel, "LeftHand", LT2_TEMP(LTVector(0,0,0)), LT2_TEMP(LTRotation(0,0,0,1)), &hAttachment) )
 		{
 
 		}
@@ -3386,7 +3386,7 @@ void CAIHumanStrategyFlashlight::HandleModelString(ArgList* pArgList)
 {
 	if ( !pArgList || !pArgList->argv || pArgList->argc == 0 ) return;
 
-	char* szKey = pArgList->argv[0];
+	const char* szKey = pArgList->argv[0];
 	if ( !szKey ) return;
 
 	if ( !_stricmp(szKey, "FL_SHOW") )
@@ -3440,7 +3440,7 @@ void CAIHumanStrategyFlashlight::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStrategyFlashlight::Save(HMESSAGEREAD hWrite)
+void CAIHumanStrategyFlashlight::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHumanStrategy::Save(hWrite);
 

@@ -13,7 +13,7 @@
 
 #include "ltengineobjects.h"
 
-class Key : public BaseClass
+class Key : public LT2BaseClass
 {
 	public :
 

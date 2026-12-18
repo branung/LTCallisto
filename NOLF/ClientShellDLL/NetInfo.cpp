@@ -13,7 +13,7 @@
 
 // Includes...
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "NetInfo.h"
 #include "Sparam.h"
 
@@ -219,7 +219,7 @@ CNinfoGame* CNinfoMgr::AddGame(const char* sInfo, NetSession* pNetSession, DWORD
 		count = atoi(sTemp);
 	}
 
-	for (i = 1; i <= count; i++)
+	for (int i= 1; i <= count; i++)
 	{
 		char sBase[32];
 		wsprintf(sBase, "%s%i", NST_PLRNAME_BASE, i);
@@ -421,7 +421,7 @@ BOOL CNinfoGame::Init(char* sName, char* sHost, char* sLevel, int nType, NetSess
 
 	// Calculate a CRC value...
 
-	m_dwCRC = m_pNetSession->m_guidInst.a;
+	m_dwCRC = m_pNetSession->m_guidInst.guid.a;
 
 
 	// All done...

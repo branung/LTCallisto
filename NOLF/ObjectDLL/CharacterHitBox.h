@@ -93,8 +93,8 @@ class CCharacterHitBox : public GameBase
 		void RemoveNodeRadiusModels();
 		void UpdateNodeRadiusModels();
 
-		void Save(HMESSAGEREAD hRead);
-		void Load(HMESSAGEWRITE hWrite);
+		void Save(HMESSAGEWRITE hRead);
+		void Load(HMESSAGEREAD hWrite);
 };
 
 

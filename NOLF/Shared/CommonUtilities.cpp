@@ -8,17 +8,17 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "CommonUtilities.h"
 #include "ltbasedefs.h"
 
 // Model and transform interface pointers
 
 ILTMath*             g_pMathLT = LTNULL;
-ILTModel*            g_pModelLT = LTNULL;
+CLTModel*            g_pModelLT = LTNULL;
 ILTTransform*        g_pTransLT = LTNULL;
 ILTPhysics*          g_pPhysicsLT = LTNULL;
-ILTCSBase*			 g_pBaseLT = LTNULL;
+CLTCSBase*			 g_pBaseLT = LTNULL;
 
 // Temp buffer...
 
@@ -75,7 +75,7 @@ WaveFn GetWaveFn(WaveType waveType)
 		return WaveFn_SlowOn;
 }
 
-WaveType ParseWaveType(char *pStr)
+WaveType ParseWaveType(const char *pStr)
 {
 	if(stricmp(pStr, WAVESTR_LINEAR) == 0)
 	{

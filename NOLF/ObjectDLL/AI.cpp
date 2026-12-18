@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AI.h"
 #include "Destructible.h"
 #include "Weapons.h"
@@ -139,7 +139,7 @@ END_CLASS_DEFAULT_FLAGS_PLUGIN(CAI, CCharacter, NULL, NULL, 0, CAIPlugin)
 
 HOBJECT s_hFilterAI = LTNULL;
 
-LTBOOL CAI::DefaultFilterFn(HOBJECT hObj, void *pUserData)
+bool CAI::DefaultFilterFn(HOBJECT hObj, void *pUserData)
 {
     if ( !hObj ) return LTFALSE;
     if ( hObj == s_hFilterAI ) return LTFALSE;
@@ -161,7 +161,7 @@ LTBOOL CAI::DefaultFilterFn(HOBJECT hObj, void *pUserData)
 	return LiquidFilterFn(hObj, pUserData);
 }
 
-LTBOOL CAI::BodyFilterFn(HOBJECT hObj, void *pUserData)
+bool CAI::BodyFilterFn(HOBJECT hObj, void *pUserData)
 {
     if (!hObj ) return LTFALSE;
     if ( hObj == s_hFilterAI ) return LTFALSE;
@@ -176,7 +176,7 @@ LTBOOL CAI::BodyFilterFn(HOBJECT hObj, void *pUserData)
 	return LiquidFilterFn(hObj, pUserData);
 }
 
-LTBOOL CAI::ShootThroughFilterFn(HOBJECT hObj, void *pUserData)
+bool CAI::ShootThroughFilterFn(HOBJECT hObj, void *pUserData)
 {
     if ( !hObj ) return LTFALSE;
     if ( hObj == s_hFilterAI ) return LTFALSE;
@@ -203,7 +203,7 @@ LTBOOL CAI::ShootThroughFilterFn(HOBJECT hObj, void *pUserData)
 	return LiquidFilterFn(hObj, pUserData);
 }
 
-LTBOOL CAI::ShootThroughPolyFilterFn(HPOLY hPoly, void *pUserData)
+bool CAI::ShootThroughPolyFilterFn(HPOLY hPoly, void *pUserData)
 {
     if ( INVALID_HPOLY == hPoly ) return LTFALSE;
 
@@ -222,7 +222,7 @@ LTBOOL CAI::ShootThroughPolyFilterFn(HPOLY hPoly, void *pUserData)
     return LTTRUE;
 }
 
-LTBOOL CAI::SeeThroughFilterFn(HOBJECT hObj, void *pUserData)
+bool CAI::SeeThroughFilterFn(HOBJECT hObj, void *pUserData)
 {
     if ( !hObj ) return LTFALSE;
     if ( hObj == s_hFilterAI ) return LTFALSE;
@@ -249,7 +249,7 @@ LTBOOL CAI::SeeThroughFilterFn(HOBJECT hObj, void *pUserData)
 	return LiquidFilterFn(hObj, pUserData);
 }
 
-LTBOOL CAI::SeeThroughPolyFilterFn(HPOLY hPoly, void *pUserData)
+bool CAI::SeeThroughPolyFilterFn(HPOLY hPoly, void *pUserData)
 {
     if ( INVALID_HPOLY == hPoly ) return LTFALSE;
 
@@ -320,7 +320,7 @@ CAI::CAI() : CCharacter()
 	memset(m_apWeaponPositions, LTNULL, sizeof(CAttachmentPosition*)*AI_MAX_WEAPONS);
 
 	m_cObjects = -1;
-	memset(m_apObjects, LTNULL, sizeof(BaseClass*)*AI_MAX_OBJECTS);
+	memset(m_apObjects, LTNULL, sizeof(LPBASECLASS)*AI_MAX_OBJECTS);
 	memset(m_apObjectPositions, LTNULL, sizeof(CAttachmentPosition*)*AI_MAX_OBJECTS);
 
 	m_eModelStyle = eModelStyleDefault;
@@ -587,7 +587,7 @@ uint32 CAI::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hRea
 
 		case MID_TRIGGER:
 		{
-            const char* szMessage = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+            const char* szMessage = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleTrigger(hSender, szMessage);
 		}
 		break;
@@ -615,7 +615,7 @@ LTBOOL CAI::ReadProp(ObjectCreateStruct *pData)
 
 	if ( m_hstrAttributeTemplate )
 	{
-        char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
+        const char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
 		int nTemplateID = g_pAIButeMgr->GetTemplateIDByName(szAttributeTemplate);
 
 		if ( nTemplateID < 0 )
@@ -1200,7 +1200,7 @@ void CAI::HandleDamage(const DamageStruct& damage)
 		memset(m_apWeaponPositions, LTNULL, sizeof(CAttachmentPosition*)*AI_MAX_WEAPONS);
 
 		m_cObjects = 0;
-		memset(m_apObjects, LTNULL, sizeof(BaseClass*)*AI_MAX_OBJECTS);
+		memset(m_apObjects, LTNULL, sizeof(LPBASECLASS)*AI_MAX_OBJECTS);
 		memset(m_apObjectPositions, LTNULL, sizeof(CAttachmentPosition*)*AI_MAX_OBJECTS);
 
 		if ( IsControlledByCinematicTrigger() )
@@ -1278,7 +1278,7 @@ LTBOOL CAI::ProcessTriggerMsg(const char* pMsg)
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL CAI::ProcessCommand(char** pTokens, int nArgs, char* pNextCommand)
+LTBOOL CAI::ProcessCommand(const char** pTokens, int nArgs, const char* pNextCommand)
 {
 	// Wake us back up if we get a message
 
@@ -1305,7 +1305,7 @@ LTBOOL CAI::ProcessCommand(char** pTokens, int nArgs, char* pNextCommand)
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL CAI::HandleCommand(char** pTokens, int nArgs)
+LTBOOL CAI::HandleCommand(const char** pTokens, int nArgs)
 {
 	// Let the state have a whack at it
 
@@ -1331,7 +1331,7 @@ LTBOOL CAI::HandleCommand(char** pTokens, int nArgs)
 			}
 			else
 			{
-                g_pLTServer->SetVelocity(m_hObject, &LTVector(0,0,0));
+                g_pLTServer->SetVelocity(m_hObject, LT2_TEMP(LTVector(0,0,0)));
 
 				dwFlags &= ~FLAG_GRAVITY;
 			}
@@ -1557,7 +1557,7 @@ LTBOOL CAI::HandleCommand(char** pTokens, int nArgs)
 //
 // --------------------------------------------------------------------------- //
 
-void CAI::HandleCommandParameters(char** pTokens, int nArgs)
+void CAI::HandleCommandParameters(const char** pTokens, int nArgs)
 {
 	int iToken = 1;
 	while ( iToken < nArgs )
@@ -1565,7 +1565,7 @@ void CAI::HandleCommandParameters(char** pTokens, int nArgs)
 		char szName[64];
 		char szValue[256];
 
-		char *pEqual = strchr(pTokens[iToken], '=');
+		const char *pEqual = strchr(pTokens[iToken], '=');
 
 		if ( !pEqual )
 		{
@@ -2306,7 +2306,7 @@ void CAI::HandleModelString(ArgList* pArgList)
 {
     if (!g_pLTServer || !pArgList || !pArgList->argv || pArgList->argc == 0) return;
 
-	char* pKey = pArgList->argv[0];
+	const char* pKey = pArgList->argv[0];
 	if (!pKey) return;
 
 	if (stricmp(pKey, c_szKeyBodySlump) == 0)
@@ -2317,7 +2317,7 @@ void CAI::HandleModelString(ArgList* pArgList)
 		CollisionInfo Info;
         g_pLTServer->GetStandingOn(m_hObject, &Info);
 
-		if (Info.m_hPoly && Info.m_hPoly != INVALID_HPOLY)
+		if (Info.m_hPoly != INVALID_HPOLY)
 		{
 			eSurface = (SurfaceType)GetSurfaceType(Info.m_hPoly);
 		}

@@ -1,7 +1,7 @@
 // FolderJoinLAN.cpp: implementation of the CFolderJoinLAN class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderJoinLAN.h"
 #include "FolderMgr.h"
 #include "FolderCommands.h"

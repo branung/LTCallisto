@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PlayerCamera.h"
 #include "iltclient.h"
 #include <stdio.h>
@@ -207,7 +207,7 @@ CPlayerCamera::CPlayerCamera()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CPlayerCamera::Init(ILTClient* pClientDE)
+LTBOOL CPlayerCamera::Init(CLTClient* pClientDE)
 {
     if (!pClientDE) return LTFALSE;
 	m_pClientDE = pClientDE;

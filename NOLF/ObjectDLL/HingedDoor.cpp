@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "HingedDoor.h"
 
 BEGIN_CLASS(HingedDoor)
@@ -150,7 +150,7 @@ uint32 HingedDoor::EngineMessageFn(uint32 messageID, void *pData, float fData)
 
 LTBOOL HingedDoor::ReadProp(ObjectCreateStruct *)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
     if (!pServerDE) return LTFALSE;
 
 	pServerDE->GetPropBool("OpenAway", &m_bOpenAway);
@@ -169,7 +169,7 @@ LTBOOL HingedDoor::ReadProp(ObjectCreateStruct *)
 
 void HingedDoor::InitialUpdate()
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
 	// Save original angles...
@@ -188,7 +188,7 @@ void HingedDoor::InitialUpdate()
 
 void HingedDoor::SetClosed(LTBOOL bInitialize)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
 	if (!bInitialize)
@@ -295,7 +295,7 @@ void HingedDoor::SetOpening()
 
 void HingedDoor::Save(HMESSAGEWRITE hWrite, uint8 nType)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	pServerDE->WriteToMessageByte(hWrite, m_bOpenAway);
@@ -314,7 +314,7 @@ void HingedDoor::Save(HMESSAGEWRITE hWrite, uint8 nType)
 
 void HingedDoor::Load(HMESSAGEREAD hRead, uint8 nType)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
     m_bOpenAway         = (LTBOOL) pServerDE->ReadFromMessageByte(hRead);

@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PolyDebrisFX.h"
 #include "GameClientShell.h"
 #include "VarTrack.h"
@@ -143,8 +143,16 @@ void CPolygonDebrisFX::CreateDebris(int i, LTVector vPos)
 	pls.pTexture			= m_cs.PolyDebrisFX.szTexture[0] ? m_cs.PolyDebrisFX.szTexture : LTNULL;
 	pls.vStartPos			= vPos - vLength;
 	pls.vEndPos				= vPos + vLength;
-    pls.vInnerColorStart    = LTVector(GetRandom(vMinC1.x, vMaxC1.x), GetRandom(vMinC1.y, vMaxC1.y), GetRandom(vMinC1.z, vMaxC1.z));
-    pls.vInnerColorEnd      = LTVector(GetRandom(vMinC2.x, vMaxC2.x), GetRandom(vMinC2.y, vMaxC2.y), GetRandom(vMinC2.z, vMaxC2.z));
+    // The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+    const float fRndArg27_2 = (float)(GetRandom(vMinC1.z, vMaxC1.z));
+    const float fRndArg27_1 = (float)(GetRandom(vMinC1.y, vMaxC1.y));
+    const float fRndArg27_0 = (float)(GetRandom(vMinC1.x, vMaxC1.x));
+    pls.vInnerColorStart    = LTVector(fRndArg27_0, fRndArg27_1, fRndArg27_2);
+    // The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+    const float fRndArg26_2 = (float)(GetRandom(vMinC2.z, vMaxC2.z));
+    const float fRndArg26_1 = (float)(GetRandom(vMinC2.y, vMaxC2.y));
+    const float fRndArg26_0 = (float)(GetRandom(vMinC2.x, vMaxC2.x));
+    pls.vInnerColorEnd      = LTVector(fRndArg26_0, fRndArg26_1, fRndArg26_2);
 	pls.vOuterColorStart	= pls.vInnerColorStart;
 	pls.vOuterColorEnd		= pls.vInnerColorEnd;
 	pls.fAlphaStart			= m_cs.PolyDebrisFX.fInitialAlpha;
@@ -293,8 +301,16 @@ void CPolygonDebrisFX::SetDebrisPos(int i, LTVector vPos)
         LTVector vMaxC2 = m_cs.PolyDebrisFX.vMaxColor2;
 
 		ls.vEndPos				= vPos;
-        ls.vInnerColorStart     = LTVector(GetRandom(vMinC1.x, vMaxC1.x), GetRandom(vMinC1.y, vMaxC1.y), GetRandom(vMinC1.z, vMaxC1.z));
-        ls.vInnerColorEnd       = LTVector(GetRandom(vMinC2.x, vMaxC2.x), GetRandom(vMinC2.y, vMaxC2.y), GetRandom(vMinC2.z, vMaxC2.z));
+        // The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+        const float fRndArg25_2 = (float)(GetRandom(vMinC1.z, vMaxC1.z));
+        const float fRndArg25_1 = (float)(GetRandom(vMinC1.y, vMaxC1.y));
+        const float fRndArg25_0 = (float)(GetRandom(vMinC1.x, vMaxC1.x));
+        ls.vInnerColorStart     = LTVector(fRndArg25_0, fRndArg25_1, fRndArg25_2);
+        // The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+        const float fRndArg24_2 = (float)(GetRandom(vMinC2.z, vMaxC2.z));
+        const float fRndArg24_1 = (float)(GetRandom(vMinC2.y, vMaxC2.y));
+        const float fRndArg24_0 = (float)(GetRandom(vMinC2.x, vMaxC2.x));
+        ls.vInnerColorEnd       = LTVector(fRndArg24_0, fRndArg24_1, fRndArg24_2);
 		ls.fAlphaStart			= m_cs.PolyDebrisFX.fInitialAlpha;
 		ls.fAlphaEnd			= m_cs.PolyDebrisFX.fFinalAlpha;
         //ls.fLifeTime            = m_fDebrisLife[i] - (g_pLTClient->GetTime() - m_fStartTime);

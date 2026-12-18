@@ -9,7 +9,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include <stdio.h>
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -259,7 +259,7 @@ LTBOOL CLightFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CLightFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CLightFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 
@@ -438,7 +438,7 @@ void CLightFX::UpdateLightIntensity(LAInfo &info)
 // ----------------------------------------------------------------------- //
 void CLightFX::PlayRampSound(int nDirection)
 {
-    char *sound = LTNULL;
+    const char *sound = LTNULL;
 
     // Set the char pointer
 	if (nDirection == 1 && m_hstrRampUpSound)

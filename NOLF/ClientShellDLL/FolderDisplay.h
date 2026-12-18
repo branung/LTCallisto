@@ -19,9 +19,12 @@ typedef struct FolderDisplayResolution_t
     uint32 m_dwBitDepth;    // Screen bitdepth
 } FolderDisplayResolution;
 
+// Jupiter's RMode has no m_bHardware or m_RenderDLL, so nothing fills those two here.
+// m_bHWTnL is new, and the engine reads it back on SetRenderMode.
 typedef struct FolderDisplayRenderer_t
 {
     LTBOOL   m_bHardware;
+	bool	m_bHWTnL;				// Passed back to the engine
 
 	char	m_renderDll[200];		// The DLL name for the renderer
 	char	m_internalName[200];	// This is what the DLLs use to identify a card

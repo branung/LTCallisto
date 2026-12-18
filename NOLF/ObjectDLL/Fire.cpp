@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Fire.h"
 #include "ClientServerShared.h"
 #include "ObjectMsgs.h"
@@ -140,7 +140,7 @@ uint32 Fire::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hRe
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleMsg(hSender, szMsg);
 		}
 		break;

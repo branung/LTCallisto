@@ -10,11 +10,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PlayerSoundFX.h"
 #include "GameClientShell.h"
 #include "iltclient.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -48,7 +48,7 @@ LTBOOL CPlayerSoundFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CPlayerSoundFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CPlayerSoundFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 

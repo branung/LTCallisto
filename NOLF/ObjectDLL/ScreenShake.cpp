@@ -8,10 +8,10 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenShake.h"
 #include "iltserver.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "PlayerObj.h"
 #include "SoundMgr.h"
 #include "ObjectMsgs.h"
@@ -27,7 +27,7 @@ BEGIN_CLASS(ScreenShake)
 	ADD_REALPROP_FLAG(AreaOfEffect, c_fENTIRE_LEVEL, PF_RADIUS)
 	ADD_STRINGPROP_FLAG(ShakeSound, "", PF_FILENAME)
 	ADD_REALPROP_FLAG(SoundRadius, 500.0f, PF_RADIUS)
-END_CLASS_DEFAULT(ScreenShake, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(ScreenShake, LT2BaseClass, NULL, NULL)
 
 // ----------------------------------------------------------------------- //
 //
@@ -37,7 +37,7 @@ END_CLASS_DEFAULT(ScreenShake, BaseClass, NULL, NULL)
 //
 // ----------------------------------------------------------------------- //
 
-ScreenShake::ScreenShake() : BaseClass(OT_NORMAL)
+ScreenShake::ScreenShake() : LT2BaseClass(OT_NORMAL)
 {
 	VEC_SET(m_vAmount, 1.0f, 1.0f, 1.0f);
 	m_nNumShakes	= c_nINFINITE_SHAKES;
@@ -118,7 +118,7 @@ uint32 ScreenShake::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData
 	}
 
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 
@@ -144,7 +144,7 @@ void ScreenShake::Update()
 
 	if (m_hstrSound)
 	{
-        char* pSound = g_pLTServer->GetStringData(m_hstrSound);
+        const char* pSound = g_pLTServer->GetStringData(m_hstrSound);
 		g_pServerSoundMgr->PlaySoundFromPos(vMyPos, pSound, m_fSoundRadius, SOUNDPRIORITY_MISC_LOW);
 	}
 
@@ -265,7 +265,7 @@ uint32 ScreenShake::ObjectMessageFn( HOBJECT hSender, uint32 messageID, HMESSAGE
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			if (_stricmp(szMsg, "ON") == 0)
 			{
@@ -281,7 +281,7 @@ uint32 ScreenShake::ObjectMessageFn( HOBJECT hSender, uint32 messageID, HMESSAGE
 		default : break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 
@@ -295,7 +295,7 @@ uint32 ScreenShake::ObjectMessageFn( HOBJECT hSender, uint32 messageID, HMESSAGE
 
 void ScreenShake::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	pServerDE->WriteToMessageVector(hWrite, &m_vAmount);
@@ -317,7 +317,7 @@ void ScreenShake::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 
 void ScreenShake::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
 	pServerDE->ReadFromMessageVector(hRead, &m_vAmount);
@@ -339,10 +339,10 @@ void ScreenShake::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 
 void ScreenShake::CacheFiles()
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
-    char* pFile = LTNULL;
+    const char* pFile = LTNULL;
 	if (m_hstrSound)
 	{
 		pFile = pServerDE->GetStringData(m_hstrSound);

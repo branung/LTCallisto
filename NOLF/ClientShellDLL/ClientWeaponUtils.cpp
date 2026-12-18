@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ClientWeaponUtils.h"
 #include "ClientUtilities.h"
 #include "GameClientShell.h"
@@ -18,7 +18,7 @@
 #include "SurfaceFunctions.h"
 
 extern CGameClientShell* g_pGameClientShell;
-extern ILTClient* g_pLTClient;
+// No extern for g_pLTClient, because iclientshell.h declares it and LT2Compat's macro would expand a redeclaration
 
 // ----------------------------------------------------------------------- //
 //
@@ -30,7 +30,7 @@ extern ILTClient* g_pLTClient;
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL AttackerLiquidFilterFn(HLOCALOBJ hObj, void *pUserData)
+bool AttackerLiquidFilterFn(HLOCALOBJ hObj, void *pUserData)
 {
 	// We're not attacking our self...
 

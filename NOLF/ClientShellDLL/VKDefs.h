@@ -13,6 +13,11 @@
 
 char VKToASCII (int nKey);
 
+// windows.h defines these on Windows. Elsewhere the block below defines them with the same values.
+#if defined(__PSX2) || defined(__LINUX)
+#define DEFINE_WINDOWS_VIRTUAL_KEYS     1
+#endif
+
 #ifdef DEFINE_WINDOWS_VIRTUAL_KEYS
 
 #define VK_LBUTTON		1

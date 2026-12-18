@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SharedFXStructs.h"
 
 /////////////////////////////////////////////////////////////////////////////
@@ -29,7 +29,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-void CHARCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void CHARCREATESTRUCT::Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -54,7 +54,7 @@ void CHARCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 //
 // ----------------------------------------------------------------------- //
 
-void CHARCREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void CHARCREATESTRUCT::Read(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
@@ -101,7 +101,7 @@ void CHARCREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void BODYCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void BODYCREATESTRUCT::Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -119,7 +119,7 @@ void BODYCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 //
 // ----------------------------------------------------------------------- //
 
-void BODYCREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void BODYCREATESTRUCT::Read(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
@@ -277,7 +277,7 @@ STEAMCREATESTRUCT::~STEAMCREATESTRUCT()
 //
 // ----------------------------------------------------------------------- //
 
-void STEAMCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void STEAMCREATESTRUCT::Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -310,7 +310,7 @@ void STEAMCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 //
 // ----------------------------------------------------------------------- //
 
-void STEAMCREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void STEAMCREATESTRUCT::Read(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
@@ -353,7 +353,7 @@ void STEAMCREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void EXPLOSIONCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void EXPLOSIONCREATESTRUCT::Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -373,7 +373,7 @@ void EXPLOSIONCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 //
 // ----------------------------------------------------------------------- //
 
-void EXPLOSIONCREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void EXPLOSIONCREATESTRUCT::Read(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
@@ -416,7 +416,7 @@ SPRINKLETYPECREATESTRUCT::~SPRINKLETYPECREATESTRUCT()
 //
 // ----------------------------------------------------------------------- //
 
-void SPRINKLETYPECREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void SPRINKLETYPECREATESTRUCT::Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -440,7 +440,7 @@ void SPRINKLETYPECREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite
 //
 // ----------------------------------------------------------------------- //
 
-void SPRINKLETYPECREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void SPRINKLETYPECREATESTRUCT::Read(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
@@ -464,7 +464,7 @@ void SPRINKLETYPECREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void SPRINKLESCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void SPRINKLESCREATESTRUCT::Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -487,7 +487,7 @@ void SPRINKLESCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 //
 // ----------------------------------------------------------------------- //
 
-void SPRINKLESCREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void SPRINKLESCREATESTRUCT::Read(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
@@ -518,7 +518,7 @@ void SPRINKLESCREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void LTCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void LTCREATESTRUCT::Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -540,7 +540,7 @@ void LTCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 //
 // ----------------------------------------------------------------------- //
 
-void LTCREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void LTCREATESTRUCT::Read(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
@@ -585,7 +585,7 @@ LTCREATESTRUCT::~LTCREATESTRUCT()
 //
 // ----------------------------------------------------------------------- //
 
-void MINECREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void MINECREATESTRUCT::Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -603,7 +603,7 @@ void MINECREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 //
 // ----------------------------------------------------------------------- //
 
-void MINECREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void MINECREATESTRUCT::Read(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
@@ -632,7 +632,7 @@ void MINECREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void PVCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void PVCREATESTRUCT::Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -649,7 +649,7 @@ void PVCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 //
 // ----------------------------------------------------------------------- //
 
-void PVCREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void PVCREATESTRUCT::Read(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
@@ -714,7 +714,7 @@ OBJSPRITECREATESTRUCT::~OBJSPRITECREATESTRUCT()
 //
 // ----------------------------------------------------------------------- //
 
-void OBJSPRITECREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void OBJSPRITECREATESTRUCT::Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -731,7 +731,7 @@ void OBJSPRITECREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 //
 // ----------------------------------------------------------------------- //
 
-void OBJSPRITECREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void OBJSPRITECREATESTRUCT::Read(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 

@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "WeaponMgr.h"
 #include "ClientWeaponSFX.h"
 #include "SFXMsgIds.h"
@@ -21,6 +21,8 @@
 #include "ServerUtilities.h"
 #include "GameBase.h"
 
+// theStruct is passed directly, because a cast to its own type makes a temporary that only MSVC binds to a reference.
+// Neither callee writes through the reference.
 static void CreateServerMark(CLIENTWEAPONFX & theStruct);
 static void CreateServerExitMark(const CLIENTWEAPONFX & theStruct);
 
@@ -58,7 +60,7 @@ void CreateClientWeaponFX(CLIENTWEAPONFX & theStruct)
 				{
 					if (WFX_MARK & pAmmo->pImpactFX->nFlags)
 					{
-                        CreateServerMark((CLIENTWEAPONFX)theStruct);
+                        CreateServerMark(theStruct);
 					}
 				}
 
@@ -212,7 +214,7 @@ static void CreateServerMark(CLIENTWEAPONFX & theStruct)
             g_pLTServer->RemoveAttachment(hAttachment);
 		}
 
-        pMoveMark->Setup((CLIENTWEAPONFX)theStruct);
+        pMoveMark->Setup(theStruct);
 		return;
 	}
 
@@ -233,7 +235,7 @@ static void CreateServerMark(CLIENTWEAPONFX & theStruct)
 	createStruct.m_Flags = FLAG_VISIBLE | FLAG_NOLIGHT | FLAG_ROTATEABLESPRITE;
 	createStruct.m_Pos = theStruct.vPos;
 
-    g_pLTServer->AlignRotation(&(createStruct.m_Rotation), &((LTVector)theStruct.vSurfaceNormal), LTNULL);
+    g_pLTServer->AlignRotation(&(createStruct.m_Rotation), LT2_TEMP((LTVector)theStruct.vSurfaceNormal), LTNULL);
 
 
     HCLASS hClass = g_pLTServer->GetClass("CServerMark");
@@ -256,7 +258,7 @@ static void CreateServerMark(CLIENTWEAPONFX & theStruct)
         g_pLTServer->ScaleObject(pMark->m_hObject, &vScale);
 	}
 
-	pMark->Setup((CLIENTWEAPONFX)theStruct);
+	pMark->Setup(theStruct);
 }
 
 

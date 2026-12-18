@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "TranslucentWorldModel.h"
 #include "iltserver.h"
 #include "ObjectMsgs.h"
@@ -180,7 +180,7 @@ uint32 TranslucentWorldModel::ObjectMessageFn(HOBJECT hSender, uint32 messageID,
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleTrigger(hSender, szMsg);
 		}
 		break;

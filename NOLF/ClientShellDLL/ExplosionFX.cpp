@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ExplosionFX.h"
 #include "FXButeMgr.h"
 #include "ClientServerShared.h"
@@ -31,7 +31,7 @@ LTBOOL CExplosionFX::Init(HLOCALOBJ hServObj, HMESSAGEREAD hMessage)
 	EXPLOSIONCREATESTRUCT cs;
 
 	cs.hServerObj = hServObj;
-    cs.Read(g_pLTClient, hMessage);
+    cs.Read(LT2Compat_CSBase(g_pLTClient), hMessage);
 
 	return Init(&cs);
 }
@@ -66,7 +66,7 @@ LTBOOL CExplosionFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CExplosionFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CExplosionFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 

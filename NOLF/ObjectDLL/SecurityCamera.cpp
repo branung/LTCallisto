@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SecurityCamera.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
@@ -236,7 +236,7 @@ uint32 SecurityCamera::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSA
             ILTCommon* pCommon = g_pLTServer->Common();
 			if (!pCommon) return 0;
 
-			const char *szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char *szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			// ConParse does not destroy szMsg, so this is safe
 			ConParse parse;
@@ -805,7 +805,7 @@ void SecurityCamera::UpdateRotation()
 
 void SecurityCamera::CacheFiles()
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
 	// Cache sounds...
@@ -1125,7 +1125,7 @@ LTFLOAT SecurityCamera::GetFocusTime()
 
 void SecurityCamera::Save(HMESSAGEWRITE hWrite)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	m_LightTimer.Save(hWrite);
@@ -1163,7 +1163,7 @@ void SecurityCamera::Save(HMESSAGEWRITE hWrite)
 
 void SecurityCamera::Load(HMESSAGEREAD hRead)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
 	m_LightTimer.Load(hRead);

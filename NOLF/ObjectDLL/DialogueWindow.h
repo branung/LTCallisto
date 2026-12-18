@@ -15,7 +15,7 @@
 
 #include "SCDefs.h"
 #include "Character.h"
-#define CPrBase BaseClass
+#define CPrBase LT2BaseClass
 #define CActor CCharacter
 
 
@@ -34,11 +34,11 @@ class CDialogueWindow : public CPrBase
         uint32              EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData);
 		BOOL				IsPlaying() { return m_bPlaying; }
         BOOL                PlayDialogue(uint32 dwID, CActor* pSpeaker, BOOL bStayOpen, const char *szActorName,
-											char *szDecisions = NULL);
+											const char *szDecisions = NULL);
         BOOL                PlayDialogue(uint32 dwID, BOOL bStayOpen, const char *szActorName,
-								   char *szDecisions, CinematicTrigger* pCinematic);
+								   const char *szDecisions, CinematicTrigger* pCinematic);
 		void				StopDialogue() { if(m_pCurSpeaker) m_pCurSpeaker->KillDialogueSound(); }
-        BOOL                SendMessage(uint32 dwID, BOOL bStayOpen, const char *szActorName, char *szDecisions);
+        BOOL                SendMessage(uint32 dwID, BOOL bStayOpen, const char *szActorName, const char *szDecisions);
 
 	private:
 
@@ -59,7 +59,7 @@ inline CDialogueWindow::CDialogueWindow()
 }
 
 
-inline BOOL CDialogueWindow::SendMessage(uint32 dwID, BOOL bStayOpen, const char *szActorName, char *szDecisions)
+inline BOOL CDialogueWindow::SendMessage(uint32 dwID, BOOL bStayOpen, const char *szActorName, const char *szDecisions)
 {
 	// Bring up a dialogue window on the client (NOTE: This goes to ALL CLIENTS)
     HMESSAGEWRITE hMsg = g_pLTServer->StartMessage(LTNULL, SCM_PLAY_DIALOGUE);

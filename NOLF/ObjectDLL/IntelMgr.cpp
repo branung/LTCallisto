@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "IntelMgr.h"
 #include "CommonUtilities.h"
 #include "DebrisMgr.h"
@@ -70,7 +70,7 @@ CIntelMgr::~CIntelMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CIntelMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CIntelMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pIntelMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;
@@ -358,7 +358,7 @@ LTRESULT CIntelMgrPlugin::PreHook_EditStringList(
 		char szFile[256];
 		sprintf(szFile, "%s\\%s", szRezPath, INTELMGR_DEFAULT_FILE);
         sm_IntelMgr.SetInRezFile(LTFALSE);
-        sm_IntelMgr.Init(g_pLTServer, szFile);
+        sm_IntelMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
 	}
 
 	if (!PopulateStringList(aszStrings, pcStrings, cMaxStrings, cMaxStringLength))
@@ -437,7 +437,7 @@ LTRESULT CIntelMgrPlugin::PreHook_Dims(
 		char szFile[256];
 		sprintf(szFile, "%s\\%s", szRezPath, INTELMGR_DEFAULT_FILE);
         sm_IntelMgr.SetInRezFile(LTFALSE);
-        sm_IntelMgr.Init(g_pLTServer, szFile);
+        sm_IntelMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
 	}
 
 	INTEL* pIntel = g_pIntelMgr->GetIntel((char*)szPropValue);

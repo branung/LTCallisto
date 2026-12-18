@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Subtitle.h"
 #include "InterfaceMgr.h"
 
@@ -190,7 +190,7 @@ void CSubtitle::Draw()
 	// Show subtitles if conversations in range)...
 
 	LTVector vListenerPos;
-	LTBOOL bListenerInClient;
+	bool bListenerInClient;
 	LTRotation rRot;
 	g_pLTClient->GetListener(&bListenerInClient, &vListenerPos, &rRot);
 

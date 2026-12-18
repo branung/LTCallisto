@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ParticleSystem.h"
 #include "iltserver.h"
 #include "SFXMsgIds.h"
@@ -144,12 +144,12 @@ uint32 ParticleSystem::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fD
 
 uint32 ParticleSystem::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hRead)
 {
-    ILTServer* pLTServer = GetServerDE();
+    CLTServer* pLTServer = GetServerDE();
 	switch (messageID)
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleMsg(hSender, szMsg);
 		}
 		break;
@@ -171,7 +171,7 @@ uint32 ParticleSystem::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSA
 
 LTBOOL ParticleSystem::ReadProp(ObjectCreateStruct *)
 {
-    ILTServer* pLTServer = GetServerDE();
+    CLTServer* pLTServer = GetServerDE();
     if (!pLTServer) return LTFALSE;
 
 	GenericProp genProp;
@@ -242,7 +242,7 @@ LTBOOL ParticleSystem::ReadProp(ObjectCreateStruct *)
 
 void ParticleSystem::InitialUpdate(int nInfo)
 {
-    ILTServer* pLTServer = GetServerDE();
+    CLTServer* pLTServer = GetServerDE();
     if (!pLTServer) return;
 
 	if (nInfo == INITIALUPDATE_SAVEGAME) return;
@@ -317,7 +317,7 @@ void ParticleSystem::HandleMsg(HOBJECT hSender, const char* szMsg)
 
 void ParticleSystem::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 {
-    ILTServer* pLTServer = GetServerDE();
+    CLTServer* pLTServer = GetServerDE();
     if (!pLTServer || !hWrite) return;
 
     pLTServer->WriteToMessageByte(hWrite, m_bOn);
@@ -334,7 +334,7 @@ void ParticleSystem::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 
 void ParticleSystem::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 {
-    ILTServer* pLTServer = GetServerDE();
+    CLTServer* pLTServer = GetServerDE();
     if (!pLTServer || !hRead) return;
 
     m_bOn   = (LTBOOL) pLTServer->ReadFromMessageByte(hRead);
@@ -351,12 +351,12 @@ void ParticleSystem::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 
 void ParticleSystem::CacheFiles()
 {
-    ILTServer* pLTServer = GetServerDE();
+    CLTServer* pLTServer = GetServerDE();
     if (!pLTServer) return;
 
 	if (m_hstrTextureName)
 	{
-        char* pFile = pLTServer->GetStringData(m_hstrTextureName);
+        const char* pFile = pLTServer->GetStringData(m_hstrTextureName);
 		if (pFile && pFile[0])
 		{
             pLTServer->CacheFile(FT_TEXTURE, pFile);

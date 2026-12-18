@@ -10,14 +10,14 @@
 
 // Includes....
 
-#include "stdafx.h"
-#include "clientfx.h"
-#include "msgIds.h"
+#include "Stdafx.h"
+#include "ClientFX.h"
+#include "MsgIDs.h"
 
 BEGIN_CLASS(CClientFX)
 	ADD_STRINGPROP(FxName, "")
 	ADD_BOOLPROP(Loop, TRUE)
-END_CLASS_DEFAULT(CClientFX, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(CClientFX, LT2BaseClass, NULL, NULL)
 
 //------------------------------------------------------------------
 //
@@ -103,7 +103,7 @@ uint32 CClientFX::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 

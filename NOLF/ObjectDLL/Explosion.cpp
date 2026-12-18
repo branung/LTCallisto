@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Explosion.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
@@ -33,7 +33,7 @@ BEGIN_CLASS(Explosion)
 
 END_CLASS_DEFAULT_FLAGS_PLUGIN(Explosion, GameBase, NULL, NULL, 0, CExplosionPlugin)
 
-LTBOOL ExplosionFilterFn(HOBJECT hObj, void *pUserData)
+bool ExplosionFilterFn(HOBJECT hObj, void *pUserData)
 {
 	uint32 dwFlags = g_pLTServer->GetObjectFlags(hObj);
 	if (!(dwFlags & FLAG_SOLID))
@@ -138,7 +138,7 @@ void Explosion::Start(HOBJECT hFiredFrom)
 
         HMESSAGEWRITE hMessage = g_pLTServer->StartInstantSpecialEffectMessage(&m_vPos);
         g_pLTServer->WriteToMessageByte(hMessage, SFX_EXPLOSION_ID);
-        cs.Write(g_pLTServer, hMessage);
+        cs.Write(LT2Compat_CSBase(g_pLTServer), hMessage);
         g_pLTServer->EndMessage2(hMessage, MESSAGE_NAGGLEFAST);
 	}
 
@@ -294,7 +294,7 @@ uint32 Explosion::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREA
 	{
  		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			if ((stricmp(szMsg, "START") == 0) || (stricmp(szMsg, "ON") == 0))
 			{

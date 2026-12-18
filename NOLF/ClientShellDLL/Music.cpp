@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "iltdirectmusic.h"
 #include "iltclient.h"
 #include "ClientServerShared.h"
@@ -45,7 +45,7 @@ CMusic::CMusic( )
 //	PURPOSE:	Initialize the music
 //
 // ----------------------------------------------------------------------- //
-LTBOOL CMusic::Init( ILTClient *pClientDE)
+LTBOOL CMusic::Init( CLTClient *pClientDE)
 {
 	// make sure we are not already initialized
     if (IsInitialized()) return LTTRUE;
@@ -193,7 +193,7 @@ void CMusic::ProcessMusicMessage(HMESSAGEREAD hMessage)
     HSTRING hStr = g_pLTClient->ReadFromMessageHString(hMessage);
 
 	// get the message string data
-    char *pMessage = g_pLTClient->GetStringData(hStr);
+    const char *pMessage = g_pLTClient->GetStringData(hStr);
 	ProcessMusicMessage(pMessage);
 
     g_pLTClient->FreeString(hStr);
@@ -207,7 +207,7 @@ void CMusic::ProcessMusicMessage(HMESSAGEREAD hMessage)
 //
 // ----------------------------------------------------------------------- //
 
-void CMusic::ProcessMusicMessage(char* pMessage)
+void CMusic::ProcessMusicMessage(const char* pMessage)
 {
 	// Make sure mgrs are initialized
 	if (!pMessage || !pMessage[0]) return;

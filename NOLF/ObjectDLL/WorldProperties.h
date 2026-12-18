@@ -18,7 +18,7 @@
 class WorldProperties;
 extern WorldProperties* g_pWorldProperties;
 
-class WorldProperties : public BaseClass
+class WorldProperties : public LT2BaseClass
 {
 	public:
 

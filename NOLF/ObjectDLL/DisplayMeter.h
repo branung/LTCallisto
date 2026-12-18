@@ -53,7 +53,7 @@ struct PhaseData
 
 
 
-class DisplayMeter : public BaseClass
+class DisplayMeter : public LT2BaseClass
 {
 	public :
 

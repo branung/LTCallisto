@@ -102,7 +102,7 @@ class CLightningFX : public CSpecialFX
         virtual LTBOOL Init(HLOCALOBJ hServObj, HMESSAGEREAD hRead);
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
         virtual LTBOOL Update();
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
 
 		virtual uint32 GetSFXID() { return SFX_LIGHTNING_ID; }
 

@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "GibFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -86,7 +86,7 @@ LTBOOL CGibFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CGibFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CGibFX::CreateObject(CLTClient *pClientDE)
 {
     LTBOOL bRet = CSpecialFX::CreateObject(pClientDE);
 	if (!bRet) return bRet;

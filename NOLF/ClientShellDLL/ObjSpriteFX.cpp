@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ObjSpriteFX.h"
 #include "VarTrack.h"
 #include "GameClientShell.h"
@@ -67,7 +67,7 @@ LTBOOL CObjSpriteFX::Init(HLOCALOBJ hServObj, HMESSAGEREAD hMessage)
 	OBJSPRITECREATESTRUCT scs;
 
 	scs.hServerObj = hServObj;
-    scs.Read(g_pLTClient, hMessage);
+    scs.Read(LT2Compat_CSBase(g_pLTClient), hMessage);
 
 	return Init(&scs);
 }

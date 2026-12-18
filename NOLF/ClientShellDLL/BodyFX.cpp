@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "BodyFX.h"
 #include "GameClientShell.h"
 #include "SFXMsgIds.h"
@@ -72,7 +72,7 @@ LTBOOL CBodyFX::Init(HLOCALOBJ hServObj, HMESSAGEREAD hMessage)
 	BODYCREATESTRUCT bcs;
 
 	bcs.hServerObj = hServObj;
-    bcs.Read(g_pLTClient, hMessage);
+    bcs.Read(LT2Compat_CSBase(g_pLTClient), hMessage);
 
 	return Init(&bcs);
 }
@@ -104,7 +104,7 @@ LTBOOL CBodyFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CBodyFX::CreateObject(ILTClient* pClientDE)
+LTBOOL CBodyFX::CreateObject(CLTClient* pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !m_hServerObject) return LTFALSE;
 
@@ -198,7 +198,7 @@ LTBOOL CBodyFX::OnServerMessage(HMESSAGEREAD hMessage)
     return LTTRUE;
 }
 
-LTBOOL GroundFilterFn(HOBJECT hObj, void *pUserData)
+bool GroundFilterFn(HOBJECT hObj, void *pUserData)
 {
 	return ( IsMainWorld(hObj) || (OT_WORLDMODEL == g_pLTClient->GetObjectType(hObj)) );
 }
@@ -207,7 +207,7 @@ void CBodyFX::OnModelKey(HLOCALOBJ hObj, ArgList *pArgs)
 {
 	if (!m_hServerObject || !hObj || !pArgs || !pArgs->argv || pArgs->argc == 0) return;
 
-	char* pKey = pArgs->argv[0];
+	const char* pKey = pArgs->argv[0];
 	if (!pKey) return;
 
 	LTBOOL bSlump = !_stricmp(pKey, "NOISE");
@@ -230,7 +230,7 @@ void CBodyFX::OnModelKey(HLOCALOBJ hObj, ArgList *pArgs)
 
         if (g_pLTClient->IntersectSegment(&IQuery, &IInfo))
 		{
-			if (IInfo.m_hPoly && IInfo.m_hPoly != INVALID_HPOLY)
+			if (IInfo.m_hPoly != INVALID_HPOLY)
 			{
 				eSurface = (SurfaceType)GetSurfaceType(IInfo.m_hPoly);
 			}

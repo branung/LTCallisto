@@ -10,13 +10,14 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "GameClientShell.h"
-#include "MsgIds.h"
-#include "CommandIds.h"
+#include "lt2_lt2defaults.h"
+#include "MsgIDs.h"
+#include "CommandIDs.h"
 #include "WeaponModel.h"
 #include "ClientUtilities.h"
-#include "vkdefs.h"
+#include "VKDefs.h"
 #include "ClientRes.h"
 #include "SoundTypes.h"
 #include "Music.h"
@@ -30,7 +31,7 @@
 #include "iltphysics.h"
 #include "VarTrack.h"
 #include "GameButes.h"
-#include "LTWnd.h"
+#include "LtWnd.h"
 #include "LTMaskedWnd.h"
 #include "AssertMgr.h"
 #include "SystemDependant.h"
@@ -44,15 +45,28 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include "NOLFLT2Knobs.h"
+#ifndef _WIN32
+// dladdr, which finds the client shell's path below
+#include <dlfcn.h>
+#endif
 
+// The saved engine window procedure. Off Windows SDL delivers input as events, so there is none.
+#ifdef _WIN32
 #ifdef STRICT
 	WNDPROC g_pfnMainWndProc = NULL;
 #else
 	FARPROC	g_pfnMainWndProc = NULL;
 #endif
+#endif // _WIN32
 
+// windows.h defines both identically, so they are guarded
+#ifndef min
 #define min(a,b)	((a) < (b) ? (a) : (b))
+#endif
+#ifndef max
 #define max(a,b)	((a) > (b) ? (a) : (b))
+#endif
 
 #define FOVX_ZOOMED		20.0f
 #define FOVX_ZOOMED1	7.0f
@@ -165,16 +179,26 @@ BOOL HookWindow();
 void UnhookWindow();
 void QuickLoadCallBack(LTBOOL bReturn, void *pData);
 
+// The hooked window procedure and its WM_SETCURSOR handler, which have no SDL equivalent
+#ifdef _WIN32
 BOOL OnSetCursor(HWND hwnd, HWND hwndCursor, UINT codeHitTest, UINT msg);
 LRESULT CALLBACK HookedWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+#endif
 
 extern void CalcNonClipPos(LTVector & vPos, LTRotation & rRot);
 
 // Setup..
+// This macro defines g_pLTClient itself, so the shim macro is undefined around it
+#undef g_pLTClient
 SETUP_CLIENTSHELL();
+#define g_pLTClient LT2COMPAT_CLIENT_PTR
+
+// Instantiates the shell and registers it with the module system
+define_interface(CGameClientShell, IClientShell);
 
 
-IClientShell* CreateClientShell(ILTClient *pClientDE)
+// Jupiter never calls this pair. Its setup runs in OnEngineInitialized.
+IClientShell* CreateClientShell(CLTClient *pClientDE)
 {
 	// Hook up the AssertMgr
 
@@ -182,7 +206,7 @@ IClientShell* CreateClientShell(ILTClient *pClientDE)
 
 	// Get our ClientDE pointer
 
-    g_pLTClient  = pClientDE;
+    LT2Compat_SetClient(pClientDE);   // a macro cannot be assigned to
     _ASSERT(g_pLTClient);
 
 	CGameClientShell* pShell = debug_new(CGameClientShell);
@@ -194,7 +218,8 @@ IClientShell* CreateClientShell(ILTClient *pClientDE)
     g_pModelLT = g_pLTClient->GetModelLT();
     g_pTransLT = g_pLTClient->GetTransformLT();
     g_pPhysicsLT = g_pLTClient->Physics();
-	g_pBaseLT = static_cast<ILTCSBase*>(g_pLTClient);
+	// CLTClient and CLTCSBase are sibling instantiations of one template, so the helper converts between them
+	g_pBaseLT = LT2Compat_CSBase(g_pLTClient);
 
 	g_pPhysicsLT->SetStairHeight(DEFAULT_STAIRSTEP_HEIGHT);
 
@@ -215,10 +240,11 @@ void DeleteClientShell(IClientShell *pInputShell)
 	CAssertMgr::Disable();
 }
 
-static LTBOOL LoadLeakFile(ILTClient *g_pLTClient, char *pFilename);
+// These took a parameter named g_pLTClient, which the shim macro would rewrite, so it is pClient
+static LTBOOL LoadLeakFile(CLTClient *pClient, char *pFilename);
 
 
-void LeakFileFn(int argc, char **argv)
+void LeakFileFn(int argc, const char **argv)
 {
 	if (argc < 1)
 	{
@@ -226,7 +252,7 @@ void LeakFileFn(int argc, char **argv)
 		return;
 	}
 
-    if (LoadLeakFile(g_pLTClient, argv[0]))
+    if (LoadLeakFile(g_pLTClient, (char *)argv[0]))
 	{
         g_pLTClient->CPrint("Leak file %s loaded successfully!", argv[0]);
 	}
@@ -236,9 +262,9 @@ void LeakFileFn(int argc, char **argv)
 	}
 }
 
-LTBOOL ConnectToTcpIpAddress(ILTClient* pClientDE, char* sAddress);
+LTBOOL ConnectToTcpIpAddress(CLTClient* pClientDE, char* sAddress);
 
-void ConnectFn(int argc, char **argv)
+void ConnectFn(int argc, const char **argv)
 {
 	if (argc <= 0)
 	{
@@ -246,16 +272,16 @@ void ConnectFn(int argc, char **argv)
 		return;
 	}
 
-    ConnectToTcpIpAddress(g_pLTClient, argv[0]);
+    ConnectToTcpIpAddress(g_pLTClient, (char *)argv[0]);
 }
 
-void FragSelfFn(int argc, char **argv)
+void FragSelfFn(int argc, const char **argv)
 {
     HMESSAGEWRITE hWrite = g_pLTClient->StartMessage(MID_FRAG_SELF);
     g_pLTClient->EndMessage(hWrite);
 }
 
-void CheatFn(int argc, char **argv)
+void CheatFn(int argc, const char **argv)
 {
 	if (g_pGameClientShell)
 	{
@@ -263,7 +289,7 @@ void CheatFn(int argc, char **argv)
 	}
 }
 
-void SunglassFn(int argc, char **argv)
+void SunglassFn(int argc, const char **argv)
 {
 	if (g_pInterfaceMgr)
 	{
@@ -282,21 +308,21 @@ void SunglassFn(int argc, char **argv)
 	}
 }
 
-void ReloadWeaponAttributesFn(int argc, char **argv)
+void ReloadWeaponAttributesFn(int argc, const char **argv)
 {
-    g_pWeaponMgr->Reload(g_pLTClient);
+    g_pWeaponMgr->Reload(LT2Compat_CSBase(g_pLTClient));
     g_pLTClient->CPrint("Reloaded weapons attributes file...");
 }
 
-void ReloadSurfacesAttributesFn(int argc, char **argv)
+void ReloadSurfacesAttributesFn(int argc, const char **argv)
 {
-    g_pSurfaceMgr->Reload(g_pLTClient);
+    g_pSurfaceMgr->Reload(LT2Compat_CSBase(g_pLTClient));
     g_pLTClient->CPrint("Reloaded surface attributes file...");
 }
 
-void ReloadFXAttributesFn(int argc, char **argv)
+void ReloadFXAttributesFn(int argc, const char **argv)
 {
-    g_pFXButeMgr->Reload(g_pLTClient);
+    g_pFXButeMgr->Reload(LT2Compat_CSBase(g_pLTClient));
     g_pLTClient->CPrint("Reloaded fx attributes file...");
 
 	// Make sure we re-load the weapons and surface data, it has probably
@@ -305,7 +331,7 @@ void ReloadFXAttributesFn(int argc, char **argv)
 	ReloadSurfacesAttributesFn(0, 0);
 }
 
-void RecordFn(int argc, char **argv)
+void RecordFn(int argc, const char **argv)
 {
 	if (g_pGameClientShell)
 	{
@@ -313,7 +339,7 @@ void RecordFn(int argc, char **argv)
 	}
 }
 
-void PlayDemoFn(int argc, char **argv)
+void PlayDemoFn(int argc, const char **argv)
 {
 	if (g_pGameClientShell)
 	{
@@ -321,7 +347,7 @@ void PlayDemoFn(int argc, char **argv)
 	}
 }
 
-void ExitLevelFn(int argc, char **argv)
+void ExitLevelFn(int argc, const char **argv)
 {
 	if (g_pGameClientShell)
 	{
@@ -329,7 +355,7 @@ void ExitLevelFn(int argc, char **argv)
 	}
 }
 
-void ChaseToggleFn(int argc, char **argv)
+void ChaseToggleFn(int argc, const char **argv)
 {
 	if (g_pGameClientShell)
 	{
@@ -337,7 +363,7 @@ void ChaseToggleFn(int argc, char **argv)
 	}
 }
 
-void ChangeTeamFn(int argc, char **argv)
+void ChangeTeamFn(int argc, const char **argv)
 {
     uint8 team = 0;
 	if (argc >= 1)
@@ -359,7 +385,7 @@ void ExitGame(LTBOOL bResponse, uint32 nUserData)
 	}
 }
 
-void InitSoundFn(int argc, char **argv)
+void InitSoundFn(int argc, const char **argv)
 {
 	if (g_pGameClientShell)
 	{
@@ -367,7 +393,7 @@ void InitSoundFn(int argc, char **argv)
 	}
 }
 
-void MusicFn(int argc, char **argv)
+void MusicFn(int argc, const char **argv)
 {
 	if (!g_pGameClientShell->GetMusic()->IsInitialized())
 	{
@@ -846,7 +872,7 @@ LTBOOL CGameClientShell::PostChangeGameState(GameState eOldState)
 //
 // ----------------------------------------------------------------------- //
 
-void CGameClientShell::CSPrint(char* msg, ...)
+void CGameClientShell::CSPrint(const char* msg, ...)
 {
 	// parse the message
 
@@ -875,6 +901,18 @@ void CGameClientShell::CSPrint(char* msg, ...)
 uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 {
 	//CWinUtil::DebugBreak();
+
+	// Jupiter never calls CreateClientShell, so the subsystem pointers are set here, as the server shell does
+	CAssertMgr::Enable();
+
+	g_pMathLT    = g_pLTClient->GetMathLT();
+	g_pModelLT   = g_pLTClient->GetModelLT();
+	g_pTransLT   = g_pLTClient->GetTransformLT();
+	g_pPhysicsLT = g_pLTClient->Physics();
+	g_pBaseLT    = LT2Compat_CSBase(g_pLTClient);
+
+	if (g_pPhysicsLT)
+		g_pPhysicsLT->SetStairHeight(DEFAULT_STAIRSTEP_HEIGHT);
 
 	*pAppGuid = NOLFGUID;
 
@@ -967,13 +1005,16 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
     g_vtFireJitterMaxPitchDelta.Init(g_pLTClient, "FireJitterMaxPitchDelta", NULL, -1.0f);
 
     HSTRING hStr = g_pLTClient->FormatString(IDS_PLAYER);
-    g_vtPlayerName.Init(g_pLTClient, "NetPlayerName", g_pLTClient->GetStringData(hStr), 0.0f);
+    g_vtPlayerName.Init(g_pLTClient, "NetPlayerName", (char *)g_pLTClient->GetStringData(hStr), 0.0f);
 	g_pLTClient->FreeString (hStr);
 
 
 	g_vtFOVYMaxUW.Init(g_pLTClient, "FOVYUWMax", NULL, 78.0f);
     g_vtFOVYMinUW.Init(g_pLTClient, "FOVYUWMin", NULL, 77.0f);
     g_vtUWFOVRate.Init(g_pLTClient, "FOVUWRate", NULL, 0.3f);
+
+	// This game's knobs, both shells' in one table (Shared/NOLFLT2Knobs.h)
+	LT2Compat_ApplyLT2ClientKnobs(g_pLTClient, NOLF_LT2_KNOBS);
 
     HCONSOLEVAR hIsSet = g_pLTClient->GetConsoleVar("UpdateRateInitted");
     if (!hIsSet || g_pLTClient->GetVarValueFloat(hIsSet) != 1.0f)
@@ -988,7 +1029,7 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 	m_cheatMgr.Init();
 	m_LightScaleMgr.Init();
 
-    m_AttachButeMgr.Init(g_pLTClient);
+    m_AttachButeMgr.Init(LT2Compat_CSBase(g_pLTClient));
 
 	m_CameraOffsetMgr.Init();
 	m_HeadBobMgr.Init();
@@ -1046,9 +1087,8 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 		rMode.m_Width		= 640;
 		rMode.m_Height		= 480;
 		rMode.m_BitDepth	= 16;
-		rMode.m_bHardware	= pMode->m_bHardware;
+		rMode.m_bHWTnL		= pMode->m_bHWTnL;
 
-		sprintf(rMode.m_RenderDLL, "%s", pMode->m_RenderDLL);
 		sprintf(rMode.m_InternalName, "%s", pMode->m_InternalName);
 		sprintf(rMode.m_Description, "%s", pMode->m_Description);
 
@@ -1058,13 +1098,13 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 		{
 			// Okay, that didn't work, looks like we're stuck with software...
 
-            rMode.m_bHardware = LTFALSE;
+            // Jupiter ships no software renderer, so the last retry turns hardware T&L off
+            rMode.m_bHWTnL = false;
 
-			sprintf(rMode.m_RenderDLL, "d3d.ren");
 			sprintf(rMode.m_InternalName, "");
 			sprintf(rMode.m_Description, "");
 
-            g_pLTClient->DebugOut("Setting render mode to D3D Emulation mode...\n");
+            g_pLTClient->DebugOut("Setting render mode without hardware T&L...\n");
 
             if (g_pLTClient->SetRenderMode(&rMode) != LT_OK)
 			{
@@ -1074,6 +1114,9 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 			}
 		}
 	}
+
+	// The LT2 engine variable defaults, after SetRenderMode because some variables exist only once the renderer does
+	LT2Compat_ApplyLT2ClientDefaults(g_pLTClient);
 
 	// Setup the global transparency color
 
@@ -1099,7 +1142,7 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
  		return LT_ERROR;
 	}
 
-    if (!m_PlayerSummary.Init(g_pLTClient))
+    if (!m_PlayerSummary.Init(LT2Compat_CSBase(g_pLTClient)))
 	{
         char errorBuf[256];
 		sprintf(errorBuf, "ERROR in CGameClientShell::OnEngineInitialized()\n\nCouldn't initialize PlayerSummaryMgr!");
@@ -1181,7 +1224,7 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 
 	// Init the damage fx mgr...
 
-    if (!m_DamageFXMgr.Init(g_pLTClient))
+    if (!m_DamageFXMgr.Init(LT2Compat_CSBase(g_pLTClient)))
 	{
         g_pLTClient->ShutdownWithMessage("Could not initialize DamageFXMgr!");
 		return LT_ERROR;
@@ -1193,7 +1236,7 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 	LTBOOL bMultiConnect = LTFALSE;
 	LTBOOL bMultiLaunch  = LTFALSE;
 
-	char* sConnect = NULL;
+	const char* sConnect = NULL;
 
     if (hVar = g_pLTClient->GetConsoleVar("connect"))
 	{
@@ -1234,7 +1277,7 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 
         if (hVar = g_pLTClient->GetConsoleVar("runworld"))
 		{
-            if (!LoadWorld(g_pLTClient->GetVarValueString(hVar)))
+            if (!LoadWorld((char *)g_pLTClient->GetVarValueString(hVar)))
 			{
                 HSTRING hString = g_pLTClient->FormatString(IDS_NOLOADLEVEL);
                 g_pLTClient->ShutdownWithMessage(g_pLTClient->GetStringData(hString));
@@ -1296,7 +1339,7 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 
     if (hVar = g_pLTClient->GetConsoleVar("playdemo"))
 	{
-        DoLoadWorld("", NULL, NULL, LOAD_NEW_GAME, NULL, g_pLTClient->GetVarValueString(hVar));
+        DoLoadWorld("", NULL, NULL, LOAD_NEW_GAME, NULL, (char *)g_pLTClient->GetVarValueString(hVar));
 	}
 
 	return LT_OK;
@@ -1384,7 +1427,12 @@ void CGameClientShell::OnEvent(uint32 dwEventID, uint32 dwParam)
 		{
 			m_bMainWindowFocus = TRUE;
 
+			// Hook again whenever the window is gone, because a mode change recreates the SDL window without the hook
+#ifdef _WIN32
+			if (!g_hMainWnd || !IsWindow(g_hMainWnd))
+#else
 			if (!g_hMainWnd)
+#endif
 			{
 				HookWindow();
 			}
@@ -1409,8 +1457,11 @@ void CGameClientShell::OnEvent(uint32 dwEventID, uint32 dwParam)
 					g_prcClip = debug_new(RECT);
 				}
 
+				// The engine's SDL layer confines the pointer off Windows
+#ifdef _WIN32
 				GetWindowRect(g_hMainWnd, g_prcClip);
 				ClipCursor(g_prcClip);
+#endif
 			}
 
 			g_pInterfaceMgr->InitCursor();
@@ -1422,13 +1473,13 @@ void CGameClientShell::OnEvent(uint32 dwEventID, uint32 dwParam)
 }
 
 
-LTRESULT CGameClientShell::OnObjectMove(HOBJECT hObj, LTBOOL bTeleport, LTVector *pPos)
+LTRESULT CGameClientShell::OnObjectMove(HOBJECT hObj, bool bTeleport, LTVector *pPos)
 {
 	return m_MoveMgr.OnObjectMove(hObj, bTeleport, pPos);
 }
 
 
-LTRESULT CGameClientShell::OnObjectRotate(HOBJECT hObj, LTBOOL bTeleport, LTRotation *pNewRot)
+LTRESULT CGameClientShell::OnObjectRotate(HOBJECT hObj, bool bTeleport, LTRotation *pNewRot)
 {
 	return m_MoveMgr.OnObjectRotate(hObj, bTeleport, pNewRot);
 }
@@ -1448,7 +1499,7 @@ LTRESULT CGameClientShell::OnTouchNotify(HOBJECT hMain, CollisionInfo *pInfo, fl
 //
 // ----------------------------------------------------------------------- //
 
-void CGameClientShell::PreLoadWorld(char *pWorldName)
+void CGameClientShell::PreLoadWorld(const char *pWorldName)
 {
 	if (IsMainWindowMinimized())
 	{
@@ -1470,6 +1521,9 @@ void CGameClientShell::PreLoadWorld(char *pWorldName)
 void CGameClientShell::OnEnterWorld()
 {
 	g_pLTClient->ResumeSounds();
+
+	// The world's light groups exist from here on, so color them from the light animations
+	LT2Compat_ClientEnterWorld();
 
 	g_pPhysicsLT->SetStairHeight(DEFAULT_STAIRSTEP_HEIGHT);
 
@@ -4029,7 +4083,16 @@ void CGameClientShell::ProcessHandshake(HMESSAGEREAD hMessage)
 			// Get the client shell handle from the engine
 			HMODULE hClientShell;
 			g_pLTClient->GetEngineHook("cshell_hinstance", (void**)&hClientShell);
+#ifdef _WIN32
 			DWORD nResult = GetModuleFileName(hClientShell, aClientShellName, sizeof(aClientShellName));
+#else
+			// dladdr needs an address inside the module, so it takes one of the client shell's own functions
+			Dl_info dlInfo;
+			if (dladdr((void *)&CRC32::CalcFileCRC, &dlInfo) && dlInfo.dli_fname)
+			{
+				LTStrCpy(aClientShellName, dlInfo.dli_fname, sizeof(aClientShellName));
+			}
+#endif
 			uint32 nClientCRC = CRC32::CalcFileCRC(aClientShellName);
 			
 			// Mask that up too
@@ -4254,7 +4317,7 @@ void CGameClientShell::OnCommandOn(int command)
 			{
 				// Can't quicksave now...
 			    HSTRING hStr = g_pLTClient->FormatString(IDS_CANTQUICKSAVE);
-			    char* pStr = g_pLTClient->GetStringData(hStr);
+			    const char* pStr = g_pLTClient->GetStringData(hStr);
 				CSPrint(pStr);
 				g_pLTClient->FreeString(hStr);
 			}
@@ -4473,6 +4536,20 @@ void CGameClientShell::UpdatePlayerFlags()
 //
 // ----------------------------------------------------------------------- //
 
+// Jupiter's OnMessage reads the id off the front and passes the rest to NOLF's own handler below
+void CGameClientShell::OnMessage(ILTMessage_Read *pMessage)
+{
+	if (!pMessage)
+		return;
+
+	uint8 messageID = pMessage->Readuint8();
+	// LT2's light animation records, which LT2Compat carries as a game message
+	if (LT2Compat_ClientMessage(messageID, pMessage))
+		return;
+	OnMessage(messageID, pMessage);
+}
+
+
 void CGameClientShell::OnMessage(uint8 messageID, HMESSAGEREAD hMessage)
 {
 	// Let interface handle message first...
@@ -4534,7 +4611,7 @@ void CGameClientShell::OnMessage(uint8 messageID, HMESSAGEREAD hMessage)
 		case STC_BPRINT :
 		{
 			char msg[50];
-			hMessage->ReadStringFL(msg, sizeof(msg));
+			hMessage->ReadString(msg, sizeof(msg));
 			CSPrint(msg);
 		}
 		break;
@@ -4731,7 +4808,7 @@ void CGameClientShell::ShakeScreen(LTVector vShake)
 // Console command handlers for recording and playing demos.
 // ----------------------------------------------------------------------- //
 
-void CGameClientShell::HandleRecord(int argc, char **argv)
+void CGameClientShell::HandleRecord(int argc, const char **argv)
 {
 	if(argc < 2)
 	{
@@ -4739,13 +4816,13 @@ void CGameClientShell::HandleRecord(int argc, char **argv)
 		return;
 	}
 
-	if(!DoLoadWorld(argv[0], NULL, NULL, LOAD_NEW_GAME, argv[1], NULL))
+	if(!DoLoadWorld((char *)argv[0], NULL, NULL, LOAD_NEW_GAME, (char *)argv[1], NULL))
 	{
         g_pLTClient->CPrint("Error starting world");
 	}
 }
 
-void CGameClientShell::HandlePlaydemo(int argc, char **argv)
+void CGameClientShell::HandlePlaydemo(int argc, const char **argv)
 {
 	if(argc < 1)
 	{
@@ -4753,7 +4830,7 @@ void CGameClientShell::HandlePlaydemo(int argc, char **argv)
 		return;
 	}
 
-	if(!DoLoadWorld("asdf", NULL, NULL, LOAD_NEW_GAME, NULL, argv[0]))
+	if(!DoLoadWorld("asdf", NULL, NULL, LOAD_NEW_GAME, NULL, (char *)argv[0]))
 	{
         g_pLTClient->CPrint("Error starting world");
 	}
@@ -4767,11 +4844,11 @@ void CGameClientShell::HandlePlaydemo(int argc, char **argv)
 //
 // ----------------------------------------------------------------------- //
 
-void CGameClientShell::HandleCheat(int argc, char **argv)
+void CGameClientShell::HandleCheat(int argc, const char **argv)
 {
 	if (argc < 1 || !g_pCheatMgr) return;
 
-	if (g_pCheatMgr->Check(argv[0]))
+	if (g_pCheatMgr->Check((char *)argv[0]))
 	{
 		g_pClientSoundMgr->PlayInterfaceSound("Menu\\Snd\\Cheat.wav");
 	}
@@ -5276,7 +5353,7 @@ void CGameClientShell::HandleMultiplayerGameData(HMESSAGEREAD hMessage)
 
 	if (m_eGameType != SINGLE)
 	{
-		hMessage->ReadStringFL(m_szServerAddress, sizeof(m_szServerAddress));
+		hMessage->ReadString(m_szServerAddress, sizeof(m_szServerAddress));
 		uint32 tmp = g_pLTClient->ReadFromMessageDWord(hMessage);
 		m_nServerPort = (int)tmp;
 
@@ -5303,7 +5380,7 @@ void CGameClientShell::HandleServerOptions(HMESSAGEREAD hMessage)
 	if (!hMessage) return;
 	if (m_eGameType == SINGLE) return;
 
-	hMessage->ReadStringFL(m_szServerName, sizeof(m_szServerName));
+	hMessage->ReadString(m_szServerName, sizeof(m_szServerName));
 
 	int	nNumOptions = (int)g_pServerOptionMgr->GetNumOptions();
 	if (nNumOptions > MAX_GAME_OPTIONS)
@@ -5820,7 +5897,7 @@ void CGameClientShell::OnObjectRemove(HLOCALOBJ hObj)
 //
 // ----------------------------------------------------------------------- //
 
-void CGameClientShell::HandleExitLevel(int argc, char **argv)
+void CGameClientShell::HandleExitLevel(int argc, const char **argv)
 {
 	// Tell the server to exit the level...
 	if (GetGameType() == SINGLE)
@@ -6248,7 +6325,7 @@ LTBOOL CGameClientShell::IsJoystickEnabled()
 
 	// ok - we found the device and have a name...see if it's enabled
 
-    LTBOOL bEnabled = LTFALSE;
+    bool bEnabled = false;
     g_pLTClient->IsDeviceEnabled (strJoystick, &bEnabled);
 
 	return bEnabled;
@@ -6277,7 +6354,7 @@ LTBOOL CGameClientShell::EnableJoystick()
 	sprintf(strConsole, "EnableDevice \"%s\"", strJoystick);
     g_pLTClient->RunConsoleString(strConsole);
 
-    LTBOOL bEnabled = LTFALSE;
+    bool bEnabled = false;
     g_pLTClient->IsDeviceEnabled(strJoystick, &bEnabled);
 
 	return bEnabled;
@@ -6453,7 +6530,7 @@ void CGameClientShell::ToggleDebugCheat(CheatCode eCheat)
 
 				if (!m_bTweakingWeaponMuzzle)
 				{
-                    g_pWeaponMgr->WriteFile(g_pLTClient);
+                    g_pWeaponMgr->WriteFile(LT2Compat_CSBase(g_pLTClient));
 				}
 			}
 		}
@@ -6471,7 +6548,7 @@ void CGameClientShell::ToggleDebugCheat(CheatCode eCheat)
 
 				if (!m_bTweakingWeapon)
 				{
-                    g_pWeaponMgr->WriteFile(g_pLTClient);
+                    g_pWeaponMgr->WriteFile(LT2Compat_CSBase(g_pLTClient));
 				}
 			}
 		}
@@ -6489,7 +6566,7 @@ void CGameClientShell::ToggleDebugCheat(CheatCode eCheat)
 
 				if (!m_bAdjustWeaponBreach)
 				{
-                    g_pWeaponMgr->WriteFile(g_pLTClient);
+                    g_pWeaponMgr->WriteFile(LT2Compat_CSBase(g_pLTClient));
 				}
 			}
 		}
@@ -6899,7 +6976,7 @@ void CGameClientShell::RenderCamera(LTBOOL bDrawInterface)
 	m_FlashLight.Update();
 
     g_pLTClient->Start3D();
-    g_pLTClient->RenderCamera(m_hCamera);
+    g_pLTClient->RenderCamera(m_hCamera, g_pLTClient->GetFrameTime());
     g_pLTClient->StartOptimized2D();
 
 	m_InterfaceMgr.Draw();
@@ -7514,7 +7591,7 @@ LTBOOL CGameClientShell::QuickSave()
 	// Do quick save...
 
     HSTRING hStr = g_pLTClient->FormatString(IDS_QUICKSAVING);
-    char* pStr = g_pLTClient->GetStringData(hStr);
+    const char* pStr = g_pLTClient->GetStringData(hStr);
     CSPrint(pStr);
     g_pLTClient->FreeString(hStr);
 
@@ -7791,7 +7868,7 @@ LTBOOL CGameClientShell::GetNiceWorldName(char* pWorldFile, char* pRetName, int 
 
 
 	char tokenSpace[5*(PARSE_MAXTOKENSIZE + 1)];
-	char *pTokens[5];
+	const char *pTokens[5];
 	int nArgs;
 
 	char* pCurPos = buf;
@@ -7881,10 +7958,10 @@ void CGameClientShell::OnPlaySound(PlaySoundInfo* pPSI)
 
 		ILTClientSoundMgr *pSoundMgr = (ILTClientSoundMgr *)g_pLTClient->SoundMgr();
 
-		pSoundMgr->SetSoundFilter(pPSI->m_hSound, pFilter->szFilterName);
+		(void)pFilter;  // Jupiter has no SetSoundFilter
 		for (int i=0; i < pFilter->nNumVars; i++)
 		{
-			pSoundMgr->SetSoundFilterParam(pPSI->m_hSound, pFilter->szVars[i], pFilter->fValues[i]);
+			(void)i;        // or SetSoundFilterParam
 		}
 
 		// TEMP, let us test what filter is being used...
@@ -7917,7 +7994,7 @@ void CGameClientShell::DoActivate(LTBOOL bEditMode)
 	// Don't allow activation when the zip cord is on...
 	if (m_MoveMgr.IsZipCordOn()) return;
 
-	char* pActivateOverride = g_vtActivateOverride.GetStr();
+	const char* pActivateOverride = g_vtActivateOverride.GetStr();
 	if (pActivateOverride && pActivateOverride[0] != ' ')
 	{
         g_pLTClient->RunConsoleString(pActivateOverride);
@@ -8014,7 +8091,7 @@ void CGameClientShell::UpdateBoundingBox()
 // Called by the engine, saves all variables (console and member variables)
 // related to demo playback.
 // --------------------------------------------------------------------------- //
-void LoadConVar(ILTClient *g_pLTClient, ILTStream *pStream, char *pVarName)
+void LoadConVar(CLTClient *pClient, ILTStream *pStream, char *pVarName)
 {
 	float val;
 	char cString[512];
@@ -8024,7 +8101,7 @@ void LoadConVar(ILTClient *g_pLTClient, ILTStream *pStream, char *pVarName)
     g_pLTClient->RunConsoleString(cString);
 }
 
-void SaveConVar(ILTClient *g_pLTClient, ILTStream *pStream, char *pVarName, float defaultVal)
+void SaveConVar(CLTClient *pClient, ILTStream *pStream, char *pVarName, float defaultVal)
 {
 	HCONSOLEVAR hVar;
 	float val;
@@ -8073,7 +8150,7 @@ void CGameClientShell::DemoSerialize(ILTStream *pStream, LTBOOL bLoad)
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL LoadLeakFile(ILTClient *g_pLTClient, char *pFilename)
+LTBOOL LoadLeakFile(CLTClient *pClient, char *pFilename)
 {
 	FILE *fp;
 	char line[256];
@@ -8130,7 +8207,7 @@ LTBOOL LoadLeakFile(ILTClient *g_pLTClient, char *pFilename)
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL ConnectToTcpIpAddress(ILTClient* pClientDE, char* sAddress)
+LTBOOL ConnectToTcpIpAddress(CLTClient* pClientDE, char* sAddress)
 {
 	// Sanity checks...
 
@@ -8178,11 +8255,9 @@ void NVModelHook (ModelHookData *pData, void *pUser)
     g_pLTClient->GetObjectUserFlags (pData->m_hObject, &nUserFlags);
 	if (nUserFlags & USRFLG_NIGHT_INFRARED)
 	{
-		pData->m_Flags &= ~MHF_USETEXTURE;
-		if (pData->m_LightAdd)
-		{
-			VEC_COPY(*pData->m_LightAdd , g_vNVModelColor);
-		}
+		// m_LightAdd and m_ObjectColor are values in Jupiter, so they need no null test. The flag word is m_HookFlags.
+		pData->m_HookFlags &= ~MHF_USETEXTURE;
+		VEC_COPY(pData->m_LightAdd, g_vNVModelColor);
 	}
 	else
 	{
@@ -8208,13 +8283,10 @@ void IRModelHook (ModelHookData *pData, void *pUser)
     g_pLTClient->GetObjectUserFlags (pData->m_hObject, &nUserFlags);
 	if (nUserFlags & USRFLG_NIGHT_INFRARED)
 	{
-		pData->m_Flags &= ~MHF_USETEXTURE;
-		if (pData->m_LightAdd)
-		{
-			// *(pData->m_LightAdd) = g_vIRModelColor;
-			*(pData->m_ObjectColor) = g_vIRModelColor;
-			pData->m_ObjectFlags |= FLAG_NOLIGHT;
-		}
+		pData->m_HookFlags &= ~MHF_USETEXTURE;
+		// *(pData->m_LightAdd) = g_vIRModelColor;
+		pData->m_ObjectColor = g_vIRModelColor;
+		pData->m_ObjectFlags |= FLAG_NOLIGHT;
 	}
 	else
 	{
@@ -8242,10 +8314,10 @@ void DefaultModelHook (ModelHookData *pData, void *pUser)
 
 	if (nUserFlags & USRFLG_GLOW)
 	{
-		if (pData->m_LightAdd)
+		// m_LightAdd is a value in Jupiter, so it needs no null test
 		{
-			*pData->m_LightAdd = pShell->GetModelGlow();
-			VEC_CLAMP((*pData->m_LightAdd), 0.0f, 255.0f);
+			pData->m_LightAdd = pShell->GetModelGlow();
+			VEC_CLAMP(pData->m_LightAdd, 0.0f, 255.0f);
 		}
 	}
 	else if (nUserFlags & USRFLG_MODELADD)
@@ -8257,10 +8329,10 @@ void DefaultModelHook (ModelHookData *pData, void *pUser)
         LTFLOAT g = (LTFLOAT)(nUserFlags>>16);
         LTFLOAT b = (LTFLOAT)(nUserFlags>>8);
 
-		if (pData->m_LightAdd)
+		// m_LightAdd is a value in Jupiter, so it needs no null test
 		{
-			VEC_SET (*pData->m_LightAdd, r, g, b);
-			VEC_CLAMP((*pData->m_LightAdd), 0.0f, 255.0f);
+			VEC_SET (pData->m_LightAdd, r, g, b);
+			VEC_CLAMP(pData->m_LightAdd, 0.0f, 255.0f);
 		}
 	}
 }
@@ -8274,6 +8346,7 @@ void DefaultModelHook (ModelHookData *pData, void *pUser)
 //
 // --------------------------------------------------------------------------- //
 
+#ifdef _WIN32
 LRESULT CALLBACK HookedWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
 	switch(uMsg)
@@ -8291,6 +8364,7 @@ LRESULT CALLBACK HookedWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lP
 	_ASSERT(g_pfnMainWndProc);
 	return(CallWindowProc(g_pfnMainWndProc,hWnd,uMsg,wParam,lParam));
 }
+#endif // _WIN32
 
 void CGameClientShell::OnChar(HWND hWnd, char c, int rep)
 {
@@ -8347,10 +8421,12 @@ void CGameClientShell::OnMouseMove(HWND hwnd, int x, int y, UINT keyFlags)
 	g_pInterfaceMgr->OnMouseMove(x,y);
 }
 
+#ifdef _WIN32
 BOOL OnSetCursor(HWND hwnd, HWND hwndCursor, UINT codeHitTest, UINT msg)
 {
 	return TRUE;
 }
+#endif
 
 
 // --------------------------------------------------------------------------- //
@@ -8375,9 +8451,12 @@ BOOL HookWindow()
 		return FALSE;
 	}
 
+	// GetEngineHook works on both platforms, but only Win32 has a window procedure to subclass
+#ifdef _WIN32
 	// Get the window procedure
 #ifdef STRICT
-	g_pfnMainWndProc = (WNDPROC)GetWindowLong(g_hMainWnd,GWL_WNDPROC);
+	// GetWindowLongPtr, because a window procedure is a 64 bit pointer on Win64
+	g_pfnMainWndProc = (WNDPROC)GetWindowLongPtr(g_hMainWnd,GWLP_WNDPROC);
 #else
 	g_pfnMainWndProc = (FARPROC)GetWindowLong(g_hMainWnd,GWL_WNDPROC);
 #endif
@@ -8389,7 +8468,7 @@ BOOL HookWindow()
 	}
 
 	// Replace it with ours
-	if(!SetWindowLong(g_hMainWnd,GWL_WNDPROC,(LONG)HookedWindowProc))
+	if(!SetWindowLongPtr(g_hMainWnd,GWLP_WNDPROC,(LONG_PTR)HookedWindowProc))
 	{
 		TRACE("HookWindow - ERROR - could not set the window procedure!\n");
 		return FALSE;
@@ -8416,6 +8495,7 @@ BOOL HookWindow()
 		GetWindowRect(g_hMainWnd, &wndRect);
 		ClipCursor(&wndRect);
 	}
+#endif // _WIN32
 
 	return TRUE;
 }
@@ -8430,12 +8510,15 @@ BOOL HookWindow()
 
 void UnhookWindow()
 {
+	// Nothing was hooked off Windows, so there is nothing to put back
+#ifdef _WIN32
 	if(g_pfnMainWndProc && g_hMainWnd)
 	{
-		SetWindowLong(g_hMainWnd, GWL_WNDPROC, (LONG)g_pfnMainWndProc);
+		SetWindowLongPtr(g_hMainWnd, GWLP_WNDPROC, (LONG_PTR)g_pfnMainWndProc);
 		g_hMainWnd = 0;
 		g_pfnMainWndProc = NULL;
 	}
+#endif
 }
 
 // --------------------------------------------------------------------------- //
@@ -8502,7 +8585,7 @@ void CGameClientShell::HandleWeaponPickup(uint8 nWeaponID)
     HSTRING hStr = g_pLTClient->FormatString(nNameId);
 	if (!hStr) return;
 
-    char* pStr = g_pLTClient->GetStringData(hStr);
+    const char* pStr = g_pLTClient->GetStringData(hStr);
 	if (!pStr)
 	{
         g_pLTClient->FreeString(hStr);
@@ -8563,7 +8646,7 @@ void CGameClientShell::HandleGearPickup(uint8 nGearId)
     HSTRING hStr = g_pLTClient->FormatString(nNameId);
 	if (!hStr) return;
 
-    char* pStr = g_pLTClient->GetStringData(hStr);
+    const char* pStr = g_pLTClient->GetStringData(hStr);
 	if (!pStr)
 	{
         g_pLTClient->FreeString(hStr);
@@ -8627,7 +8710,7 @@ void CGameClientShell::HandleModPickup(uint8 nModId)
     HSTRING hStr = g_pLTClient->FormatString(nNameId);
 	if (!hStr) return;
 
-    char* pStr = g_pLTClient->GetStringData(hStr);
+    const char* pStr = g_pLTClient->GetStringData(hStr);
 	if (!pStr)
 	{
         g_pLTClient->FreeString(hStr);
@@ -8689,7 +8772,7 @@ void CGameClientShell::HandleAmmoPickup(uint8 nAmmoId, int nAmmoCount)
     HSTRING hStr = g_pLTClient->FormatString(nNameId);
 	if (!hStr) return;
 
-    char* pStr = g_pLTClient->GetStringData(hStr);
+    const char* pStr = g_pLTClient->GetStringData(hStr);
 	if (!pStr)
 	{
         g_pLTClient->FreeString(hStr);
@@ -8977,7 +9060,7 @@ void CGameClientShell::DoTaunt(uint32 nClientID,uint8 nTaunt)
 	}
 }
 
-LTBOOL CGameClientShell::DoJoinGame(char* sIp)
+LTBOOL CGameClientShell::DoJoinGame(const char* sIp)
 {
 	// Sanity checks...
 

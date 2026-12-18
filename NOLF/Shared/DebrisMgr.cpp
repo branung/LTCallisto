@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "DebrisMgr.h"
 #include "CommonUtilities.h"
 
@@ -88,7 +88,7 @@ CDebrisMgr::~CDebrisMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CDebrisMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CDebrisMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pDebrisMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;
@@ -536,7 +536,7 @@ LTRESULT CDebrisMgrPlugin::PreHook_EditStringList(
 		char szFile[256];
 		sprintf(szFile, "%s\\%s", szRezPath, DEBRISMGR_DEFAULT_FILE);
         sm_DebrisMgr.SetInRezFile(LTFALSE);
-        sm_DebrisMgr.Init(g_pLTServer, szFile);
+        sm_DebrisMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
 	}
 
 	return LT_UNSUPPORTED;

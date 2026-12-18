@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ProjectileTypes.h"
 #include "ServerUtilities.h"
 #include "DamageTypes.h"
@@ -303,7 +303,7 @@ void CGrenade::UpdateGrenade()
 
     LTVector vPos;
     g_pLTServer->GetObjectPos(m_hObject, &vPos);
-    m_eContainerCode = GetContainerCode(g_pLTServer, vPos);
+    m_eContainerCode = GetContainerCode(LT2Compat_CSBase(g_pLTServer), vPos);
 
 
 	// Update grenade spin...
@@ -937,7 +937,7 @@ void CSpear::HandleImpact(HOBJECT hObj)
 		g_pLTServer->AlignRotation(&rRot, &vVel, LTNULL);
 	}
 
-	BaseClass* pClass = SpawnObject(szSpawn, LTVector(-10000,-10000,-10000), rRot);
+	LT2BaseClass* pClass = SpawnObject(szSpawn, LTVector(-10000,-10000,-10000), rRot);
 
 	if (pClass)
 	{
@@ -1029,12 +1029,12 @@ void CCoin::RotateToRest()
 		LTRotation rRot;
 		rRot.Init();
 
-		BaseClass* pObj = SpawnObject(szSpawn, vPos, rRot);
+		LT2BaseClass* pObj = SpawnObject(szSpawn, vPos, rRot);
 
 		if ( pObj && pObj->m_hObject )
 		{
-			g_pLTServer->SetAcceleration(pObj->m_hObject, &LTVector(0,0,0));
-			g_pLTServer->SetVelocity(pObj->m_hObject, &LTVector(0,0,0));
+			g_pLTServer->SetAcceleration(pObj->m_hObject, LT2_TEMP(LTVector(0,0,0)));
+			g_pLTServer->SetVelocity(pObj->m_hObject, LT2_TEMP(LTVector(0,0,0)));
 		}
 
 		g_pLTServer->SetObjectFlags(m_hObject, g_pLTServer->GetObjectFlags(m_hObject)&~FLAG_VISIBLE);

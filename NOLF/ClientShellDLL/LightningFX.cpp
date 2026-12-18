@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "LightningFX.h"
 #include "iltclient.h"
 #include "SFXMgr.h"
@@ -92,7 +92,7 @@ LTBOOL CLightningFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 
 	if (m_hstrTexture)
 	{
-		m_cs.lfx.pTexture = g_pLTClient->GetStringData(m_hstrTexture);
+		m_cs.lfx.pTexture = (char *)g_pLTClient->GetStringData(m_hstrTexture);
 	}
 
     return LTTRUE;
@@ -106,7 +106,7 @@ LTBOOL CLightningFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CLightningFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CLightningFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 

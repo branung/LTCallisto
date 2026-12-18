@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "LineSystemFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -143,7 +143,7 @@ LTBOOL CLineSystemFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CLineSystemFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CLineSystemFX::CreateObject(CLTClient *pClientDE)
 {
     if (!pClientDE ) return LTFALSE;
 

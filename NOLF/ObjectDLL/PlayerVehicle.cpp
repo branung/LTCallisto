@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PlayerVehicle.h"
 #include "PlayerButes.h"
 #include "ServerButeMgr.h"
@@ -250,7 +250,7 @@ uint32 PlayerVehicle::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAG
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			if (szMsg && (_stricmp(szMsg, s_szActivate) == 0))
 			{
@@ -398,7 +398,7 @@ void PlayerVehicle::DoActivate(HOBJECT hSender)
 
 void PlayerVehicle::Save(HMESSAGEWRITE hWrite)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	SAVE_VECTOR(m_vOriginalPos);
@@ -421,7 +421,7 @@ void PlayerVehicle::Save(HMESSAGEWRITE hWrite)
 
 void PlayerVehicle::Load(HMESSAGEREAD hRead)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
 	LOAD_VECTOR(m_vOriginalPos);
@@ -449,7 +449,7 @@ void PlayerVehicle::CreateSFXMsg()
 {
     HMESSAGEWRITE hMessage = g_pLTServer->StartSpecialEffectMessage(this);
     g_pLTServer->WriteToMessageByte(hMessage, SFX_PLAYERVEHICLE_ID);
-    m_PlayerVehicleStruct.Write(g_pLTServer, hMessage);
+    m_PlayerVehicleStruct.Write(LT2Compat_CSBase(g_pLTServer), hMessage);
     g_pLTServer->EndMessage(hMessage);
 }
 

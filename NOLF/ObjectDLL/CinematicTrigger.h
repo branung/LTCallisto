@@ -18,7 +18,7 @@
 
 #define MAX_CT_MESSAGES	20
 
-class CinematicTrigger : public BaseClass
+class CinematicTrigger : public LT2BaseClass
 {
 	public:
 

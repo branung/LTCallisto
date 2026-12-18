@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SurfaceMgr.h"
 #include "CommonUtilities.h"
 #include "FXButeMgr.h"
@@ -118,7 +118,7 @@ CSurfaceMgr::~CSurfaceMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CSurfaceMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CSurfaceMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pSurfaceMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;
@@ -193,7 +193,7 @@ SURFACE* CSurfaceMgr::GetSurface(SurfaceType eType)
 //
 // ----------------------------------------------------------------------- //
 
-SURFACE* CSurfaceMgr::GetSurface(char* pName)
+SURFACE* CSurfaceMgr::GetSurface(const char* pName)
 {
     if (!pName) return LTNULL;
 
@@ -914,7 +914,7 @@ LTRESULT CSurfaceMgrPlugin::PreHook_EditStringList(
 		char szFile[256];
 		sprintf(szFile, "%s\\%s", szRezPath, SRFMGR_DEFAULT_FILE);
         sm_SurfaceMgr.SetInRezFile(LTFALSE);
-        sm_SurfaceMgr.Init(g_pLTServer, szFile);
+        sm_SurfaceMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
 	}
 
 	return LT_UNSUPPORTED;

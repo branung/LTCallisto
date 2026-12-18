@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ServerSoundMgr.h"
 #include "CommonUtilities.h"
 
@@ -51,7 +51,7 @@ CServerSoundMgr::~CServerSoundMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CServerSoundMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CServerSoundMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
 	g_pServerSoundMgr = this;
 

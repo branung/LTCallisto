@@ -8,10 +8,10 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Spawner.h"
 #include "iltserver.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "SoundMgr.h"
 #include "ObjectMsgs.h"
 
@@ -24,7 +24,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-BaseClass *SpawnObject(char *pszSpawn, const LTVector& vPos, const LTRotation& rRot)
+LT2BaseClass *SpawnObject(char *pszSpawn, const LTVector& vPos, const LTRotation& rRot)
 {
     if (!g_pLTServer || !pszSpawn) return LTNULL;
 
@@ -45,7 +45,7 @@ BaseClass *SpawnObject(char *pszSpawn, const LTVector& vPos, const LTRotation& r
 	char* pszProps = strtok(NULL, "");
 
 	// Allocate an object...
-    return (BaseClass *)g_pLTServer->CreateObjectProps(hClass, &theStruct, pszProps);
+    return (LT2BaseClass *)g_pLTServer->CreateObjectProps(hClass, &theStruct, pszProps);
 }
 
 
@@ -53,7 +53,7 @@ BEGIN_CLASS(Spawner)
 	ADD_STRINGPROP( DefaultSpawn, "" )
 	ADD_STRINGPROP( SpawnSound, "" )
 	ADD_REALPROP( SoundRadius, 500.0f )
-END_CLASS_DEFAULT(Spawner, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(Spawner, LT2BaseClass, NULL, NULL)
 
 
 // ----------------------------------------------------------------------- //
@@ -64,7 +64,7 @@ END_CLASS_DEFAULT(Spawner, BaseClass, NULL, NULL)
 //
 // ----------------------------------------------------------------------- //
 
-Spawner::Spawner() : BaseClass(OT_NORMAL)
+Spawner::Spawner() : LT2BaseClass(OT_NORMAL)
 {
     m_hstrDefaultSpawn = LTNULL;
     m_hstrSpawnSound = LTNULL;
@@ -136,7 +136,7 @@ uint32 Spawner::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 	}
 
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 
@@ -211,7 +211,7 @@ uint32 Spawner::ObjectMessageFn( HOBJECT hSender, uint32 messageID, HMESSAGEREAD
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			if (_stricmp(szMsg, "default") == 0)
 			{
@@ -226,7 +226,7 @@ uint32 Spawner::ObjectMessageFn( HOBJECT hSender, uint32 messageID, HMESSAGEREAD
 			// Play spawn sound...
 			if ( m_hstrSpawnSound )
 			{
-                char* pSound = g_pLTServer->GetStringData(m_hstrSpawnSound);
+                const char* pSound = g_pLTServer->GetStringData(m_hstrSpawnSound);
                 g_pServerSoundMgr->PlaySoundFromPos(vPos, pSound, m_fSoundRadius, SOUNDPRIORITY_MISC_LOW);
             }
 
@@ -237,7 +237,7 @@ uint32 Spawner::ObjectMessageFn( HOBJECT hSender, uint32 messageID, HMESSAGEREAD
 		default : break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 
@@ -251,7 +251,7 @@ uint32 Spawner::ObjectMessageFn( HOBJECT hSender, uint32 messageID, HMESSAGEREAD
 
 void Spawner::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	pServerDE->WriteToMessageFloat(hWrite, m_fSoundRadius);
@@ -270,7 +270,7 @@ void Spawner::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 
 void Spawner::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
 	m_fSoundRadius		= pServerDE->ReadFromMessageFloat(hRead);
@@ -289,10 +289,10 @@ void Spawner::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 
 void Spawner::CacheFiles()
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
-    char* pFile = LTNULL;
+    const char* pFile = LTNULL;
 	if (m_hstrSpawnSound)
 	{
 		pFile = pServerDE->GetStringData(m_hstrSpawnSound);

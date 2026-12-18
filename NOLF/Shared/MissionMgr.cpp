@@ -9,7 +9,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "MissionMgr.h"
 #include "CommonUtilities.h"
 #include "WeaponMgr.h"
@@ -136,7 +136,7 @@ CMissionMgr::~CMissionMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CMissionMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CMissionMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pMissionMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;

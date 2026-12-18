@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ServerButeMgr.h"
 
 #define SBMGR_PLAYER_TAG				"Player"
@@ -58,7 +58,7 @@ CServerButeMgr::~CServerButeMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CServerButeMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CServerButeMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pServerButeMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;

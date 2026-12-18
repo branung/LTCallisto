@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "AssertMgr.h"
 
 // Statics
@@ -68,6 +68,8 @@ int CAssertMgr::ReportHook(int nReportType, char* szMessage, int* pnReturnValue)
     szAssert = g_pLTServer->GetVarValueString(hAssertVar);
 #endif
 
+	// The fullscreen and window modes are Win32 dialogs, so off Windows both fall through to the console branch
+#ifdef _WIN32
 	if ( szAssert && !_stricmp(szAssert, "fullscreen") )
 	{
 		// if assert convar = "fullscreen", switch out of renderer then do abort, retry, ignore
@@ -135,7 +137,9 @@ running the game under a debugger.\n", szMessage);
 
 		return TRUE;
 	}
-	else if ( szAssert && !_stricmp(szAssert, "null") )
+	else
+#endif // _WIN32
+	if ( szAssert && !_stricmp(szAssert, "null") )
 	{
 		// if assert convar = "null", then totally ignore it
 

@@ -10,10 +10,10 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PlayerObj.h"
 #include "iltserver.h"
-#include "CommandIds.h"
+#include "CommandIDs.h"
 #include "ServerUtilities.h"
 #include "HHWeaponModel.h"
 #include "GameServerShell.h"
@@ -96,7 +96,7 @@ extern CVarTrack g_NetFragScore;
 // BL 09/29/00 Added to fix falling off keyframed objects after loading game
 int32 g_bPlayerUpdated = 10;
 
-static LTBOOL DoVectorPolyFilterFn(HPOLY hPoly, void *pUserData)
+static bool DoVectorPolyFilterFn(HPOLY hPoly, void *pUserData)
 {
 	// Make sure we hit a surface type we care about...
 
@@ -110,7 +110,7 @@ static LTBOOL DoVectorPolyFilterFn(HPOLY hPoly, void *pUserData)
     return LTTRUE;
 }
 
-static LTBOOL ActivateFilterFn(HOBJECT hObj, void *pUserData)
+static bool ActivateFilterFn(HOBJECT hObj, void *pUserData)
 {
     if (!hObj) return LTFALSE;
 
@@ -163,6 +163,9 @@ CPlayerObj::CPlayerObj() : CCharacter()
 
 	m_nMotionStatus			= MS_NONE;
 	m_nWeaponStatus			= WS_NONE;
+
+	// No key held until the client's first update
+	m_dwClientCommands		= 0;
 
 	m_dwFlags			   |= FLAG_FORCECLIENTUPDATE | FLAG_YROTATION | FLAG_PORTALVISIBLE;
 	m_dwFlags				&= ~FLAG_GRAVITY; // This is controlled by the client.
@@ -241,7 +244,7 @@ CPlayerObj::CPlayerObj() : CCharacter()
     m_Cameras.Init(LTFALSE);
     m_bCameraListBuilt  = LTFALSE;
 
-    m_PlayerSummary.Init(g_pLTServer);
+    m_PlayerSummary.Init(LT2Compat_CSBase(g_pLTServer));
 
 	m_pAnimator				= &m_Animator;
 
@@ -474,7 +477,7 @@ LTBOOL CPlayerObj::ProcessTriggerMsg(HMESSAGEREAD hRead)
 {
     LTBOOL bRet = LTFALSE;
 
-	const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+	const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 	char szMsgCopy[1024];
 	strcpy(szMsgCopy, szMsg);
@@ -1210,7 +1213,7 @@ void CPlayerObj::UpdateCommands()
 
 	if ( WS_NONE == m_nWeaponStatus )
 	{
-        if ( g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_FIRING) || m_Animator.IsAnimatingPosture(CAnimatorPlayer::eFire) )
+        if ( IsCommandOn(COMMAND_ID_FIRING) || m_Animator.IsAnimatingPosture(CAnimatorPlayer::eFire) )
 		{
 			m_Animator.SetPosture(CAnimatorPlayer::eFire);
 		}
@@ -1275,7 +1278,7 @@ void CPlayerObj::UpdateCommands()
 	{
 		m_Animator.SetMain(CAnimatorPlayer::eSnowmobile);
 	}
-    else if ( m_nMotionStatus != MS_NONE && !g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) )
+    else if ( m_nMotionStatus != MS_NONE && !IsCommandOn(COMMAND_ID_DUCK) )
 	{
 		// Only do jumping stuff if we're not ducking
 
@@ -1301,7 +1304,7 @@ void CPlayerObj::UpdateCommands()
 
 		// Movement
 
-        if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_RUN) || m_bRunLock)
+        if (IsCommandOn(COMMAND_ID_RUN) || m_bRunLock)
 		{
 			m_Animator.SetMovement(CAnimatorPlayer::eRunning);
 		}
@@ -1314,7 +1317,7 @@ void CPlayerObj::UpdateCommands()
 
         if (!m_bBodyOnLadder && !m_bSpectatorMode && !IsLiquid(m_eContainerCode))
         {
-            if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) || m_bForceDuck)
+            if (IsCommandOn(COMMAND_ID_DUCK) || m_bForceDuck)
 		    {
 				m_Animator.SetMovement(CAnimatorPlayer::eCrouching);
 		    }
@@ -1336,45 +1339,45 @@ void CPlayerObj::UpdateCommands()
 
 		// Direction
 
-        if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_FORWARD))
+        if (IsCommandOn(COMMAND_ID_FORWARD))
 		{
 			m_Animator.SetDirection(CAnimatorPlayer::eForward);
 		}
 
-        if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_REVERSE))
+        if (IsCommandOn(COMMAND_ID_REVERSE))
 		{
 			m_Animator.SetDirection(CAnimatorPlayer::eBackward);
 		}
 
-        if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_STRAFE))
+        if (IsCommandOn(COMMAND_ID_STRAFE))
 		{
-            if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_LEFT))
+            if (IsCommandOn(COMMAND_ID_LEFT))
 			{
 				m_Animator.SetDirection(CAnimatorPlayer::eStrafeLeft);
 			}
 
-            if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_RIGHT))
+            if (IsCommandOn(COMMAND_ID_RIGHT))
 			{
 				m_Animator.SetDirection(CAnimatorPlayer::eStrafeRight);
 			}
 		}
 		else
 		{
-            if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_LEFT))
+            if (IsCommandOn(COMMAND_ID_LEFT))
 			{
 			}
 
-            if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_RIGHT))
+            if (IsCommandOn(COMMAND_ID_RIGHT))
 			{
 			}
 		}
 
-        if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_STRAFE_RIGHT))
+        if (IsCommandOn(COMMAND_ID_STRAFE_RIGHT))
 		{
 			m_Animator.SetDirection(CAnimatorPlayer::eStrafeRight);
 		}
 
-        if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_STRAFE_LEFT))
+        if (IsCommandOn(COMMAND_ID_STRAFE_LEFT))
 		{
 			m_Animator.SetDirection(CAnimatorPlayer::eStrafeLeft);
 		}
@@ -1382,11 +1385,11 @@ void CPlayerObj::UpdateCommands()
 
 	if ( m_bBodyOnLadder )
 	{
-        if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_FORWARD) || g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_JUMP))
+        if (IsCommandOn(COMMAND_ID_FORWARD) || IsCommandOn(COMMAND_ID_JUMP))
 		{
 			m_Animator.SetMain(CAnimatorPlayer::eClimbingUp);
 		}
-        else if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_REVERSE) || g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK))
+        else if (IsCommandOn(COMMAND_ID_REVERSE) || IsCommandOn(COMMAND_ID_DUCK))
 		{
 			m_Animator.SetMain(CAnimatorPlayer::eClimbingDown);
 		}
@@ -1602,7 +1605,8 @@ void CPlayerObj::UpdateClientPhysics()
         g_pLTServer->WriteToMessageFloat(hWrite, m_fLadderVel);
 
         LTFLOAT fFrictionCoeff = 0.0f;
-        g_pLTServer->Physics()->GetFrictionCoefficient(m_hObject, fFrictionCoeff);
+        // Jupiter's ILTPhysics takes a float pointer
+        g_pLTServer->Physics()->GetFrictionCoefficient(m_hObject, &fFrictionCoeff);
         g_pLTServer->WriteToMessageFloat(hWrite, fFrictionCoeff);
 	}
 
@@ -2394,7 +2398,7 @@ void CPlayerObj::AcquireWeapon(char* pWeaponName)
 //
 // ----------------------------------------------------------------------- //
 
-void CPlayerObj::ChangeToWeapon(char* pWeaponName)
+void CPlayerObj::ChangeToWeapon(const char* pWeaponName)
 {
 	if (!pWeaponName || !*pWeaponName) return;
 
@@ -3198,7 +3202,7 @@ LTBOOL CPlayerObj::Activate(LTVector vPos, LTVector vDir, LTBOOL bEditMode)
 				// Tell the client the name of the object we are listing properties
 				// for...
 
-                char* pName = g_pLTServer->GetObjectName(IInfo.m_hObject);
+                const char* pName = g_pLTServer->GetObjectName(IInfo.m_hObject);
 
 				if (pName)
 				{
@@ -3332,7 +3336,7 @@ LTBOOL CPlayerObj::MultiplayerInit(HMESSAGEREAD hMessage)
 	strcpy(m_szMultiplayerSkin, g_pLTServer->GetStringData(hstrSkin));
 	strcpy(m_szMultiplayerHead, g_pLTServer->GetStringData(hstrHead));
 
-    char* pStr = g_pLTServer->GetStringData(hstr);
+    const char* pStr = g_pLTServer->GetStringData(hstr);
 	if (pStr)
 	{
 		SetNetName(pStr);
@@ -3391,16 +3395,17 @@ void CPlayerObj::SetNetName(const char* sNetName)
 
 	if (m_hClient)
 	{
-		void* pData = LTNULL;
-		uint32 nLength = 0;
+		// Jupiter's GetClientData copies the data out, so the name is written back with SetClientData
+		NetClientData ncd;
+		int nLength = (int)sizeof(ncd);
 
-		if (LT_OK == g_pLTServer->GetClientData(m_hClient, pData, nLength))
+		if (g_pLTServer->GetClientData(m_hClient, (uint8*)&ncd, nLength))
 		{
-			NetClientData* pNcd = (NetClientData*)pData;
-
-			if (pNcd && (sizeof(NetClientData) == nLength))
+			if (sizeof(NetClientData) == (uint32)nLength)
 			{
-				strncpy(pNcd->m_sName, m_sNetName, NET_NAME_LENGTH);
+				strncpy(ncd.m_sName, m_sNetName, NET_NAME_LENGTH);
+				g_pLTServer->SetClientData(m_hClient, (uint8 const*)&ncd,
+										   (int)sizeof(ncd));
 			}
 		}
 	}
@@ -3431,7 +3436,7 @@ void CPlayerObj::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 
 	// Make sure the player summary gets saved...
 
-    m_PlayerSummary.Save(g_pLTServer, hWrite);
+    m_PlayerSummary.Save(LT2Compat_CSBase(g_pLTServer), hWrite);
 
 	// Save flashlight info
 
@@ -3494,7 +3499,7 @@ void CPlayerObj::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 
 	// Make sure the player summary gets loaded...
 
-    m_PlayerSummary.Load(g_pLTServer, hRead);
+    m_PlayerSummary.Load(LT2Compat_CSBase(g_pLTServer), hRead);
 
 	// Load flashlight info
 
@@ -3945,7 +3950,7 @@ void CPlayerObj::UpdateSpecialFX()
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL CPlayerObj::ProcessCommand(char** pTokens, int nArgs, char* pNextCommand)
+LTBOOL CPlayerObj::ProcessCommand(const char** pTokens, int nArgs, const char* pNextCommand)
 {
     if (!pTokens || nArgs < 1) return LTFALSE;
 
@@ -3965,7 +3970,7 @@ LTBOOL CPlayerObj::ProcessCommand(char** pTokens, int nArgs, char* pNextCommand)
 	{
 		if (nArgs > 1)
 		{
-			char* pObjName = pTokens[1];
+			const char* pObjName = pTokens[1];
 			if (pObjName)
 			{
 				ObjArray <HOBJECT, MAX_OBJECT_ARRAY_SIZE> objArray;
@@ -4204,7 +4209,11 @@ void CPlayerObj::HandlePlayerPositionMessage(HMESSAGEREAD hRead)
     bOnGround = g_pLTServer->ReadFromMessageByte(hRead);
     m_eStandingOnSurface = (SurfaceType) g_pLTServer->ReadFromMessageByte(hRead);
 
-    HPOLY hStandingOnPoly = (HPOLY) g_pLTServer->ReadFromMessageDWord(hRead);
+    // An HPOLY is two uint32s in Jupiter, and CMoveMgr writes the matching pair
+    HPOLY hStandingOnPoly = LT2Compat_ReadHPoly(hRead);
+
+    // The client's command state, which CMoveMgr::WritePositionInfo writes
+    m_dwClientCommands = g_pLTServer->ReadFromMessageDWord(hRead);
 
 	if (moveCode == m_ClientMoveCode)
 	{
@@ -4222,7 +4231,7 @@ void CPlayerObj::HandlePlayerPositionMessage(HMESSAGEREAD hRead)
 		// In single-player, just teleport the server object to the client object position
 		if(g_pGameServerShell->GetGameType() == SINGLE)
 		{
-		    if (!curPos.Equals(newPos, 0.1f))
+		    if (!LT2Compat_VecEquals(curPos, newPos, 0.1f))
 			{
 				// Move it first so we get collisions and stuff
 				g_pLTServer->MoveObject(m_hObject, &newPos);
@@ -4401,7 +4410,7 @@ void CPlayerObj::HandleWeaponFireMessage(HMESSAGEREAD hRead)
 
                 if ( !g_pLTServer->IntersectSegment(&IQuery, &IInfo) )
 				{
-					BaseClass* pObj = SpawnObject("AI_NEUTRAL_Poodle", vSpawnPos, rNewRot);
+					LT2BaseClass* pObj = SpawnObject("AI_NEUTRAL_Poodle", vSpawnPos, rNewRot);
                     bSpawned = LTTRUE;
 					break;
 				}
@@ -4409,7 +4418,7 @@ void CPlayerObj::HandleWeaponFireMessage(HMESSAGEREAD hRead)
 
 			if ( !bSpawned )
 			{
-				BaseClass* pObj = SpawnObject("AI_NEUTRAL_Poodle", vPos, rRot);
+				LT2BaseClass* pObj = SpawnObject("AI_NEUTRAL_Poodle", vPos, rRot);
 			}
 		}
 		else
@@ -4953,7 +4962,7 @@ void CPlayerObj::SetVehiclePhysicsModel(PlayerPhysicsModel eModel)
 		char* pPropName = GetPropertyNameFromPlayerPhysicsModel(eModel);
 		sprintf(buff, "PlayerVehicle VehicleType %s;Gravity 1", pPropName);
 
-		BaseClass* pModel = SpawnObject(buff, vPos, rRot);
+		LT2BaseClass* pModel = SpawnObject(buff, vPos, rRot);
 		if (!pModel) return;
 
 		m_hVehicleModel = pModel->m_hObject;

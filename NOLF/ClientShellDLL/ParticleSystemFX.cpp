@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ParticleSystemFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -126,7 +126,7 @@ LTBOOL CParticleSystemFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CParticleSystemFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CParticleSystemFX::CreateObject(CLTClient *pClientDE)
 {
     if (!pClientDE ) return LTFALSE;
 

@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "GlobalClientMgr.h"
 
 // ----------------------------------------------------------------------- //
@@ -23,7 +23,7 @@
 
 LTBOOL CGlobalClientMgr::Init()
 {
-    if (!m_ClientSoundMgr.Init(g_pLTClient))
+    if (!m_ClientSoundMgr.Init(LT2Compat_CSBase(g_pLTClient)))
 	{
 		char errorBuf[256];
 		sprintf(errorBuf, "ERROR in CGlobalClientMgr::Init()\n\nCouldn't initialize ClientSoundMgr.  Make sure the %s file is valid!", CSNDMGR_DEFAULT_FILE);
@@ -31,9 +31,9 @@ LTBOOL CGlobalClientMgr::Init()
         return LTFALSE;
 	}
 
-    if (!CGlobalMgr::Init(g_pLTClient)) return LTFALSE;
+    if (!CGlobalMgr::Init(LT2Compat_CSBase(g_pLTClient))) return LTFALSE;
 
-	if (!m_ClientButeMgr.Init(g_pLTClient))
+	if (!m_ClientButeMgr.Init(LT2Compat_CSBase(g_pLTClient)))
 	{
 		char errorBuf[256];
 		sprintf(errorBuf, "ERROR in CGlobalClientMgr::Init()\n\nCouldn't initialize ClientButeMgr.  Make sure the %s file is valid!", CBMGR_DEFAULT_FILE);

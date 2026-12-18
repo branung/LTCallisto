@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ClientSoundMgr.h"
 #include "CommonUtilities.h"
 #include "VarTrack.h"
@@ -56,7 +56,7 @@ CClientSoundMgr::~CClientSoundMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CClientSoundMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CClientSoundMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
 	g_pClientSoundMgr = this;
 
@@ -167,7 +167,7 @@ HLTSOUND CClientSoundMgr::PlaySound(PlaySoundInfo & psi)
 		g_vtSoundPlayOnlyIfHeard.GetFloat())
 	{
 		LTVector vListenerPos;
-		LTBOOL bListenerInClient;
+		bool bListenerInClient;
 		LTRotation rRot;
 		g_pLTClient->GetListener(&bListenerInClient, &vListenerPos, &rRot);
 

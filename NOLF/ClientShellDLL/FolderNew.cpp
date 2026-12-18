@@ -1,7 +1,7 @@
 // FolderNew.cpp: implementation of the CFolderNew class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderMgr.h"
 #include "FolderBriefing.h"
 #include "FolderCommands.h"
@@ -52,7 +52,7 @@ LTBOOL CFolderNew::Build()
 	if (strlen(sSelectStr) == 0)
 	{
         HSTRING hTemp = g_pLTClient->FormatString(IDS_HELP_MISSION);
-        char *pTemp = g_pLTClient->GetStringData(hTemp);
+        const char *pTemp = g_pLTClient->GetStringData(hTemp);
 		strncpy(sSelectStr,pTemp,ARRAY_LEN(sSelectStr));
         g_pLTClient->FreeString(hTemp);
 	}
@@ -216,7 +216,7 @@ HSTRING CFolderNew::GetHelpString(uint32 dwHelpId, int nControlIndex)
 			int nameId = pMission->nNameId;
 
             HSTRING hTemp = g_pLTClient->FormatString(nameId);
-            char *pName = g_pLTClient->GetStringData(hTemp);
+            const char *pName = g_pLTClient->GetStringData(hTemp);
 
 
 			sprintf(pStr,"%s: %s",m_sSelectStr,pName);

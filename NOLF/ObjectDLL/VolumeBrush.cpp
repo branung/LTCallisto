@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "VolumeBrush.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
@@ -218,7 +218,7 @@ uint32 VolumeBrush::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGER
 	{
 		case MID_TRIGGER:
 		{
-            const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+            const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleTrigger(hSender, szMsg);
 		}
 		break;
@@ -806,7 +806,7 @@ void VolumeBrush::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 
 void VolumeBrush::CacheFiles()
 {
-    char* pFile = LTNULL;
+    const char* pFile = LTNULL;
 	if (m_hstrSurfaceSprite)
 	{
         pFile = g_pLTServer->GetStringData(m_hstrSurfaceSprite);

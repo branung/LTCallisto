@@ -136,7 +136,7 @@ class CAIHuman : public CAI
 
         virtual void HandleGadget(uint8 nAmmoID);
 		virtual void HandleDamage(const DamageStruct& damage);
-		virtual LTBOOL HandleCommand(char **pTokens, int nArgs);
+		virtual LTBOOL HandleCommand(const char** pTokens, int nArgs);
 		virtual void HandleTeleport(const LTVector& vPos);
 		virtual void HandleTeleport(TeleportPoint* pTeleportPoint);
 

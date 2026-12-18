@@ -76,7 +76,7 @@ class CSmokeFX : public CBaseParticleSystemFX
 
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
         virtual LTBOOL Update();
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
 
         inline void SetDriftVel(LTVector vMinVel, LTVector vMaxVel)
 		{

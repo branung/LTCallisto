@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SoundFX.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
@@ -28,7 +28,7 @@ BEGIN_CLASS(SoundFX)
 	ADD_BOOLPROP(Loop, 1)
 	ADD_BOOLPROP(PlayAttached, 0)
 	ADD_STRINGPROP_FLAG(Filter, "UnFiltered", PF_STATICLIST)
-END_CLASS_DEFAULT_FLAGS_PLUGIN(SoundFX, BaseClass, NULL, NULL, 0, CSoundFXPlugin)
+END_CLASS_DEFAULT_FLAGS_PLUGIN(SoundFX, LT2BaseClass, NULL, NULL, 0, CSoundFXPlugin)
 
 LTRESULT CSoundFXPlugin::PreHook_EditStringList(
 	const char* szRezPath,
@@ -61,7 +61,7 @@ LTRESULT CSoundFXPlugin::PreHook_EditStringList(
 //
 // ----------------------------------------------------------------------- //
 
-SoundFX::SoundFX() : BaseClass(OT_NORMAL)
+SoundFX::SoundFX() : LT2BaseClass(OT_NORMAL)
 {
     m_bStartOn              = LTTRUE;
 
@@ -114,7 +114,7 @@ uint32 SoundFX::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 	{
 		case MID_PRECREATE:
 		{
-            uint32 dwRet = BaseClass::EngineMessageFn(messageID, pData, fData);
+            uint32 dwRet = LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 
 			if (fData == PRECREATE_WORLDFILE || fData == PRECREATE_STRINGPROP)
 			{
@@ -163,7 +163,7 @@ uint32 SoundFX::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 
@@ -182,7 +182,7 @@ uint32 SoundFX::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD 
 	{
  		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleTrigger(hSender, szMsg);
 			break;
 		}
@@ -190,7 +190,7 @@ uint32 SoundFX::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD 
 		default : break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 
@@ -394,7 +394,7 @@ void SoundFX::PlaySound()
         m_hsndSound = LTNULL;
 	}
 
-    char *pSoundFile = g_pLTServer->GetStringData(m_hstrSound);
+    const char *pSoundFile = g_pLTServer->GetStringData(m_hstrSound);
 
 	// Play the sound...
 
@@ -525,7 +525,7 @@ void SoundFX::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 
 void SoundFX::CacheFiles()
 {
-    char* pFile = LTNULL;
+    const char* pFile = LTNULL;
 
 	if (m_hstrSound)
 	{

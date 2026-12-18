@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIVehicleStrategy.h"
 #include "CharacterMgr.h"
 #include "AIVehicle.h"
@@ -288,7 +288,7 @@ void CAIHelicopterStrategyFollowPath::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHelicopterStrategyFollowPath::Save(HMESSAGEREAD hWrite)
+void CAIHelicopterStrategyFollowPath::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHelicopterStrategy::Save(hWrite);
 
@@ -477,7 +477,7 @@ void CAIHelicopterStrategyShoot::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHelicopterStrategyShoot::Save(HMESSAGEREAD hWrite)
+void CAIHelicopterStrategyShoot::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHelicopterStrategy::Save(hWrite);
 

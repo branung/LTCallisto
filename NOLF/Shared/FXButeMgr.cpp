@@ -10,19 +10,19 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FXButeMgr.h"
 #include "WeaponFXTypes.h"
 #include "CommonUtilities.h"
 #include "SurfaceFunctions.h"
 
 #ifdef _CLIENTBUILD
-#include "..\ClientShellDLL\ParticleShowerFX.h"
-#include "..\ClientShellDLL\PolyDebrisFX.h"
-#include "..\ClientShellDLL\ParticleExplosionFX.h"
-#include "..\ClientShellDLL\GameClientShell.h"
-#include "..\ClientShellDLL\InterfaceMgr.h"
-#include "..\ClientShellDLL\BeamFX.h"
+#include "../ClientShellDLL/ParticleShowerFX.h"
+#include "../ClientShellDLL/PolyDebrisFX.h"
+#include "../ClientShellDLL/ParticleExplosionFX.h"
+#include "../ClientShellDLL/GameClientShell.h"
+#include "../ClientShellDLL/InterfaceMgr.h"
+#include "../ClientShellDLL/BeamFX.h"
 
 extern CGameClientShell* g_pGameClientShell;
 #endif
@@ -274,7 +274,7 @@ CFXButeMgr::~CFXButeMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CFXButeMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CFXButeMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pFXButeMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;
@@ -651,7 +651,7 @@ void CFXButeMgr::Term()
 //
 // ----------------------------------------------------------------------- //
 
-void CFXButeMgr::Reload(ILTCSBase *pInterface)
+void CFXButeMgr::Reload(CLTCSBase *pInterface)
 {
 	Term();
     Init(pInterface);
@@ -942,7 +942,7 @@ IMPACTFX* CFXButeMgr::GetImpactFX(int nImpactFXId)
 //
 // ----------------------------------------------------------------------- //
 
-IMPACTFX* CFXButeMgr::GetImpactFX(char* pName)
+IMPACTFX* CFXButeMgr::GetImpactFX(const char* pName)
 {
     if (!pName) return LTNULL;
 
@@ -3527,7 +3527,7 @@ CSpecialFX* CFXButeMgr::CreateSoundFX(SOUNDFX* pSoundFX, LTVector vPos,
 
 	SNDCREATESTRUCT snd;
 
-	snd.bLocal		= vPos.Equals(LTVector(0,0,0)) ? LTTRUE : LTFALSE;
+	snd.bLocal		= LT2Compat_VecEquals(vPos, LTVector(0,0,0)) ? LTTRUE : LTFALSE;
 	snd.bLoop		= pSoundFX->bLoop;
 	snd.fPitchShift	= pSoundFX->fPitchShift;
 	snd.fRadius		= pSoundFX->fRadius;
@@ -3907,7 +3907,7 @@ LTRESULT CFXButeMgrPlugin::PreHook_EditStringList(
 		char szFile[256];
 		sprintf(szFile, "%s\\%s", szRezPath, FXBMGR_DEFAULT_FILE);
         sm_FXButeMgr.SetInRezFile(LTFALSE);
-        sm_FXButeMgr.Init(g_pLTServer, szFile);
+        sm_FXButeMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
 	}
 
 	return LT_UNSUPPORTED;

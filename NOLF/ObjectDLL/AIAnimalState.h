@@ -110,7 +110,7 @@ class CAIDogStateIdle : DEFINE_FACTORY_CLASS(CAIDogStateIdle), public CAIDogStat
 		// Ctor/Dtors/etc
 
 		void Load(HMESSAGEREAD hRead);
-		void Save(HMESSAGEREAD hWrite);
+		void Save(HMESSAGEWRITE hWrite);
 
 		// Updates
 
@@ -142,7 +142,7 @@ class CAIDogStateBark : DEFINE_FACTORY_CLASS(CAIDogStateBark), public CAIDogStat
         LTBOOL Init(AI_Dog* pAIDog);
 
 		void Load(HMESSAGEREAD hRead);
-		void Save(HMESSAGEREAD hWrite);
+		void Save(HMESSAGEWRITE hWrite);
 
 		// Updates
 
@@ -289,7 +289,7 @@ class CAIPoodleStateSeduce : DEFINE_FACTORY_CLASS(CAIPoodleStateSeduce), public 
 
 	protected :
 
-		DWORD	m_dwNode;
+		uint32	m_dwNode;
 };
 
 class CAIPoodleStateDischarge : DEFINE_FACTORY_CLASS(CAIPoodleStateDischarge), public CAIPoodleState
@@ -402,7 +402,7 @@ class CAISharkStateIdle : DEFINE_FACTORY_CLASS(CAISharkStateIdle), public CAISha
 		// Ctor/Dtors/etc
 
 		void Load(HMESSAGEREAD hRead);
-		void Save(HMESSAGEREAD hWrite);
+		void Save(HMESSAGEWRITE hWrite);
 
 		// Updates
 

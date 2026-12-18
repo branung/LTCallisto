@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Mine.h"
 
 BEGIN_CLASS(Mine)
@@ -76,7 +76,7 @@ uint32 Mine::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 
                 HMESSAGEWRITE hMessage = g_pLTServer->StartSpecialEffectMessage(this);
                 g_pLTServer->WriteToMessageByte(hMessage, SFX_MINE_ID);
-                m_fxcs.Write(g_pLTServer, hMessage);
+                m_fxcs.Write(LT2Compat_CSBase(g_pLTServer), hMessage);
                 g_pLTServer->EndMessage(hMessage);
 
 				if (m_bMoveToFloor)

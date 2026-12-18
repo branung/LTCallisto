@@ -61,7 +61,7 @@ class CAnimatorAIAnimal : public CAnimator
 		CAnimatorAIAnimal();
 		~CAnimatorAIAnimal();
 
-		void Init(ILTCSBase *pInterface, HOBJECT hObject);
+		void Init(CLTCSBase *pInterface, HOBJECT hObject);
 
 		// Updates
 

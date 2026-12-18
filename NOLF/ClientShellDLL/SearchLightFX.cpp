@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SearchLightFX.h"
 #include "GameClientShell.h"
 #include "ClientWeaponUtils.h"
@@ -75,7 +75,7 @@ LTBOOL CSearchLightFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CSearchLightFX::CreateObject(ILTClient* pClientDE)
+LTBOOL CSearchLightFX::CreateObject(CLTClient* pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !m_hServerObject) return LTFALSE;
 

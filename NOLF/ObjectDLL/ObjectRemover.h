@@ -11,7 +11,7 @@
 #ifndef __OBJECT_REMOVER_H__
 #define __OBJECT_REMOVER_H__
 
-class ObjectRemover : public BaseClass
+class ObjectRemover : public LT2BaseClass
 {
 	public : // Public constants
 

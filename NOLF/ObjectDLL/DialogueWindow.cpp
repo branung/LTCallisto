@@ -10,12 +10,12 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "DialogueWindow.h"
 #include "CinematicTrigger.h"
 
 BEGIN_CLASS(CDialogueWindow)
-END_CLASS_DEFAULT_FLAGS(CDialogueWindow, BaseClass, NULL, NULL, CF_HIDDEN)
+END_CLASS_DEFAULT_FLAGS(CDialogueWindow, LT2BaseClass, NULL, NULL, CF_HIDDEN)
 
 uint32 CDialogueWindow::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 {
@@ -37,7 +37,7 @@ uint32 CDialogueWindow::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT f
 		}
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 BOOL CDialogueWindow::Init()
@@ -86,7 +86,7 @@ void CDialogueWindow::Finished(uint8 byDecision, uint32 dwDecision)
 }
 
 BOOL CDialogueWindow::PlayDialogue(uint32 dwID, CActor* pSpeaker, BOOL bStayOpen,
-								   const char *szActorName, char *szDecisions)
+								   const char *szActorName, const char *szDecisions)
 {
 	// Link us up
 	ASSERT(pSpeaker);
@@ -98,7 +98,7 @@ BOOL CDialogueWindow::PlayDialogue(uint32 dwID, CActor* pSpeaker, BOOL bStayOpen
 }
 
 BOOL CDialogueWindow::PlayDialogue(uint32 dwID, BOOL bStayOpen, const char *szActorName,
-								   char *szDecisions, CinematicTrigger* pCinematic)
+								   const char *szDecisions, CinematicTrigger* pCinematic)
 {
 	// Link us up
 	ASSERT(pCinematic);

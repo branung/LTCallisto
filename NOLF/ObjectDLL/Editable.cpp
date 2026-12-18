@@ -8,7 +8,7 @@
 //
 //----------------------------------------------------------
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Editable.h"
 #include "iltserver.h"
 #include "ObjectMsgs.h"
@@ -21,7 +21,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-CEditable::CEditable() : IAggregate()
+CEditable::CEditable() : LT2Aggregate()
 {
     m_propList.Init(LTTRUE);
 }
@@ -54,7 +54,7 @@ uint32 CEditable::ObjectMessageFn(LPBASECLASS pObject, HOBJECT hSender, uint32 m
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(pObject, hSender, szMsg);
 		}
 		break;
@@ -62,7 +62,7 @@ uint32 CEditable::ObjectMessageFn(LPBASECLASS pObject, HOBJECT hSender, uint32 m
 		default : break;
 	}
 
-    return IAggregate::ObjectMessageFn(pObject, hSender, messageID, hRead);
+    return LT2Aggregate::ObjectMessageFn(pObject, hSender, messageID, hRead);
 }
 
 // ----------------------------------------------------------------------- //
@@ -212,7 +212,7 @@ void CEditable::TriggerMsg(LPBASECLASS pObject, HOBJECT hSender, const char* szM
 //
 // --------------------------------------------------------------------------- //
 
-void CEditable::EditProperty(LPBASECLASS pObject, char* pPropName, char* pPropValue)
+void CEditable::EditProperty(LPBASECLASS pObject, const char * pPropName, const char * pPropValue)
 {
 	if (!pObject || !pPropName || !pPropValue) return;
 
@@ -226,7 +226,7 @@ void CEditable::EditProperty(LPBASECLASS pObject, char* pPropName, char* pPropVa
 		pPropDef = *pCur;
 		if (pPropDef)
 		{
-			char* pName = pPropDef->GetPropName();
+			const char* pName = pPropDef->GetPropName();
 			if (pName && _strnicmp(pName, pPropName, strlen(pName)) == 0)
 			{
 				if (pPropDef->SetValue(pPropName, pPropValue))
@@ -269,7 +269,7 @@ void CEditable::ListProperties(LPBASECLASS pObject)
 		pPropDef = *pCur;
 		if (pPropDef)
 		{
-			char* pPropName = pPropDef->GetPropName();
+			const char* pPropName = pPropDef->GetPropName();
 			CString str;
 			pPropDef->GetStringValue(str);
 
@@ -444,7 +444,7 @@ LTBOOL CPropDef::GetVectorValue(LTVector & vRet)
 //
 // --------------------------------------------------------------------------- //
 
-char* CPropDef::GetPropName()
+const char* CPropDef::GetPropName()
 {
     if (!m_strPropName) return LTNULL;
 
@@ -533,7 +533,7 @@ LTBOOL CPropDef::GetStringValue(CString & str)
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL CPropDef::SetValue(char* pPropName, char* pValue)
+LTBOOL CPropDef::SetValue(const char* pPropName, const char* pValue)
 {
     if (!pPropName || !pValue) return LTFALSE;
 

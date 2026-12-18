@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "MarkSFX.h"
 #include "iltclient.h"
 #include "ltlink.h"
@@ -86,7 +86,7 @@ LTBOOL CMarkSFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CMarkSFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CMarkSFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !g_pGameClientShell) return LTFALSE;
 

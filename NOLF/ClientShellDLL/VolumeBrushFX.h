@@ -91,7 +91,7 @@ class CVolumeBrushFX : public CSpecialFX
             return LTTRUE;
 		}
 
-        LTBOOL CreateObject(ILTClient* pClientDE)
+        LTBOOL CreateObject(CLTClient* pClientDE)
 		{
             if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 

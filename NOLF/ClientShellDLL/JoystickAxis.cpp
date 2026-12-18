@@ -1,8 +1,8 @@
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderMgr.h"
 #include "BaseFolder.h"
 #include "JoystickAxis.h"
-#include "clientres.h"
+#include "ClientRes.h"
 
 
 // Slider ranges
@@ -110,7 +110,7 @@ CJoystickAxisBase::CJoystickAxisBase()
 }
 
 // Build the  items for this class
-void CJoystickAxisBase::Build(ILTClient *pClientDE, CBaseFolder *pDestFolder)
+void CJoystickAxisBase::Build(CLTClient *pClientDE, CBaseFolder *pDestFolder)
 {
 	if (!pDestFolder)
 	{
@@ -212,7 +212,7 @@ void CJoystickAxisBase::UpdateEnable(LTBOOL bJoystickOn)
 }
 
 // Build the  option that allows the user to select the axis
-CCycleCtrl *CJoystickAxisBase::BuildAxisOption(ILTClient *pClientDE, CBaseFolder *pDestFolder, int nMessageID, int *pnDestValue)
+CCycleCtrl *CJoystickAxisBase::BuildAxisOption(CLTClient *pClientDE, CBaseFolder *pDestFolder, int nMessageID, int *pnDestValue)
 {
 
 	// Load the display string from the string resource
@@ -245,7 +245,7 @@ CCycleCtrl *CJoystickAxisBase::BuildAxisOption(ILTClient *pClientDE, CBaseFolder
 }
 
 // Set the joystick device name
-BOOL CJoystickAxisBase::SetDeviceName(ILTClient *pClientDE)
+BOOL CJoystickAxisBase::SetDeviceName(CLTClient *pClientDE)
 {
 	BOOL bDeviceNameFound = FALSE;
 
@@ -253,7 +253,7 @@ BOOL CJoystickAxisBase::SetDeviceName(ILTClient *pClientDE)
 	m_sDeviceName[0] = '\0';
 
 	// read in the joystick device to use from the JOYSTICKDEVICENAME console variable or set the default
-	char* sValue = NULL;
+	const char* sValue = NULL;
 	HCONSOLEVAR hVar = pClientDE->GetConsoleVar( "JOYSTICKDEVICENAME");
 	if (hVar != NULL) sValue = pClientDE->GetVarValueString(hVar);
 	if (sValue != NULL)
@@ -303,7 +303,7 @@ BOOL CJoystickAxisBase::SetDeviceName(ILTClient *pClientDE)
 }
 
 // Set the joystick device name
-void CJoystickAxisBase::CreateAxisArray(ILTClient *pClientDE)
+void CJoystickAxisBase::CreateAxisArray(CLTClient *pClientDE)
 {
 	DeviceObject* pObjects = pClientDE->GetDeviceObjects(DEVICETYPE_JOYSTICK);
 	DeviceObject* pObj = pObjects;
@@ -312,7 +312,7 @@ void CJoystickAxisBase::CreateAxisArray(ILTClient *pClientDE)
 	// the first axis is always the none axis
 	HSTRING hAxisName = pClientDE->FormatString(IDS_JOYSTICK_AXISNONE);
 	m_nNumJoystickAxis = 0;
-	if (hAxisName != NULL) m_aryAxisInfo[m_nNumJoystickAxis].Init(pClientDE->GetStringData(hAxisName), 0, 0.0f, 0.0f);
+	if (hAxisName != NULL) m_aryAxisInfo[m_nNumJoystickAxis].Init((char *)pClientDE->GetStringData(hAxisName), 0, 0.0f, 0.0f);
 	else m_aryAxisInfo[m_nNumJoystickAxis].Init("none", 0, 0.0f, 0.0f);
 	m_nNumJoystickAxis++;
 
@@ -344,7 +344,7 @@ void CJoystickAxisBase::CreateAxisArray(ILTClient *pClientDE)
 }
 
 // Set the joystick device name
-void CJoystickAxisBase::SaveNewActions(ILTClient *pClientDE)
+void CJoystickAxisBase::SaveNewActions(CLTClient *pClientDE)
 {
 	pClientDE->RunConsoleString("AddAction AxisYaw -10001");
 	pClientDE->RunConsoleString("AddAction AxisPitch -10002");
@@ -353,7 +353,7 @@ void CJoystickAxisBase::SaveNewActions(ILTClient *pClientDE)
 }
 
 // get a binding for a joystick trigger
-void CJoystickAxisBase::GetJoystickBindingInfo(ILTClient *pClientDE)
+void CJoystickAxisBase::GetJoystickBindingInfo(CLTClient *pClientDE)
 {
 //	pClientDE->CPrint("Enter GetJoystickBindingInfo. m_sActionAnalog = %s m_sActionDigitalHigh = %s m_sActionDigitalLow = %s", m_sActionAnalog, m_sActionDigitalHigh, m_sActionDigitalLow ); // BLB TEMP
 
@@ -457,7 +457,7 @@ void CJoystickAxisBase::GetJoystickBindingInfo(ILTClient *pClientDE)
 }
 
 // Send out a rangebind to the console
-void CJoystickAxisBase::DoRangeBind(ILTClient *pClientDE, char *lpszDevice, char *lpszControlName, char *lpszActionName, float nRangeLow, float nRangeHigh)
+void CJoystickAxisBase::DoRangeBind(CLTClient *pClientDE, char *lpszDevice, char *lpszControlName, char *lpszActionName, float nRangeLow, float nRangeHigh)
 {
 	assert(lpszControlName);
 	assert(lpszActionName);
@@ -475,7 +475,7 @@ void CJoystickAxisBase::DoRangeBind(ILTClient *pClientDE, char *lpszDevice, char
 }
 
 // Clear a rangebind to the console
-void CJoystickAxisBase::ClearRangeBind(ILTClient *pClientDE, char *lpszDevice, char *lpszControlName)
+void CJoystickAxisBase::ClearRangeBind(CLTClient *pClientDE, char *lpszDevice, char *lpszControlName)
 {
 	assert(lpszControlName);
 	assert(lpszDevice);
@@ -491,7 +491,7 @@ void CJoystickAxisBase::ClearRangeBind(ILTClient *pClientDE, char *lpszDevice, c
 }
 
 // Send out a rangescale to the console
-void CJoystickAxisBase::DoRangeScale(ILTClient *pClientDE, char *lpszDevice, char *lpszControlName, float nScale, float nRangeScaleMin, float nRangeScaleMax, float nRangeScalePreCenterOffset)
+void CJoystickAxisBase::DoRangeScale(CLTClient *pClientDE, char *lpszDevice, char *lpszControlName, float nScale, float nRangeScaleMin, float nRangeScaleMax, float nRangeScalePreCenterOffset)
 {
 	assert(lpszControlName);
 	assert(lpszDevice);
@@ -507,7 +507,7 @@ void CJoystickAxisBase::DoRangeScale(ILTClient *pClientDE, char *lpszDevice, cha
 }
 
 // Set a consolve var to a float
-void CJoystickAxisBase::SetConsoleVar(ILTClient *pClientDE, char *lpszName, float nVal)
+void CJoystickAxisBase::SetConsoleVar(CLTClient *pClientDE, char *lpszName, float nVal)
 {
 	assert(lpszName);
 
@@ -521,7 +521,7 @@ void CJoystickAxisBase::SetConsoleVar(ILTClient *pClientDE, char *lpszName, floa
 }
 
 // find the index into the axis array for the given axis name (return 0 if not found)
-int CJoystickAxisBase::GetAxisIndex(ILTClient *pClientDE, char* sAxisName)
+int CJoystickAxisBase::GetAxisIndex(CLTClient *pClientDE, char* sAxisName)
 {
 	// loop through all axis trying to find the matching axis (skip 0 becaus it is the none axis)
 	for (int i = 1; i < m_nNumJoystickAxis; i++)
@@ -550,7 +550,7 @@ float CJoystickAxisBase::ScaleToRange(float fFromVal, float fFromMin, float fFro
 
 
 // Load variables from the console
-void CJoystickAxisBase::LoadFromConsole(ILTClient *pClientDE)
+void CJoystickAxisBase::LoadFromConsole(CLTClient *pClientDE)
 {
 
 	if (!m_bBindingsRead)
@@ -621,7 +621,7 @@ void CJoystickAxisBase::LoadFromConsole(ILTClient *pClientDE)
 
 
 // Save an analog binding to the consle
-void CJoystickAxisBase::SaveToConsoleAnalog(ILTClient *pClientDE)
+void CJoystickAxisBase::SaveToConsoleAnalog(CLTClient *pClientDE)
 {
 	// set the new scale if it has been adjusted or was never read in
 	m_fScale = ScaleToRange((float)m_nSensitivity, (float)SENSITIVITYSLIDERLOW, (float)SENSITIVITYSLIDERHIGH, m_fScaleCenter-m_fScaleRangeDiv2, m_fScaleCenter+m_fScaleRangeDiv2);
@@ -682,7 +682,7 @@ void CJoystickAxisBase::SaveToConsoleAnalog(ILTClient *pClientDE)
 
 
 // Save a digital binding to the consle
-void CJoystickAxisBase::SaveToConsoleDigital(ILTClient *pClientDE)
+void CJoystickAxisBase::SaveToConsoleDigital(CLTClient *pClientDE)
 {
 	// save off the range of the device
 	float fDeviceRangeHigh = m_aryAxisInfo[m_nAxis].GetRangeHigh();
@@ -732,7 +732,7 @@ void CJoystickAxisBase::SaveToConsoleDigital(ILTClient *pClientDE)
 
 
 // Save variables to the console
-void CJoystickAxisBase::SaveToConsole(ILTClient *pClientDE)
+void CJoystickAxisBase::SaveToConsole(CLTClient *pClientDE)
 {
 		// clear the old binding
 	if (m_bBindingsRead)
@@ -794,7 +794,7 @@ void CJoystickAxisBase::SaveToConsole(ILTClient *pClientDE)
 /**************************************************************************/
 
 // Load from the console
-void CJoystickAxisTurn::LoadFromConsole(ILTClient *pClientDE)
+void CJoystickAxisTurn::LoadFromConsole(CLTClient *pClientDE)
 {
 //    m_bBindingsRead = LTFALSE;
 
@@ -837,7 +837,7 @@ void CJoystickAxisTurn::LoadFromConsole(ILTClient *pClientDE)
 }
 
 // Save to the console
-void CJoystickAxisTurn::SaveToConsole(ILTClient *pClientDE)
+void CJoystickAxisTurn::SaveToConsole(CLTClient *pClientDE)
 {
 	// call base class to save bindings
 	CJoystickAxisBase::SaveToConsole(pClientDE);
@@ -850,7 +850,7 @@ void CJoystickAxisTurn::SaveToConsole(ILTClient *pClientDE)
 // Constructor
 CJoystickAxisLook::CJoystickAxisLook()
 {
-	CJoystickAxisBase::CJoystickAxisBase();
+	// The base constructor runs implicitly before this body
 
 	// Members
     m_bFixedPosition=LTTRUE;
@@ -864,7 +864,7 @@ CJoystickAxisLook::CJoystickAxisLook()
 }
 
 // Build the  items
-void CJoystickAxisLook::Build(ILTClient *pClientDE, CBaseFolder *pDestFolder)
+void CJoystickAxisLook::Build(CLTClient *pClientDE, CBaseFolder *pDestFolder)
 {
 	// Get the main s pointer
 
@@ -903,7 +903,7 @@ void CJoystickAxisLook::UpdateEnable(LTBOOL bJoystickOn)
 }
 
 // Load from the console
-void CJoystickAxisLook::LoadFromConsole(ILTClient *pClientDE)
+void CJoystickAxisLook::LoadFromConsole(CLTClient *pClientDE)
 {
     m_bBindingsRead = LTFALSE;
 
@@ -956,7 +956,7 @@ void CJoystickAxisLook::LoadFromConsole(ILTClient *pClientDE)
 }
 
 // Save to the console
-void CJoystickAxisLook::SaveToConsole(ILTClient *pClientDE)
+void CJoystickAxisLook::SaveToConsole(CLTClient *pClientDE)
 {
 	// figure out correct rangescale values based on fixedposition
 	if (m_bFixedPosition)
@@ -987,11 +987,11 @@ void CJoystickAxisLook::SaveToConsole(ILTClient *pClientDE)
 // Contructor
 CJoystickAxisMove::CJoystickAxisMove()
 {
-	CJoystickAxisBase::CJoystickAxisBase();
+	// See CJoystickAxisLook's constructor above
 }
 
 // Load from the console
-void CJoystickAxisMove::LoadFromConsole(ILTClient *pClientDE)
+void CJoystickAxisMove::LoadFromConsole(CLTClient *pClientDE)
 {
     m_bBindingsRead = LTFALSE;
 
@@ -1034,7 +1034,7 @@ void CJoystickAxisMove::LoadFromConsole(ILTClient *pClientDE)
 }
 
 // Save to the console
-void CJoystickAxisMove::SaveToConsole(ILTClient *pClientDE)
+void CJoystickAxisMove::SaveToConsole(CLTClient *pClientDE)
 {
 	// call base class to save bindings
 	CJoystickAxisBase::SaveToConsole(pClientDE);
@@ -1044,7 +1044,7 @@ void CJoystickAxisMove::SaveToConsole(ILTClient *pClientDE)
 // Joystick Axis stafe class
 /**************************************************************************/
 
-void CJoystickAxisStrafe::LoadFromConsole(ILTClient *pClientDE)
+void CJoystickAxisStrafe::LoadFromConsole(CLTClient *pClientDE)
 {
     m_bBindingsRead = LTFALSE;
 
@@ -1086,7 +1086,7 @@ void CJoystickAxisStrafe::LoadFromConsole(ILTClient *pClientDE)
 	CJoystickAxisBase::LoadFromConsole(pClientDE);
 }
 
-void CJoystickAxisStrafe::SaveToConsole(ILTClient *pClientDE)
+void CJoystickAxisStrafe::SaveToConsole(CLTClient *pClientDE)
 {
 	// call base class to save bindings
 	CJoystickAxisBase::SaveToConsole(pClientDE);

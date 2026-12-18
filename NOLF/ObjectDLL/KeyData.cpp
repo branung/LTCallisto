@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "KeyData.h"
 #include "iltserver.h"
 
@@ -56,7 +56,7 @@ KeyData::KeyData()
 
 KeyData::~KeyData()
 {
-    ILTServer* pServerDE = BaseClass::GetServerDE();
+    CLTServer* pServerDE = LT2BaseClass::GetServerDE();
 	if (pServerDE)
 	{
 		if (m_hstrName) pServerDE->FreeString (m_hstrName);
@@ -78,7 +78,7 @@ KeyData::~KeyData()
 
 LTBOOL KeyData::Copy(Key* pKey)
 {
-    ILTServer* pServerDE = BaseClass::GetServerDE();
+    CLTServer* pServerDE = LT2BaseClass::GetServerDE();
     if (!pKey || !pServerDE) return LTFALSE;
 
 	HOBJECT hKeyObj = pServerDE->ObjectToHandle(pKey);
@@ -91,7 +91,7 @@ LTBOOL KeyData::Copy(Key* pKey)
 
 	// Copy the name...
 
-	char* pName = pServerDE->GetObjectName(hKeyObj);
+	const char* pName = pServerDE->GetObjectName(hKeyObj);
 	if (pName && pName[0])
 	{
 		m_hstrName = pServerDE->CreateString(pName);
@@ -155,7 +155,7 @@ LTBOOL KeyData::Copy(Key* pKey)
 
 void KeyData::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 {
-    ILTServer* pServerDE = BaseClass::GetServerDE();
+    CLTServer* pServerDE = LT2BaseClass::GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	pServerDE->WriteToMessageRotation(hWrite, &m_rRot);
@@ -187,7 +187,7 @@ void KeyData::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 
 void KeyData::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 {
-    ILTServer* pServerDE = BaseClass::GetServerDE();
+    CLTServer* pServerDE = LT2BaseClass::GetServerDE();
 	if (!pServerDE || !hRead) return;
 
 	pServerDE->ReadFromMessageRotation(hRead, &m_rRot);
@@ -219,10 +219,10 @@ void KeyData::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 
 void KeyData::CacheFiles()
 {
-    ILTServer* pServerDE = BaseClass::GetServerDE();
+    CLTServer* pServerDE = LT2BaseClass::GetServerDE();
 	if (!pServerDE) return;
 
-    char* pFile = LTNULL;
+    const char* pFile = LTNULL;
 	if (m_hstrSoundName)
 	{
 		pFile = pServerDE->GetStringData(m_hstrSoundName);

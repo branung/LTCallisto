@@ -10,9 +10,9 @@
 ;
 ****************************************************************************/
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "NetDefs.h"
-#include "ButeMgr.h"
+#include "butemgr.h"
 
 #include "ltbasedefs.h"
 

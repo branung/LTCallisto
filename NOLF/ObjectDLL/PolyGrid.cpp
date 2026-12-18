@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PolyGrid.h"
 #include "iltserver.h"
 #include "ClientServerShared.h"
@@ -94,7 +94,7 @@ PolyGrid::PolyGrid() : CClientSFX()
 
 PolyGrid::~PolyGrid()
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
 	if (m_hstrSurfaceSprite)
@@ -121,7 +121,7 @@ void PolyGrid:: Setup(LTVector* pvDims, LTVector* pvColor1, LTVector* pvColor2,
 {
     uint16 wColor1, wColor2;
 
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !pvDims || !pvColor1 || !pvColor2 || dwNumPolies < 4) return;
 
 	VEC_COPY(m_vDims, *pvDims);
@@ -181,7 +181,7 @@ void PolyGrid:: Setup(LTVector* pvDims, LTVector* pvColor1, LTVector* pvColor2,
 
 uint32 PolyGrid::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return 0;
 
 	switch(messageID)
@@ -233,7 +233,7 @@ uint32 PolyGrid::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 
 void PolyGrid::ReadProp(ObjectCreateStruct * pStruct)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
 	pStruct->m_Flags = FLAG_VISIBLE;
@@ -296,12 +296,12 @@ void PolyGrid::ReadProp(ObjectCreateStruct * pStruct)
 
 void PolyGrid::CacheFiles()
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
 	if (m_hstrSurfaceSprite)
 	{
-		char* pFile = pServerDE->GetStringData(m_hstrSurfaceSprite);
+		const char* pFile = pServerDE->GetStringData(m_hstrSurfaceSprite);
 		if (pFile && pFile[0])
 		{
 			pServerDE->CacheFile(FT_SPRITE, pFile);

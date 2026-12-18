@@ -8,13 +8,13 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ServerMark.h"
 #include "WeaponMgr.h"
 #include "ilttransform.h"
 
 BEGIN_CLASS(CServerMark)
-END_CLASS_DEFAULT_FLAGS(CServerMark, BaseClass, NULL, NULL, CF_HIDDEN)
+END_CLASS_DEFAULT_FLAGS(CServerMark, LT2BaseClass, NULL, NULL, CF_HIDDEN)
 
 // ----------------------------------------------------------------------- //
 //
@@ -24,7 +24,7 @@ END_CLASS_DEFAULT_FLAGS(CServerMark, BaseClass, NULL, NULL, CF_HIDDEN)
 //
 // ----------------------------------------------------------------------- //
 
-CServerMark::CServerMark() : BaseClass(OT_SPRITE)
+CServerMark::CServerMark() : LT2BaseClass(OT_SPRITE)
 {
 }
 
@@ -118,5 +118,5 @@ uint32 CServerMark::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }

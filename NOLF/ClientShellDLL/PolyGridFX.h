@@ -141,7 +141,7 @@ class CPolyGridFX : public CSpecialFX
 
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
         virtual LTBOOL Update();
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
 
         void SetAlwaysUpdate(LTBOOL b=LTTRUE)         { m_bAlwaysUpdate = b; }
         void SetUseGlobalSettings(LTBOOL b=LTTRUE)    { m_bUseGlobalSettings = b; }

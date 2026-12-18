@@ -24,7 +24,7 @@
     ADD_BOOLPROP_FLAG(IsListener, LTFALSE, groupflag)
 
 
-class Camera : public BaseClass
+class Camera : public LT2BaseClass
 {
 	friend class CinematicTrigger;
 

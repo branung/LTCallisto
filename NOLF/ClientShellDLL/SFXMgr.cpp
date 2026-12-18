@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SFXMgr.h"
 #include "SpecialFX.h"
 #include "PolyGridFX.h"
@@ -171,7 +171,7 @@ CBankedList<CVideoFX> g_SFXBank_Video;
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CSFXMgr::Init(ILTClient *pClientDE)
+LTBOOL CSFXMgr::Init(CLTClient *pClientDE)
 {
     if (!g_pLTClient) return LTFALSE;
 

@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ObjectRemover.h"
 #include "ServerUtilities.h"
 #include "ObjectMsgs.h"
@@ -161,7 +161,7 @@ BEGIN_CLASS(ObjectRemover)
 
 	ADD_LONGINTPROP(GroupsToKeep, 1)
 
-END_CLASS_DEFAULT(ObjectRemover, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(ObjectRemover, LT2BaseClass, NULL, NULL)
 
 // ----------------------------------------------------------------------- //
 //
@@ -171,7 +171,7 @@ END_CLASS_DEFAULT(ObjectRemover, BaseClass, NULL, NULL)
 //
 // ----------------------------------------------------------------------- //
 
-ObjectRemover::ObjectRemover() : BaseClass()
+ObjectRemover::ObjectRemover() : LT2BaseClass()
 {
 	m_cGroupsToKeep = 1;
 
@@ -256,7 +256,7 @@ uint32 ObjectRemover::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fDa
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // ----------------------------------------------------------------------- //
@@ -393,7 +393,7 @@ LTBOOL ObjectRemover::Update()
 
 void ObjectRemover::Save(HMESSAGEWRITE hWrite)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	for ( int iGroup = 0 ; iGroup < kMaxGroups ; iGroup++ )
@@ -417,7 +417,7 @@ void ObjectRemover::Save(HMESSAGEWRITE hWrite)
 
 void ObjectRemover::Load(HMESSAGEREAD hRead)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
 	for ( int iGroup = 0 ; iGroup < kMaxGroups ; iGroup++ )

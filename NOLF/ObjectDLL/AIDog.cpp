@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIDog.h"
 #include "CharacterHitBox.h"
 
@@ -166,7 +166,7 @@ void AI_Dog::HandleModelString(ArgList* pArgList)
 
 	CAIAnimal::HandleModelString(pArgList);
 
-	char* pKey = pArgList->argv[0];
+	const char* pKey = pArgList->argv[0];
 	if (!pKey) return;
 
 	if (stricmp(pKey, c_szKeyBark) == 0)
@@ -230,7 +230,7 @@ LTBOOL AI_Dog::ReadProp(ObjectCreateStruct *pData)
 
 	if ( m_hstrAttributeTemplate )
 	{
-        char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
+        const char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
 		int nTemplateID = g_pAIButeMgr->GetTemplateIDByName(szAttributeTemplate);
 
 		if ( nTemplateID < 0 )
@@ -316,7 +316,7 @@ void AI_Dog::ComputeSquares()
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL AI_Dog::HandleCommand(char** pTokens, int nArgs)
+LTBOOL AI_Dog::HandleCommand(const char** pTokens, int nArgs)
 {
 	// Let base class have a whack at it...
 
@@ -645,7 +645,7 @@ void AI_Dog::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
     uint32 dwState;
 	LOAD_DWORD(dwState);
 
-	if (dwState != (DWORD)-1)
+	if (dwState != (uint32)-1)
 	{
 		SetState((CAIDogState::AIDogStateType)dwState);
 

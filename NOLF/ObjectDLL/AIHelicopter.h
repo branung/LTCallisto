@@ -70,7 +70,7 @@ class AI_Helicopter : public CAIVehicle
 		// Handlers
 
 		void HandleDamage(const DamageStruct& damage);
-		LTBOOL HandleCommand(char** pTokens, int nArgs);
+		LTBOOL HandleCommand(const char** pTokens, int nArgs);
 		void HandleBrokenLink(HOBJECT hLink);
 
 		// State methods

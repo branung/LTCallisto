@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SharedMission.h"
 
 #define PLAYERRANK_TAG			"RankData"
@@ -67,7 +67,7 @@ void PLAYERRANK::Reset()
 //
 // ----------------------------------------------------------------------- //
 
-void PLAYERRANK::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void PLAYERRANK::Write(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -89,7 +89,7 @@ void PLAYERRANK::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 //
 // ----------------------------------------------------------------------- //
 
-void PLAYERRANK::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void PLAYERRANK::Read(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
@@ -261,7 +261,7 @@ LTBOOL MISSIONSUMMARY::Init(CButeMgr & buteMgr, char* aTagName, MISSION* pMissio
 //
 // ----------------------------------------------------------------------- //
 
-void MISSIONSUMMARY::WriteClientData(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void MISSIONSUMMARY::WriteClientData(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -307,7 +307,7 @@ void MISSIONSUMMARY::WriteClientData(ILTCSBase *pInterface, HMESSAGEWRITE hWrite
 //
 // ----------------------------------------------------------------------- //
 
-void MISSIONSUMMARY::ReadClientData(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void MISSIONSUMMARY::ReadClientData(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
@@ -397,7 +397,7 @@ void MISSIONSUMMARY::ClearGlobalData(CButeMgr & buteMgr, char* aTagName)
 //
 // ----------------------------------------------------------------------- //
 
-void MISSIONSUMMARY::WriteInstantData(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+void MISSIONSUMMARY::WriteInstantData(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
@@ -433,7 +433,7 @@ void MISSIONSUMMARY::WriteInstantData(ILTCSBase *pInterface, HMESSAGEWRITE hWrit
 //
 // ----------------------------------------------------------------------- //
 
-void MISSIONSUMMARY::ReadInstantData(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+void MISSIONSUMMARY::ReadInstantData(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 

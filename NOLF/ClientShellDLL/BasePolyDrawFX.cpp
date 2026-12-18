@@ -10,17 +10,26 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "BasePolyDrawFX.h"
+#include "GameClientShell.h"
+#include "lt2_customdraw.h"
 
-void BasePolyDrawFn(ILTCustomDraw *pDraw, HLOCALOBJ hObj, void *pUser)
+// Jupiter's CanvasDrawFn passes no draw interface.
+// The callback builds LT2Compat's CLT2CustomDraw on ILTDrawPrim, from the camera CPolyLineFX::Draw uses.
+void BasePolyDrawFn(HLOCALOBJ hObj, void *pUser)
 {
 	if (!hObj) return;
 
 	CBasePolyDrawFX* pFX = (CBasePolyDrawFX*)pUser;
-	if (pFX )
+	if (pFX && g_pGameClientShell)
 	{
-		pFX->DrawAll(pDraw);
+		CLT2CustomDraw draw;
+		if (draw.Begin(g_pLTClient, hObj, g_pGameClientShell->GetCamera()))
+		{
+			pFX->DrawAll(&draw);
+			draw.End();
+		}
 	}
 }
 
@@ -36,7 +45,7 @@ PolyDrawFXList CBasePolyDrawFX::s_PolyDrawFXList;
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CBasePolyDrawFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CBasePolyDrawFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 
@@ -103,7 +112,7 @@ void CBasePolyDrawFX::DrawAll(ILTCustomDraw *pDraw)
 
 			if ((*pFX)->m_Flags2 & FLAG2_PORTALINVISIBLE)
 			{
-                g_pLTClient->Common()->SetObjectFlags(s_hCanvasObj, OFT_Flags2,
+                g_pLTClient->SetObjectFlags(s_hCanvasObj, OFT_Flags2,
 					dwFlags2 | FLAG2_PORTALINVISIBLE);
 			}
 
@@ -111,7 +120,7 @@ void CBasePolyDrawFX::DrawAll(ILTCustomDraw *pDraw)
 
 			// Reset old flags...
 
-            g_pLTClient->Common()->SetObjectFlags(s_hCanvasObj, OFT_Flags2, dwFlags2);
+            g_pLTClient->SetObjectFlags(s_hCanvasObj, OFT_Flags2, dwFlags2);
 		}
 
 		pFX = s_PolyDrawFXList.GetItem(TLIT_NEXT);

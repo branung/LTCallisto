@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ServerOptionMgr.h"
 #include "CommonUtilities.h"
 
@@ -109,7 +109,7 @@ CServerOptionMgr::~CServerOptionMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CServerOptionMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CServerOptionMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pServerOptionMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;

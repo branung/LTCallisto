@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ObjectMsgs.h"
 #include "MsgIDs.h"
 #include "SFXMsgIds.h"
@@ -113,7 +113,7 @@ void CAnimatorPlayer::Reset(HOBJECT hObject)
 
     m_bInitialized = LTFALSE;
 
-	Init(g_pLTServer, hObject);
+	Init(LT2Compat_CSBase(g_pLTServer), hObject);
 }
 
 // ----------------------------------------------------------------------- //
@@ -124,7 +124,7 @@ void CAnimatorPlayer::Reset(HOBJECT hObject)
 //
 // ----------------------------------------------------------------------- //
 
-void CAnimatorPlayer::Init(ILTCSBase* pInterface, HOBJECT hObject)
+void CAnimatorPlayer::Init(CLTCSBase* pInterface, HOBJECT hObject)
 {
 	_ASSERT(!m_bInitialized);
 	if ( m_bInitialized )

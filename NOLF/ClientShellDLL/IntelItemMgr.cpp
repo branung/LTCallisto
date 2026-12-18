@@ -10,11 +10,13 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "IntelItemMgr.h"
+// The standard header, which puts fstream and ios in std
+#include <fstream>
 #include "GameButeMgr.h"
 #include "ClientServerShared.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "CommonUtilities.h"
 
 #include "GameClientShell.h"
@@ -92,8 +94,8 @@ LTBOOL CIntelItemMgr::Init(const char* szAttributeFile)
 	//hack to create a intel.sav
 	if (!CWinUtil::FileExist(s_aAttributeFile))
 	{
-		fstream f;
-		f.open(s_aAttributeFile, ios::out);
+		std::fstream f;
+		f.open(s_aAttributeFile, std::ios::out);
 		f.write(" ",5);
 		f.close();
 	}

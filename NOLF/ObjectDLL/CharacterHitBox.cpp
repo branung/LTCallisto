@@ -10,14 +10,14 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "CharacterHitBox.h"
 #include "Character.h"
 #include "Body.h"
 #include "Projectile.h"
 #include "ServerUtilities.h"
 #include "CVarTrack.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "ObjectMsgs.h"
 #include "Attachments.h"
 
@@ -172,10 +172,11 @@ uint32 CCharacterHitBox::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMES
 
 	if (m_hModel)
 	{
-		BaseClass* pBase = g_pLTServer->HandleToObject(m_hModel);
+		// HandleToObject answers Jupiter's LPBASECLASS, one level above LT2's BaseClass
+		LPBASECLASS pBase = g_pLTServer->HandleToObject(m_hModel);
 		if (pBase)
 		{
-			pBase->ObjectMessageFn(hSender, messageID, hRead);
+			LT2Compat_ObjectMessageFn(pBase, hSender, messageID, hRead);
 		}
 	}
 
@@ -288,7 +289,7 @@ LTBOOL CCharacterHitBox::HandleVectorImpact(CProjectile* pProj, IntersectInfo& i
 
 		if (szNodeName)
 		{
-            ILTModel* pModelLT = g_pLTServer->GetModelLT();
+            CLTModel* pModelLT = g_pLTServer->GetModelLT();
 
 			HMODELNODE hNode;
 			pModelLT->GetNode(m_hModel, (char*)szNodeName, hNode);
@@ -435,7 +436,7 @@ LTBOOL CCharacterHitBox::DidProjectileImpact(CProjectile* pProjectile)
 
 		if (szNodeName)
 		{
-            ILTModel* pModelLT = g_pLTServer->GetModelLT();
+            CLTModel* pModelLT = g_pLTServer->GetModelLT();
 
 			HMODELNODE hNode;
 			pModelLT->GetNode(m_hModel, (char*)szNodeName, hNode);
@@ -710,7 +711,7 @@ void CCharacterHitBox::CreateNodeRadiusModels()
 
 		if (szNodeName)
 		{
-            ILTModel* pModelLT = g_pLTServer->GetModelLT();
+            CLTModel* pModelLT = g_pLTServer->GetModelLT();
 
 			HMODELNODE hNode;
 			pModelLT->GetNode(m_hModel, (char*)szNodeName, hNode);
@@ -797,7 +798,7 @@ void CCharacterHitBox::UpdateNodeRadiusModels()
 	NodeRadiusStruct** pNRS = m_NodeRadiusList.GetItem(TLIT_FIRST);
 	while (pNRS && *pNRS && (*pNRS)->hModel)
 	{
-        ILTModel* pModelLT = g_pLTServer->GetModelLT();
+        CLTModel* pModelLT = g_pLTServer->GetModelLT();
 
 		szNodeName = g_pModelButeMgr->GetSkeletonNodeName(eModelSkeleton, (*pNRS)->eNode);
 

@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "AIUtils.h"
 #include "ServerUtilities.h"
 #include "GameServerShell.h"
@@ -187,7 +187,7 @@ LTFLOAT GetDifficultyFactor()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL WorldFilterFn(HOBJECT hObj, void *pUserData)
+bool WorldFilterFn(HOBJECT hObj, void *pUserData)
 {
 	if ( IsMainWorld(hObj) )
 	{
@@ -205,7 +205,7 @@ LTBOOL WorldFilterFn(HOBJECT hObj, void *pUserData)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL GroundFilterFn(HOBJECT hObj, void *pUserData)
+bool GroundFilterFn(HOBJECT hObj, void *pUserData)
 {
 	if ( IsMainWorld(hObj) || (OT_WORLDMODEL == g_pLTServer->GetObjectType(hObj)) )
 	{

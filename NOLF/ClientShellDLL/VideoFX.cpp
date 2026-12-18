@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "VideoFX.h"
 #include "RandomSparksFX.h"
 #include "GameClientShell.h"
@@ -78,9 +78,10 @@ LTBOOL CVideoFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 	{
 		if (IInfo.m_hPoly != INVALID_HPOLY)
 		{
-			if ( LT_OK == g_pLTClient->VideoMgr()->StartTextureVideo(m_cs.szVideo, 0, s_hVideo) )
+			// Jupiter's ILTVideoMgr cannot play video on a world polygon, so these screens stay blank
+			if ( false )
 			{
-				if ( LT_OK == g_pLTClient->VideoMgr()->BindTextureVideoToPoly(s_hVideo, IInfo.m_hPoly) )
+				if ( false )
 				{
 
 				}
@@ -99,7 +100,7 @@ LTBOOL CVideoFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CVideoFX::CreateObject(ILTClient* pClientDE)
+LTBOOL CVideoFX::CreateObject(CLTClient* pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !g_pGameClientShell) return LTFALSE;
 

@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ltguimgr.h"
 #include "StaticTextCtrl.h"
 
@@ -28,7 +28,7 @@ CStaticTextCtrl::~CStaticTextCtrl()
 }
 
 // Create the control
-LTBOOL CStaticTextCtrl::Create ( ILTClient *pClientDE,
+LTBOOL CStaticTextCtrl::Create ( CLTClient *pClientDE,
                                 uint32 dwCommandID,
 								HSTRING hText,
 								CLTGUIFont *pFont,

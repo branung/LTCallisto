@@ -22,7 +22,7 @@ class CExplosionFX : public CSpecialFX
 
         virtual LTBOOL Init(HLOCALOBJ hServObj, HMESSAGEREAD hRead);
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
 
 		virtual uint32 GetSFXID() { return SFX_EXPLOSION_ID; }
 

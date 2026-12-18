@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "DynamicLightFX.h"
 #include "iltclient.h"
 #include "VarTrack.h"
@@ -55,7 +55,7 @@ LTBOOL CDynamicLightFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CDynamicLightFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CDynamicLightFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 

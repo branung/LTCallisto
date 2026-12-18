@@ -10,11 +10,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
-#include "controller.h"
+#include "Stdafx.h"
+#include "Controller.h"
 #include "iltmessage.h"
-#include "commonutilities.h"
-#include "serverutilities.h"
+#include "CommonUtilities.h"
+#include "ServerUtilities.h"
 #include "ObjectMsgs.h"
 
 
@@ -38,12 +38,12 @@ END_CLASS_DEFAULT(Controller, GameBase, NULL, NULL)
 
 void ParamValue::Load(HMESSAGEREAD hRead)
 {
-	m_Color = hRead->ReadVector();
+	m_Color = hRead->ReadLTVector();
 }
 
 void ParamValue::Save(HMESSAGEWRITE hWrite)
 {
-	hWrite->WriteVector(m_Color);
+	hWrite->WriteLTVector(m_Color);
 }
 
 
@@ -111,7 +111,7 @@ uint32 Controller::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGERE
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleTrigger(hSender, szMsg);
 		}
 		break;
@@ -235,7 +235,10 @@ void Controller::Update()
 }
 
 
-void Controller::OnLinkBroken(HOBJECT hObj)
+
+// Renamed from OnLinkBroken, because Jupiter's ILTBaseClass virtual of that name routes MID_LINKBROKEN.
+// Nothing calls it, because EngineMessageFn never handles MID_LINKBROKEN.
+void Controller::DoLinkBroken(HOBJECT hObj)
 {
     uint32 i;
 
@@ -255,23 +258,23 @@ void Controller::Load(HMESSAGEREAD hRead, uint32 dwSaveFlags)
 	FadeState *pState;
     uint32 i;
 
-	m_bFirstUpdate = (LTBOOL) hRead->ReadByte();
+	m_bFirstUpdate = (LTBOOL) hRead->Readuint8();
 
-	m_State = (CState)hRead->ReadDWord();
+	m_State = (CState)hRead->Readuint32();
 
 	// Read FLICKER vars.
-	m_fNextFlickerTime = hRead->ReadFloat();
-	m_fIntervalMin = hRead->ReadFloat();
-	m_fIntervalMax = hRead->ReadFloat();
-	m_FlickerCounter = hRead->ReadDWord();
+	m_fNextFlickerTime = hRead->Readfloat();
+	m_fIntervalMin = hRead->Readfloat();
+	m_fIntervalMax = hRead->Readfloat();
+	m_FlickerCounter = hRead->Readuint32();
 	m_FlickerMsg[0] = 0;
-	hRead->ReadStringFL(m_FlickerMsg, sizeof(m_FlickerMsg));
+	hRead->ReadString(m_FlickerMsg, sizeof(m_FlickerMsg));
 
 	// Read FADE vars.
-	m_fStartTime = hRead->ReadFloat();
-	m_fDuration = hRead->ReadFloat();
-	m_WaveType = (WaveType)hRead->ReadDWord();
-	m_ParamType = (ParamType)hRead->ReadDWord();
+	m_fStartTime = hRead->Readfloat();
+	m_fDuration = hRead->Readfloat();
+	m_WaveType = (WaveType)hRead->Readuint32();
+	m_ParamType = (ParamType)hRead->Readuint32();
 	m_DestValue.Load(hRead);
 
 	for(i=0; i < MAX_CONTROLLER_TARGETS; i++)
@@ -289,22 +292,22 @@ void Controller::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 	FadeState *pState;
     uint32 i;
 
-    hWrite->WriteByte((uint8)m_bFirstUpdate);
+    hWrite->Writeuint8((uint8)m_bFirstUpdate);
 
-    hWrite->WriteDWord((uint32)m_State);
+    hWrite->Writeuint32((uint32)m_State);
 
 	// Write FLICKER vars.
-	hWrite->WriteFloat(m_fNextFlickerTime);
-	hWrite->WriteFloat(m_fIntervalMin);
-	hWrite->WriteFloat(m_fIntervalMax);
-	hWrite->WriteDWord(m_FlickerCounter);
+	hWrite->Writefloat(m_fNextFlickerTime);
+	hWrite->Writefloat(m_fIntervalMin);
+	hWrite->Writefloat(m_fIntervalMax);
+	hWrite->Writeuint32(m_FlickerCounter);
 	hWrite->WriteString(m_FlickerMsg);
 
 	// Write FADE vars.
-	hWrite->WriteFloat(m_fStartTime);
-	hWrite->WriteFloat(m_fDuration);
-    hWrite->WriteDWord((uint32)m_WaveType);
-    hWrite->WriteDWord((uint32)m_ParamType);
+	hWrite->Writefloat(m_fStartTime);
+	hWrite->Writefloat(m_fDuration);
+    hWrite->Writeuint32((uint32)m_WaveType);
+    hWrite->Writeuint32((uint32)m_ParamType);
 	m_DestValue.Save(hWrite);
 
 	for(i=0; i < MAX_CONTROLLER_TARGETS; i++)
@@ -331,7 +334,7 @@ void Controller::HandleTrigger(HOBJECT hSender, const char *szMsg)
 			return;
 		}
 
-		char* szCmd = parse.m_Args[0];
+		const char* szCmd = parse.m_Args[0];
 		if(stricmp(szCmd, "FADE") == 0)
 		{
 			HandleFadeCommand(szMsg, &parse);
@@ -354,7 +357,7 @@ void Controller::HandleTrigger(HOBJECT hSender, const char *szMsg)
 
 void Controller::HandleFadeCommand(const char *szMsg, ConParse *pParse)
 {
-	char *pParamType, *pValue, *pDuration, *pWaveType;
+	const char *pParamType, *pValue, *pDuration, *pWaveType;
 	ParamType paramType;
 	ParamValue paramValue;
 	WaveType waveType;
@@ -417,7 +420,7 @@ void Controller::HandleFadeCommand(const char *szMsg, ConParse *pParse)
 
 void Controller::HandleFlickerCommand(const char *szMsg, ConParse *pParse)
 {
-	char *pMin, *pMax, *pMessage;
+	const char *pMin, *pMax, *pMessage;
 
 	if (pParse->m_nArgs < 4)
 	{
@@ -462,7 +465,7 @@ void Controller::ShowTriggerError(const char *szMsg)
 }
 
 
-ParamValue Controller::ParseValue(ParamType paramType, char *pValue)
+ParamValue Controller::ParseValue(ParamType paramType, const char *pValue)
 {
 	ParamValue ret;
     LTVector color;

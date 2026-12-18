@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "WorldModelDebris.h"
 #include "ServerUtilities.h"
 #include <stdio.h>
@@ -226,7 +226,7 @@ void WorldModelDebris::UpdateRotation()
 
 void WorldModelDebris::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	pServerDE->WriteToMessageByte(hWrite, m_bRotate);
@@ -250,7 +250,7 @@ void WorldModelDebris::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 
 void WorldModelDebris::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
 	m_bRotate	= pServerDE->ReadFromMessageByte(hRead);

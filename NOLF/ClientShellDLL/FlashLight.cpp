@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FlashLight.h"
 #include "GameClientShell.h"
 #include "ClientUtilities.h"
@@ -34,7 +34,7 @@ VarTrack	g_cvarFLNumSegments;
 VarTrack	g_cvarFLMinBeamLen;
 VarTrack	g_cvarFLServerUpdateTime;
 
-static LTBOOL NonSolidFilterFn(HOBJECT hTest, void *pUserData)
+static bool NonSolidFilterFn(HOBJECT hTest, void *pUserData)
 {
 	if (ObjListFilterFn(hTest, pUserData))
 	{
@@ -254,7 +254,11 @@ void CFlashLight::Update()
 
     g_pLTClient->SetLightRadius(m_hLight, fLightRadius);
 
-    LTVector vColor = LTVector(GetRandom(235.0f, 255.0f), GetRandom(235.0f, 255.0f), GetRandom(200.0f, 235.0f));;
+    // The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+    const float fRndArg21_2 = (float)(GetRandom(200.0f, 235.0f));
+    const float fRndArg21_1 = (float)(GetRandom(235.0f, 255.0f));
+    const float fRndArg21_0 = (float)(GetRandom(235.0f, 255.0f));
+    LTVector vColor = LTVector(fRndArg21_0, fRndArg21_1, fRndArg21_2);;
     LTVector vLightColor = vColor / 255.0f;
 
     g_pLTClient->SetLightColor(m_hLight, vLightColor.x, vLightColor.y, vLightColor.z);

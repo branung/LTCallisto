@@ -1,7 +1,7 @@
 // FolderControls.cpp: implementation of the CFolderControls class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderControls.h"
 #include "FolderMgr.h"
 #include "FolderCommands.h"
@@ -188,7 +188,7 @@ void CFolderControls::ClearBindings()
 		while (ptr)
 		{
 			if (ptr->strTriggerName[0] == ';')
-				sprintf(str, "rangebind \"%s\" \"##39\" 0 0 \"\"", ptr->strDeviceName);
+				sprintf(str, "rangebind \"%s\" \"39\" 0 0 \"\"", ptr->strDeviceName);
 			else
 				sprintf(str, "rangebind \"%s\" \"%s\" 0 0 \"\"", ptr->strDeviceName, ptr->strTriggerName);
             g_pLTClient->RunConsoleString (str);

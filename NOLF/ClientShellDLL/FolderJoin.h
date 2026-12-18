@@ -10,7 +10,7 @@
 #endif // _MSC_VER > 1000
 
 #include "BaseFolder.h"
-#include "gamespyclientmgr.h"
+#include "GameSpyClientMgr.h"
 
 
 // Defines...
@@ -100,7 +100,8 @@ public:
 
 protected:
     uint32  OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2);
-	void	SetDummyStatusState(HSTRING hStr, DWORD dwWaitTime, int nNextState = FSS_IDLE);
+	// uint32 to match the definition, because DWORD is a different type on 64 bit MSVC
+	void	SetDummyStatusState(HSTRING hStr, uint32 dwWaitTime, int nNextState = FSS_IDLE);
 	int		AddServerCtrl(CGameSpyServer* pGame);
 	int		AddPlayerCtrl(CGameSpyPlayer* pPlr);
 	int		AddOptionCtrl(int nID, int nStringId);

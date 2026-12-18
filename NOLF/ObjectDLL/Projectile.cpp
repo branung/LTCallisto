@@ -10,11 +10,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Projectile.h"
 #include "ltengineobjects.h"
 #include "iltserver.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "ServerUtilities.h"
 #include "Explosion.h"
 #include "Character.h"
@@ -42,7 +42,7 @@ END_CLASS_DEFAULT_FLAGS(CProjectile, GameBase, NULL, NULL, CF_HIDDEN)
 extern uint16 g_wIgnoreFX;
 extern uint8  g_nRandomWeaponSeed;
 
-static LTBOOL DoVectorFilterFn(HOBJECT hObj, void *pUserData);
+static bool DoVectorFilterFn(HOBJECT hObj, void *pUserData);
 
 #define MAX_MODEL_NODES			9999
 #define UPDATE_DELTA			0.001f
@@ -637,7 +637,8 @@ void CProjectile::Detonate(HOBJECT hObj)
 			CollisionInfo info;
             g_pLTServer->GetLastCollision(&info);
 
-			if (info.m_hPoly)
+			// Against INVALID_HPOLY, as in SurfaceFunctions.cpp
+			if (info.m_hPoly != INVALID_HPOLY)
 			{
 				eType = GetSurfaceType(info.m_hPoly);
 			}
@@ -929,7 +930,7 @@ void CProjectile::RemoveObject()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL DoVectorPolyFilterFn(HPOLY hPoly, void *pUserData)
+bool DoVectorPolyFilterFn(HPOLY hPoly, void *pUserData)
 {
 	// Don't filter for now...
 
@@ -958,7 +959,7 @@ LTBOOL DoVectorPolyFilterFn(HPOLY hPoly, void *pUserData)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL DoVectorFilterFn(HOBJECT hObj, void *pUserData)
+bool DoVectorFilterFn(HOBJECT hObj, void *pUserData)
 {
 	// We're not attacking our self...
 
@@ -1269,7 +1270,7 @@ LTBOOL CProjectile::HandleVectorImpact(IntersectInfo & iInfo, LTVector & vFrom,
 	// If the fire position is the initial fire position, use the flash
 	// position when building the impact special fx...
 
-    LTVector vFirePos = (vFrom.Equals(m_vFirePos) ? m_vFlashPos : vFrom);
+    LTVector vFirePos = (LT2Compat_VecEquals(vFrom, m_vFirePos) ? m_vFlashPos : vFrom);
 
 	AddImpact(iInfo.m_hObject, vFirePos, iInfo.m_Point, iInfo.m_Plane.m_Normal, eSurfType);
 
@@ -1380,7 +1381,7 @@ LTBOOL CProjectile::UpdateDoVectorValues(SURFACE & surf, LTFLOAT fThickness,
 
 	// Make sure we move the from position...
 
-	if (vFrom.Equals(vImpactPos, 1.0f))
+	if (LT2Compat_VecEquals(vFrom, vImpactPos, 1.0f))
 	{
 		vFrom += m_vDir;
 	}

@@ -1,7 +1,7 @@
 // FolderJoin.cpp: implementation of the CFolderJoin class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderJoin.h"
 #include "FolderMgr.h"
 #include "FolderCommands.h"
@@ -490,7 +490,7 @@ LTBOOL CFolderJoin::Render(HSURFACE hDestSurf)
 		else
 		{
 			// Init the GameSpy client manager...
-			BOOL bRet = GetGameSpyClientMgr()->Init(GAMESPY_GAME_NAME, GAMESPY_SECRET_KEY);
+			BOOL bRet = GetGameSpyClientMgr()->Init(GAMESPY_GAME_NAME, GAMESPY_SECRET_KEY, GAME_NAME);  // LT2's CGameSpyClientMgr::Init takes a version string
 			if (!bRet)
 			{
                 return LTFALSE;
@@ -1020,7 +1020,7 @@ uint32 CFolderJoin::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
             void* pGame = LTNULL;
 			if (nIndex != CListCtrl::kNoSelection)
 			{
-				pGame = (void*)m_pServerList->GetControl(nIndex)->GetParam1();
+				pGame = m_pServerList->GetControl(nIndex)->GetParamPtr();
 			}
 
 			if (pGame != GetCurGameServerHandle())
@@ -1282,7 +1282,8 @@ int CFolderJoin::AddServerCtrl(CGameSpyServer* pGame)
 	CLTGUIFont *pFont = GetSmallFont();
     CGroupCtrl *pGroup = CreateGroup(nServerGroupWidth,pFont->GetHeight(),LTNULL);
     LTIntPt pos(0,0);
-    pGroup->SetParam1((uint32)pGame->GetHandle());
+    // SetParamPtr, because this is a pointer and Param1 is a uint32
+    pGroup->SetParamPtr(pGame->GetHandle());
 
 	char sTemp[128] = "";
 	sprintf(sTemp,"%s",pGame->GetName());
@@ -1319,7 +1320,7 @@ int CFolderJoin::AddPlayerCtrl(CGameSpyPlayer* pPlr)
 	CLTGUIFont *pFont = GetSmallFont();
     CGroupCtrl *pGroup = CreateGroup(nPlayerGroupWidth,pFont->GetHeight(),LTNULL);
     LTIntPt pos(0,0);
-    pGroup->SetParam1((uint32)pPlr);
+    pGroup->SetParamPtr(pPlr);
 
 	char sTemp[128] = "";
 	strcpy(sTemp, pPlr->GetName());
@@ -1610,7 +1611,7 @@ void CFolderJoin::UpdateServers(LTBOOL bForce)
 		if (nStart >= 0)
 			m_pServerList->SetStartIndex(nStart);
 
-		void* pHandle = (void*)m_pServerList->GetControl(nNewSel)->GetParam1();
+		void* pHandle = m_pServerList->GetControl(nNewSel)->GetParamPtr();
 		SetCurGameServerHandle(pHandle);
 	}
 	else

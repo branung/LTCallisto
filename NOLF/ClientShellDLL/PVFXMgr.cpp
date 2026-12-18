@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PVFXMgr.h"
 #include "CommonUtilities.h"
 #include "GameClientShell.h"
@@ -231,7 +231,7 @@ void CPVFXMgr::AddScaleFX(CScaleFX* pScaleFX, HMODELSOCKET hSocket, char* pName)
                 uint32 dwFlags2;
                 g_pLTClient->Common()->GetObjectFlags(hFX, OFT_Flags2, dwFlags2);
 				dwFlags2 |= FLAG2_PORTALINVISIBLE;
-                g_pLTClient->Common()->SetObjectFlags(hFX, OFT_Flags2, dwFlags2);
+                g_pLTClient->SetObjectFlags(hFX, OFT_Flags2, dwFlags2);
 			}
 
 			return;
@@ -361,8 +361,8 @@ void CPVFXMgr::HandleFXKey(ArgList* pArgList)
 	if (!pArgList) return;
 	if (pArgList->argc < 3 || !pArgList->argv[1] || !pArgList->argv[2]) return;
 
-	char* pFXName = pArgList->argv[1];
-	char* pFXState = pArgList->argv[2];
+	const char* pFXName = pArgList->argv[1];
+	const char* pFXState = pArgList->argv[2];
 
 	// Turn on/off the necessary fx...
 
@@ -487,7 +487,7 @@ void CPVFXMgr::Update()
 //
 // ----------------------------------------------------------------------- //
 
-void CPVFXMgr::TurnOn(char* pFXName, LTBOOL bOn)
+void CPVFXMgr::TurnOn(const char* pFXName, LTBOOL bOn)
 {
 	if (!pFXName || !pFXName[0]) return;
 

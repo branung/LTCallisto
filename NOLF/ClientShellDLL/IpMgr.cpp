@@ -13,7 +13,7 @@
 
 // Includes...
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "iltclient.h"
 #include "IpMgr.h"
 
@@ -31,7 +31,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-BOOL CIp::Init(char* sIp)
+BOOL CIp::Init(const char* sIp)
 {
 	// Sanity checks...
 
@@ -61,7 +61,7 @@ BOOL CIp::Init(char* sIp)
 //
 // ----------------------------------------------------------------------- //
 
-BOOL CIpMgr::Init(ILTClient* pClientDE)
+BOOL CIpMgr::Init(CLTClient* pClientDE)
 {
 	// Sanity checks...
 
@@ -114,7 +114,7 @@ void CIpMgr::Term()
 //
 // ----------------------------------------------------------------------- //
 
-BOOL CIpMgr::ExistIp(char* sIp)
+BOOL CIpMgr::ExistIp(const char* sIp)
 {
 	// Sanity checks...
 
@@ -150,7 +150,7 @@ BOOL CIpMgr::ExistIp(char* sIp)
 //
 // ----------------------------------------------------------------------- //
 
-BOOL CIpMgr::AddIp(char* sIp)
+BOOL CIpMgr::AddIp(const char* sIp)
 {
 	// Sanity checks...
 
@@ -294,6 +294,9 @@ BOOL CIpMgr::GetAllIpString(char* sBuf, int nBufSize)
 }
 
 
+#ifdef _WIN32
+// The three functions that bind to native controls, which are Win32 only
+
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CIpMgr::FillListBox
@@ -432,6 +435,9 @@ BOOL CIpMgr::RemoveSelectedIpFromListBox(HWND hList)
 }
 
 
+#endif // _WIN32
+
+
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CIpMgr::RemoveAll
@@ -544,7 +550,7 @@ int CIpMgr::ReadIps()
 		HCONSOLEVAR hVar = m_pClientDE->GetConsoleVar(sKey);
 		if (hVar)
 		{
-			char* sValue = m_pClientDE->GetVarValueString(hVar);
+			const char* sValue = m_pClientDE->GetVarValueString(hVar);
 			if (sValue)
 			{
 				if (AddIp(sValue)) count++;

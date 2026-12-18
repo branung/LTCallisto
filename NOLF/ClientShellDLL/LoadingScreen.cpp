@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "LoadingScreen.h"
 #include "InterfaceMgr.h"
 #include "GameClientShell.h"
@@ -29,9 +29,13 @@ CLoadingScreen::CLoadingScreen() :
 	m_PhotoPos(0,0)
 
 {
+	// The loading thread runs on Windows only, because the Sync.h stubs create no thread and never wait.
+	// Off Windows the screen draws once and does not animate.
+#ifdef _WIN32
 	// Create the event handles
 	m_hEventEnd = CreateEvent(NULL, TRUE, FALSE, NULL);
 	m_hEventThreadRunning = CreateEvent(NULL, TRUE, FALSE, NULL);
+#endif
 
 	m_nOldFarZ = 10000;
 	m_bOldFogEnable = LTFALSE;
@@ -42,8 +46,10 @@ CLoadingScreen::~CLoadingScreen()
 	// Terminate the object, just in case...
 	Term();
 
+#ifdef _WIN32
 	DeleteObject(m_hEventEnd);
 	DeleteObject(m_hEventThreadRunning);
+#endif
 }
 
 void CLoadingScreen::CreateScaleFX(char *szFXName)
@@ -382,6 +388,8 @@ DWORD WINAPI CLoadingScreen::ThreadBootstrap(void *pData)
 
 int CLoadingScreen::RunThread()
 {
+	// Never entered off Windows, because no thread is created
+#ifdef _WIN32
 	// Change state
 	m_eCurState = STATE_ACTIVE;
 
@@ -397,6 +405,7 @@ int CLoadingScreen::RunThread()
 		// Make sure we're not running faster than 10fps so stuff can still happen in the background
 		Sleep(100);
 	}
+#endif
 	return 0;
 }
 
@@ -541,6 +550,7 @@ LTBOOL CLoadingScreen::Show(LTBOOL bRun)
 
 LTBOOL CLoadingScreen::Pause()
 {
+#ifdef _WIN32
 	// Make sure we're in the right state
 	if (m_eCurState != STATE_ACTIVE)
 		return LTFALSE;
@@ -551,12 +561,14 @@ LTBOOL CLoadingScreen::Pause()
 
 	// Ok, it's just visible now..
 	m_eCurState = STATE_SHOW;
+#endif
 
 	return LTTRUE;
 }
 
 LTBOOL CLoadingScreen::Resume()
 {
+#ifdef _WIN32
 	// Ensure our state
 	if (m_eCurState != STATE_SHOW)
 		return LTFALSE;
@@ -566,7 +578,7 @@ LTBOOL CLoadingScreen::Resume()
 	ResetEvent(m_hEventThreadRunning);
 
 	// Start up the loading screen thread
-	uint32 uThreadID;
+	DWORD uThreadID;
 	m_hThreadHandle = CreateThread(NULL, 0, ThreadBootstrap, (void *)this, 0, &uThreadID);
 
 	// Handle what shouldn't be possible..
@@ -575,6 +587,7 @@ LTBOOL CLoadingScreen::Resume()
 
 	// Wait for the loading thread to stop touching stuff..
 	WaitForSingleObject(m_hEventThreadRunning, INFINITE);
+#endif
 
 	// Now we're actually active.  (Thank you Mr. Thread..)
 	return LTTRUE;

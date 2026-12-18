@@ -9,9 +9,9 @@
 ;	COMMENT:		Copyright (c) 2000, Monolith Productions, Inc.
 ;
 ****************************************************************************/
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "LTMenuWnd.h"
-#include "LTGuiMgr.h"
+#include "ltguimgr.h"
 #include "LTWndMessages.h"
 
 #include "GameClientShell.h"
@@ -557,7 +557,7 @@ BOOL CLTMenuWnd::InitFrame(const char *szFrame)
 		m_collFrames.Add(hSurf);
 
 		// Get the frame thicknesses
-		DWORD x,y;
+		uint32 x,y;
         g_pLTClient->GetSurfaceDims(m_collFrames[DLG_LEFTFRAME],&x,&y);
 		m_rcFrame.left = x;
         g_pLTClient->GetSurfaceDims(m_collFrames[DLG_TOPFRAME],&x,&y);

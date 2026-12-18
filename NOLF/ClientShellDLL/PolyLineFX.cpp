@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PolyLineFX.h"
 #include "iltclient.h"
 #include "SFXMgr.h"
@@ -179,7 +179,7 @@ LTBOOL CPolyLineFX::ReInit(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CPolyLineFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CPolyLineFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CBasePolyDrawFX::CreateObject(pClientDE)) return LTFALSE;
 

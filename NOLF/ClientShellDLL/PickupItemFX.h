@@ -32,7 +32,7 @@ class CPickupItemFX : public CSpecialFX
 	public :
 
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
         virtual LTBOOL Update();
 
 		virtual uint32 GetSFXID() { return SFX_PICKUPITEM_ID; }

@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "AIGoal.h"
 #include "AINodeMgr.h"
 
@@ -27,9 +27,9 @@ class AIGoalPlugin : public IObjectPlugin
 // ----------------------------------------------------------------------- //
 
 BEGIN_CLASS(AIGoal)
-END_CLASS_DEFAULT_FLAGS_PLUGIN(AIGoal, BaseClass, NULL, NULL, CF_HIDDEN|CF_ALWAYSLOAD, AIGoalPlugin)
+END_CLASS_DEFAULT_FLAGS_PLUGIN(AIGoal, LT2BaseClass, NULL, NULL, CF_HIDDEN|CF_ALWAYSLOAD, AIGoalPlugin)
 
-AIGoal::AIGoal() : BaseClass(OT_NORMAL)
+AIGoal::AIGoal() : LT2BaseClass(OT_NORMAL)
 {
 	m_hstrName = LTNULL;
 }

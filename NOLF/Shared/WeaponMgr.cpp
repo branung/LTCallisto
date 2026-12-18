@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "WeaponMgr.h"
 #include "CommonUtilities.h"
 #include "WeaponFXTypes.h"
@@ -243,7 +243,7 @@ CWeaponMgr::~CWeaponMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CWeaponMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CWeaponMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pWeaponMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;
@@ -468,7 +468,7 @@ void CWeaponMgr::Term()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CWeaponMgr::WriteFile(ILTCSBase *pInterface)
+LTBOOL CWeaponMgr::WriteFile(CLTCSBase *pInterface)
 {
 	// Re-init our bute mgr...
 
@@ -511,7 +511,7 @@ LTBOOL CWeaponMgr::WriteFile(ILTCSBase *pInterface)
 //
 // ----------------------------------------------------------------------- //
 
-void CWeaponMgr::Reload(ILTCSBase *pInterface)
+void CWeaponMgr::Reload(CLTCSBase *pInterface)
 {
 	Term();
     Init(pInterface);
@@ -596,7 +596,7 @@ WEAPON* CWeaponMgr::GetWeapon(int nWeaponId)
 //
 // ----------------------------------------------------------------------- //
 
-WEAPON* CWeaponMgr::GetWeapon(char* pWeaponName)
+WEAPON* CWeaponMgr::GetWeapon(const char* pWeaponName)
 {
     if (!pWeaponName) return LTNULL;
 
@@ -2250,7 +2250,7 @@ LTRESULT CWeaponMgrPlugin::PreHook_EditStringList(
 		char szFile[256];
 		sprintf(szFile, "%s\\%s", szRezPath, WEAPON_DEFAULT_FILE);
         sm_ButeMgr.SetInRezFile(LTFALSE);
-        sm_ButeMgr.Init(g_pLTServer, szFile);
+        sm_ButeMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
         sm_bInitted = LTTRUE;
 	}
 

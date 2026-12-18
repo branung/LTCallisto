@@ -10,9 +10,9 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PolyGridFX.h"
-#include "Plasma.h"
+#include "plasma.h"
 #include "iltclient.h"
 #include "ClientServerShared.h"
 #include "GameClientShell.h"
@@ -75,7 +75,7 @@ LTBOOL CPolyGridFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CPolyGridFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CPolyGridFX::CreateObject(CLTClient *pClientDE)
 {
 	ColorRamp colorRamps[] =
 	{
@@ -143,7 +143,7 @@ LTBOOL CPolyGridFX::CreateObject(ILTClient *pClientDE)
 
 
 	m_hObject = m_pClientDE->CreateObject(&createStruct);
-    m_pClientDE->SetupPolyGrid(m_hObject, dwSize, dwSize, LTFALSE);
+    m_pClientDE->SetupPolyGrid(m_hObject, dwSize, dwSize, 0, NULL);
 
 	// Set alpha value...
 
@@ -160,11 +160,11 @@ LTBOOL CPolyGridFX::CreateObject(ILTClient *pClientDE)
 
 	if (m_hstrSurfaceSprite)
 	{
-		char* pSpriteName = m_pClientDE->GetStringData(m_hstrSurfaceSprite);
+		const char* pSpriteName = m_pClientDE->GetStringData(m_hstrSurfaceSprite);
 		if (pSpriteName && pSpriteName[0])
 		{
 			m_pClientDE->SetPolyGridTexture(m_hObject, pSpriteName);
-			m_pClientDE->SetPolyGridTextureInfo(m_hObject, m_fXPan, m_fYPan, m_fXScaleMin, m_fYScaleMin);
+			m_pClientDE->SetPolyGridTextureInfo(m_hObject, m_fXPan, m_fYPan, m_fXScaleMin, m_fYScaleMin, 0.0f, 1.0f);
 		}
 	}
 
@@ -191,7 +191,7 @@ LTBOOL CPolyGridFX::CreateObject(ILTClient *pClientDE)
 		dwFlags |= FLAG2_MULTIPLY;
         bFog = LTFALSE;
 	}
-    g_pLTClient->Common()->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags);
+    g_pLTClient->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags);
 
 	// Testing...
 	//if (!bFog)
@@ -312,7 +312,7 @@ void CPolyGridFX::UpdateSurface()
 	if (!m_pClientDE || !m_hstrSurfaceSprite) return;
 
     LTFLOAT fXPan, fYPan, fXScale, fYScale;
-	m_pClientDE->GetPolyGridTextureInfo(m_hObject, &fXPan, &fYPan, &fXScale, &fYScale);
+	float fRefl, fIOR;  m_pClientDE->GetPolyGridTextureInfo(m_hObject, &fXPan, &fYPan, &fXScale, &fYScale, &fRefl, &fIOR);
 
     LTFLOAT fDeltaTime = g_pGameClientShell->GetFrameTime();
 
@@ -364,7 +364,7 @@ void CPolyGridFX::UpdateSurface()
 		}
 	}
 
-	m_pClientDE->SetPolyGridTextureInfo(m_hObject, m_fXPan, m_fYPan, fXScale, fYScale);
+	m_pClientDE->SetPolyGridTextureInfo(m_hObject, m_fXPan, m_fYPan, fXScale, fYScale, 0.0f, 1.0f);
 }
 
 

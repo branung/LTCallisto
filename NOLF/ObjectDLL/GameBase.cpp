@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "GameBase.h"
 #include "CVarTrack.h"
 #include "ObjectMsgs.h"
@@ -22,7 +22,7 @@ extern CVarTrack g_ShowDimsTrack;
 CVarTrack	g_vtDimsAlpha;
 
 BEGIN_CLASS(GameBase)
-END_CLASS_DEFAULT_FLAGS(GameBase, BaseClass, NULL, NULL, CF_HIDDEN)
+END_CLASS_DEFAULT_FLAGS(GameBase, LT2BaseClass, NULL, NULL, CF_HIDDEN)
 //END_CLASS_DEFAULT_FLAGS_PLUGIN(GameBase, BaseClass, NULL, NULL, CF_HIDDEN, CGameBasePlugin)
 
 // ----------------------------------------------------------------------- //
@@ -33,7 +33,7 @@ END_CLASS_DEFAULT_FLAGS(GameBase, BaseClass, NULL, NULL, CF_HIDDEN)
 //
 // ----------------------------------------------------------------------- //
 
-GameBase::GameBase(uint8 nType) : BaseClass(nType)
+GameBase::GameBase(uint8 nType) : LT2BaseClass(nType)
 {
     m_hDimsBox          = LTNULL;
     m_pMarkList         = LTNULL;
@@ -79,7 +79,7 @@ uint32 GameBase::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMsg);
 
 			// Make sure other people can read it...
@@ -91,7 +91,7 @@ uint32 GameBase::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD
 		default : break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 // --------------------------------------------------------------------------- //
@@ -294,7 +294,7 @@ uint32 GameBase::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 
         case MID_PRECREATE:
 		{
-            uint32 dwRet = BaseClass::EngineMessageFn(messageID, pData, fData);
+            uint32 dwRet = LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 
 			int nInfo = (int)fData;
 			if (nInfo == PRECREATE_WORLDFILE || nInfo == PRECREATE_STRINGPROP || nInfo == PRECREATE_NORMAL)
@@ -313,7 +313,7 @@ uint32 GameBase::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 
 		case MID_MODELSTRINGKEY:
 		{
-            uint32 dwRet = BaseClass::EngineMessageFn(messageID, pData, fData);
+            uint32 dwRet = LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 
 			// Let the CmdMgr take a crack at it.
 
@@ -358,7 +358,7 @@ uint32 GameBase::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // --------------------------------------------------------------------------- //

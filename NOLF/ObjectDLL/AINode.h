@@ -5,7 +5,7 @@
 
 #include "ltengineobjects.h"
 
-class AINode : public BaseClass
+class AINode : public LT2BaseClass
 {
 	public :
 

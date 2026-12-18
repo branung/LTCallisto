@@ -12,7 +12,7 @@
 //
 //------------------------------------------------------------------------
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "GameClientShell.h"
 #include "MessageMgr.h"
 #include "VKDefs.h"
@@ -266,7 +266,7 @@ void CMessageMgr::AddLine( HSTRING hMsg, eMessageType eType, HSURFACE hSurf )
 		--m_nMessageCount;
 	}
 
-    char* pStr = g_pLTClient->GetStringData(hMsg);
+    const char* pStr = g_pLTClient->GetStringData(hMsg);
     g_pLTClient->CPrint(pStr);
 
 	pMsg->fExpiration = g_pLTClient->GetTime() + fDuration;

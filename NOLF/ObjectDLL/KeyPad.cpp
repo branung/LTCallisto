@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "KeyPad.h"
 #include "SoundMgr.h"
 #include "ServerUtilities.h"
@@ -169,7 +169,7 @@ uint32 KeyPad::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD h
             ILTCommon* pCommon = g_pLTServer->Common();
 			if (!pCommon) return 0;
 
-			const char *szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char *szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			// ConParse does not destroy szMsg, so this is safe
 			ConParse parse;
@@ -357,7 +357,7 @@ void KeyPad::SetupDisabledState()
 
 	if (m_hstrPickSound)
 	{
-        char* pSound = g_pLTServer->GetStringData(m_hstrPickSound);
+        const char* pSound = g_pLTServer->GetStringData(m_hstrPickSound);
 
 		if (pSound)
 		{
@@ -392,7 +392,7 @@ void KeyPad::Update()
 
 		if (m_hstrDisabledCmd)
 		{
-            char* pCmd = g_pLTServer->GetStringData(m_hstrDisabledCmd);
+            const char* pCmd = g_pLTServer->GetStringData(m_hstrDisabledCmd);
 			if (pCmd)
 			{
 				g_pCmdMgr->Process(pCmd);
@@ -526,7 +526,7 @@ void KeyPad::Load(HMESSAGEREAD hRead)
 
 	if (bPlayingSound)
 	{
-        char* pSound = g_pLTServer->GetStringData(m_hstrPickSound);
+        const char* pSound = g_pLTServer->GetStringData(m_hstrPickSound);
 
 		if (pSound)
 		{

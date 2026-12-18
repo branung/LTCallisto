@@ -1,4 +1,4 @@
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "LTMultiWnd.h"
 
 #if defined(_DEBUG)

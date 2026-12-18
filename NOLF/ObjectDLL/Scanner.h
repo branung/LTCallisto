@@ -33,8 +33,8 @@ class CScanner : public Prop
 
 		CharacterClass GetCharacterClass() { return BAD; }
 
-        static LTBOOL DefaultFilterFn(HOBJECT hObj, void *pUserData);
-        static LTBOOL BodyFilterFn(HOBJECT hObj, void *pUserData);
+        static bool DefaultFilterFn(HOBJECT hObj, void *pUserData);
+        static bool BodyFilterFn(HOBJECT hObj, void *pUserData);
 
 		enum DetectState { DS_CLEAR, DS_FOCUSING, DS_DETECTED };
 

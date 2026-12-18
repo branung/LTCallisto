@@ -16,7 +16,7 @@
 #include "ltengineobjects.h"
 #include "Timer.h"
 
-class DisplayTimer : public BaseClass
+class DisplayTimer : public LT2BaseClass
 {
 	public :
 

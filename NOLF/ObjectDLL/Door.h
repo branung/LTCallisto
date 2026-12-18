@@ -128,7 +128,7 @@ class Door : public GameBase
 
 		virtual void HandleLinkBroken(HOBJECT hObj);
 
-        virtual void HandleAttach(char* pObjName=LTNULL);
+        virtual void HandleAttach(const char * pObjName=LTNULL);
 		virtual void HandleDetach();
 
         void    DetachObject(HOBJECT hObj, LTBOOL bBreakLink=LTTRUE);

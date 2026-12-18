@@ -1,9 +1,9 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "MusicMgr.h"
 #include "GameButeMgr.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 
 // ----------------------------------------------------------------------- //
 
@@ -11,7 +11,7 @@ class CMusicButeMgr : public CGameButeMgr
 {
 	public : // Public member variables
 
-        LTBOOL	Init(ILTCSBase *pInterface, const char* szAttributeFile = "Attributes\\Music.txt")
+        LTBOOL	Init(CLTCSBase *pInterface, const char* szAttributeFile = "Attributes\\Music.txt")
 		{
 			return Parse(pInterface, szAttributeFile);
 		}
@@ -76,7 +76,7 @@ void CMusicMgr::Init(const char* szMusicControlFile)
 {
 	if ( m_bInitialized  ) return;
 
-	if ( !s_MusicButeMgr.Init(g_pLTServer) )
+	if ( !s_MusicButeMgr.Init(LT2Compat_CSBase(g_pLTServer)) )
 	{
 		return;
 	}
@@ -231,7 +231,9 @@ void CMusicMgr::Update()
 				g_pLTServer->CPrint("Choosing Mood \"%s\"", s_aszMoods[iMood]);
 #endif
 				char szMusic[128];
-				uint32 iLevel = GetRandom(0, m_acMoods[iMood]-1);
+				// Signed, because a mood with no entries gives GetRandom(0, -1).
+				// A signed -1 reads one element back, as the 32 bit original did.
+				int32 iLevel = GetRandom(0, (int32)m_acMoods[iMood]-1);
 				sprintf(szMusic, "MUSIC I %d measure", m_aanMoods[iMood][iLevel]);
 //				g_pLTServer->CPrint(szMusic);
 

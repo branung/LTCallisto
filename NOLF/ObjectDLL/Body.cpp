@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Attachments.h"
 #include "Body.h"
 #include "iltserver.h"
@@ -21,7 +21,7 @@
 #include "ObjectMsgs.h"
 #include "SoundMgr.h"
 #include "MsgIDs.h"
-#include "SFXMsgIDs.h"
+#include "SFXMsgIds.h"
 #include "SharedFXStructs.h"
 #include "CharacterHitBox.h"
 #include "AIVolumeMgr.h"
@@ -215,7 +215,7 @@ uint32 Body::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 			{
 				if ( m_hWeaponItem )
 				{
-					BaseClass* pWeaponItem = (BaseClass*)g_pLTServer->HandleToObject(m_hWeaponItem);
+					LT2BaseClass* pWeaponItem = (LT2BaseClass*)g_pLTServer->HandleToObject(m_hWeaponItem);
 					pWeaponItem->EngineMessageFn(messageID, pData, fData);
 				}
 
@@ -223,7 +223,7 @@ uint32 Body::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 				{
 					if ( m_ahSpears[iSpear] )
 					{
-						BaseClass* pSpear = (BaseClass*)g_pLTServer->HandleToObject(m_ahSpears[iSpear]);
+						LT2BaseClass* pSpear = (LT2BaseClass*)g_pLTServer->HandleToObject(m_ahSpears[iSpear]);
 						pSpear->EngineMessageFn(messageID, pData, fData);
 					}
 				}
@@ -290,15 +290,15 @@ uint32 Body::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hRe
 // --------------------------------------------------------------------------- //
 
 static char s_tokenSpace[PARSE_MAXTOKENS*PARSE_MAXTOKENSIZE];
-static char *s_pTokens[PARSE_MAXTOKENS];
-static char *s_pCommandPos;
+static const char *s_pTokens[PARSE_MAXTOKENS];
+static const char *s_pCommandPos;
 
 void Body::TriggerMsg(HOBJECT hSender, const char* szMsg)
 {
 	Prop::TriggerMsg(hSender, szMsg);
 
 	// ILTServer::Parse does not destroy pCommand, so this is safe
-	char* pCommand = (char*)szMsg;
+	const char* pCommand = szMsg;
 
     LTBOOL bMore = LTTRUE;
 	while (bMore)
@@ -335,7 +335,7 @@ void Body::HandleModelString(ArgList* pArgList)
 {
     if (!g_pLTServer || !pArgList || !pArgList->argv || pArgList->argc == 0) return;
 
-	char* pKey = pArgList->argv[0];
+	const char* pKey = pArgList->argv[0];
 	if (!pKey) return;
 
 	LTBOOL bSlump = !_stricmp(pKey, s_szKeyNoise);
@@ -349,7 +349,7 @@ void Body::HandleModelString(ArgList* pArgList)
 		CollisionInfo Info;
         g_pLTServer->GetStandingOn(m_hObject, &Info);
 
-		if (Info.m_hPoly && Info.m_hPoly != INVALID_HPOLY)
+		if (Info.m_hPoly != INVALID_HPOLY)
 		{
 			eSurface = (SurfaceType)GetSurfaceType(Info.m_hPoly);
 		}
@@ -379,7 +379,7 @@ void Body::HandleModelString(ArgList* pArgList)
 		g_cIntersectSegmentCalls++;
         if (g_pLTServer->IntersectSegment(&IQuery, &IInfo))
 		{
-			if (IInfo.m_hPoly && IInfo.m_hPoly != INVALID_HPOLY)
+			if (IInfo.m_hPoly != INVALID_HPOLY)
 			{
 				eSurface = (SurfaceType)GetSurfaceType(IInfo.m_hPoly);
 			}
@@ -443,7 +443,7 @@ void Body::Init(const BODYINITSTRUCT& bi)
 
     HMESSAGEWRITE hMessage = g_pLTServer->StartSpecialEffectMessage(this);
     g_pLTServer->WriteToMessageByte(hMessage, SFX_BODY_ID);
-    bcs.Write(g_pLTServer, hMessage);
+    bcs.Write(LT2Compat_CSBase(g_pLTServer), hMessage);
     g_pLTServer->EndMessage(hMessage);
 
 
@@ -1172,7 +1172,7 @@ void Body::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 
 void CAnimatorBody::Init(HOBJECT hObject)
 {
-	CAnimator::Init(g_pLTServer, hObject);
+	CAnimator::Init(LT2Compat_CSBase(g_pLTServer), hObject);
 
 	// Set up our twitch ani
 

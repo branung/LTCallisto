@@ -11,12 +11,12 @@
 // ----------------------------------------------------------------------- //
 
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "WorldProperties.h"
 #include "ltengineobjects.h"
-#include "gameservershell.h"
+#include "GameServerShell.h"
 #include "ObjectMsgs.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include <stdio.h>
 #include "AIVolumeMgr.h"
 
@@ -24,10 +24,10 @@
 #define SKYPAN_TEXTURE	"Tex\\SkyPan.dtx"
 
 #define ADD_RAMP(num, time, r, g, b, group) \
-	ADD_REALPROP_FLAG(RampTime##num##, time, group)\
-	ADD_COLORPROP_FLAG(RampColor##num##, r, g, b, group)\
-	ADD_STRINGPROP_FLAG(Target##num##, "", group)\
-	ADD_STRINGPROP_FLAG(Message##num##, "", group)
+	ADD_REALPROP_FLAG(RampTime##num, time, group)\
+	ADD_COLORPROP_FLAG(RampColor##num, r, g, b, group)\
+	ADD_STRINGPROP_FLAG(Target##num, "", group)\
+	ADD_STRINGPROP_FLAG(Message##num, "", group)
 
 extern CGameServerShell *g_pGameServerShell;
 
@@ -93,7 +93,7 @@ BEGIN_CLASS(WorldProperties)
 
     ADD_BOOLPROP(LMAnimStatic, LTFALSE)
 
-END_CLASS_DEFAULT_FLAGS_PLUGIN(WorldProperties, BaseClass, NULL, NULL, 0, CWorldPropertiesPlugin)
+END_CLASS_DEFAULT_FLAGS_PLUGIN(WorldProperties, LT2BaseClass, NULL, NULL, 0, CWorldPropertiesPlugin)
 
 
 static char szMusicDirectory[] = "MusicDirectory";
@@ -262,7 +262,7 @@ uint32 WorldProperties::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT f
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // --------------------------------------------------------------------------- //
@@ -560,12 +560,12 @@ void WorldProperties::ReadProps()
 
 uint32 WorldProperties::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hRead)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	switch (messageID)
 	{
 		case MID_TRIGGER:
 		{
-            const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+            const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleMsg(hSender, szMsg);
 		}
 		break;
@@ -573,7 +573,7 @@ uint32 WorldProperties::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESS
 		default : break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 // --------------------------------------------------------------------------- //

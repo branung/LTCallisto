@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "InterfaceMgr.h"
 #include "GameClientShell.h"
 #include "MsgIDs.h"
@@ -288,7 +288,7 @@ LTBOOL CInterfaceMgr::Init()
 
 	ProcessAdvancedOptions();
 
-    if (!m_ServerOptionMgr.Init(g_pLTClient))
+    if (!m_ServerOptionMgr.Init(LT2Compat_CSBase(g_pLTClient)))
 	{
         g_pLTClient->ShutdownWithMessage("ERROR in CInterfaceMgr::Init():  Could not initialize ServerOptionMgr!");
         return LTFALSE;
@@ -298,7 +298,7 @@ LTBOOL CInterfaceMgr::Init()
     m_Settings.Init (g_pLTClient, g_pGameClientShell);
 
 
-    if (!m_LayoutMgr.Init(g_pLTClient))
+    if (!m_LayoutMgr.Init(LT2Compat_CSBase(g_pLTClient)))
 	{
         g_pLTClient->ShutdownWithMessage("ERROR in CInterfaceMgr::Init():  Could not initialize LayoutMgr!");
         return LTFALSE;
@@ -466,6 +466,10 @@ LTBOOL CInterfaceMgr::Init()
 LTBOOL CInterfaceMgr::InitCursor()
 {
 
+#ifndef _WIN32
+	// The engine ignores the cursor name off Windows, so this names the file the .rc binds to IDC_POINTER
+#define MAKEINTRESOURCE(x) "arrow.cur"
+#endif
 	if (g_pLTClient->Cursor()->LoadCursorBitmapResource(MAKEINTRESOURCE(IDC_POINTER), m_hCursor) != LT_OK)
 	{
 		g_pLTClient->CPrint("can't load cursor resource.");
@@ -1776,10 +1780,10 @@ LTBOOL CInterfaceMgr::OnMessage(uint8 messageID, HMESSAGEREAD hMessage)
 			char szAvatar[100];
 			char szDecisions[200];
 
-			DWORD dwID = hMessage->ReadDWord();
-			hMessage->ReadStringFL(szAvatar, sizeof(szAvatar));
-			BOOL bStayOpen = !!hMessage->ReadByte();
-			hMessage->ReadStringFL(szDecisions, sizeof(szDecisions));
+			DWORD dwID = hMessage->Readuint32();
+			hMessage->ReadString(szAvatar, sizeof(szAvatar));
+			BOOL bStayOpen = !!hMessage->Readuint8();
+			hMessage->ReadString(szDecisions, sizeof(szDecisions));
 
 			m_DialogueWnd.DisplayText(dwID,szAvatar,bStayOpen,szDecisions);
 
@@ -1824,7 +1828,7 @@ LTBOOL CInterfaceMgr::OnMessage(uint8 messageID, HMESSAGEREAD hMessage)
 			// retrieve the string from the message, play the chat sound, and display the message
 
 			char szMessage[100];
-			hMessage->ReadStringFL(szMessage, sizeof(szMessage));
+			hMessage->ReadString(szMessage, sizeof(szMessage));
 
             g_pClientSoundMgr->PlayInterfaceSound("Interface\\Snd\\chat.wav");
 
@@ -2871,7 +2875,12 @@ LTBOOL CInterfaceMgr::PreFolderState(GameState eCurState)
 	g_pGameClientShell->GetLightScaleMgr()->Disable();
 
 
+	// The interface goes to 640x480 before anything 3D is placed, then its camera moves to the island
+	m_InterfaceResMgr.SetUpscaleState(LTTRUE);
+	m_InterfaceResMgr.ScreenDimsChanged();
+
 	CreateInterfaceBackground();
+	ScreenDimsChanged();
 
     SetDrawInterface(LTFALSE);
 	ClearScreenAlways();
@@ -2917,6 +2926,10 @@ LTBOOL CInterfaceMgr::PostFolderState(GameState eNewState)
     if (eNewState == GS_FOLDER) return LTFALSE;
 
 	m_FolderMgr.ExitFolders();
+
+	// Back to the real screen, with the engine's 2D scaling off for play
+	m_InterfaceResMgr.SetUpscaleState(LTFALSE);
+	ScreenDimsChanged();
 
 	if (eNewState != GS_LOADINGLEVEL && eNewState != GS_DEMOSCREEN)
 	{
@@ -3919,6 +3932,13 @@ void CInterfaceMgr::ScreenDimsChanged()
 	// This may need to be changed to support in-game cinematics...
 
 	ResetMenuRestoreCamera(0, 0, dwWidth, dwHeight);
+	if (m_InterfaceResMgr.IsUpscaled())
+	{
+		// The interface camera renders into the island, under the scaled 2D
+		const LTRect &rc = m_InterfaceResMgr.GetIslandRect();
+		g_pLTClient->SetCameraRect (g_pGameClientShell->GetInterfaceCamera(), LTFALSE, rc.left, rc.top, rc.right, rc.bottom);
+	}
+	else
     g_pLTClient->SetCameraRect (g_pGameClientShell->GetInterfaceCamera(), LTTRUE, 0, 0, dwWidth, dwHeight);
 
 	UpdateInterfaceBackground();
@@ -3941,7 +3961,7 @@ void CInterfaceMgr::SendMissionDataToServer(LTBOOL bUpdatePlayer)
 	// Update the server...
 
     HMESSAGEWRITE hMessage = g_pLTClient->StartMessage(MID_MISSION_INFO);
-    m_MissionData.WriteToMessage(g_pLTClient, hMessage);
+    m_MissionData.WriteToMessage(LT2Compat_CSBase(g_pLTClient), hMessage);
     g_pLTClient->WriteToMessageByte(hMessage, (uint8)bUpdatePlayer);
     g_pLTClient->EndMessage(hMessage);
 
@@ -3979,6 +3999,7 @@ void CInterfaceMgr::DoMissionOutfitCheat()
 //mouse handling
 void CInterfaceMgr::OnLButtonUp(int x, int y)
 {
+	m_InterfaceResMgr.ScreenToInterface(x, y);
 	if (m_MessageBox.IsVisible())
 	{
 		m_MessageBox.OnLButtonUp(x,y);
@@ -4004,6 +4025,7 @@ void CInterfaceMgr::OnLButtonUp(int x, int y)
 
 void CInterfaceMgr::OnLButtonDown(int x, int y)
 {
+	m_InterfaceResMgr.ScreenToInterface(x, y);
 	if (m_MessageBox.IsVisible())
 	{
 		m_MessageBox.OnLButtonDown(x,y);
@@ -4055,6 +4077,7 @@ void CInterfaceMgr::OnLButtonDown(int x, int y)
 
 void CInterfaceMgr::OnLButtonDblClick(int x, int y)
 {
+	m_InterfaceResMgr.ScreenToInterface(x, y);
 	if (m_MessageBox.IsVisible())
 	{
 		return;
@@ -4078,6 +4101,7 @@ void CInterfaceMgr::OnLButtonDblClick(int x, int y)
 
 void CInterfaceMgr::OnRButtonUp(int x, int y)
 {
+	m_InterfaceResMgr.ScreenToInterface(x, y);
 	if (m_MessageBox.IsVisible())
 	{
 		return;
@@ -4102,6 +4126,7 @@ void CInterfaceMgr::OnRButtonUp(int x, int y)
 
 void CInterfaceMgr::OnRButtonDown(int x, int y)
 {
+	m_InterfaceResMgr.ScreenToInterface(x, y);
 	if (m_MessageBox.IsVisible())
 	{
 		return;
@@ -4151,6 +4176,7 @@ void CInterfaceMgr::OnRButtonDown(int x, int y)
 
 void CInterfaceMgr::OnRButtonDblClick(int x, int y)
 {
+	m_InterfaceResMgr.ScreenToInterface(x, y);
 	if (m_MessageBox.IsVisible())
 	{
 		return;
@@ -4169,6 +4195,7 @@ void CInterfaceMgr::OnRButtonDblClick(int x, int y)
 
 void CInterfaceMgr::OnMouseMove(int x, int y)
 {
+	m_InterfaceResMgr.ScreenToInterface(x, y);
 	int relX = x - g_pInterfaceResMgr->GetXOffset();
 	int relY = y - g_pInterfaceResMgr->GetYOffset();
 	m_CursorPos.x = relX;
@@ -4844,7 +4871,7 @@ void CInterfaceMgr::CreateInterfaceBackground()
 
 
 	VEC_MULSCALAR(vTemp, vF, g_fBackDist);
-	VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetXRatio());
+	VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetInterfaceZRatio());
 	VEC_ADD(vPos, vPos, vTemp);
 
 	VEC_COPY(bcs.vPos, vPos);
@@ -4905,7 +4932,7 @@ void CInterfaceMgr::UpdateInterfaceBackground()
     g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
 
 	VEC_MULSCALAR(vTemp, vF, g_fBackDist);
-	VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetXRatio());
+	VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetInterfaceZRatio());
 	VEC_ADD(vPos, vPos, vTemp);
 
     g_pLTClient->SetObjectPos(m_BackSprite.GetObject(), &vPos);
@@ -5042,7 +5069,44 @@ void CInterfaceMgr::UpdateInterfaceSFX()
 			next++;
 		}
 	}
-    g_pLTClient->RenderObjects(hCamera, objs, next);
+
+	// Every object here is FLAG_REALLYCLOSE, whose pass clamps the far plane and depth range for a weapon.
+	// The menu sits much further out, so this pass widens both and restores them after.
+	LTFLOAT fOldFar = 0.0f, fOldMaxZ = 0.0f;
+    HCONSOLEVAR hFar  = g_pLTClient->GetConsoleVar("reallyclose_far");
+    HCONSOLEVAR hMaxZ = g_pLTClient->GetConsoleVar("reallyclose_maxz");
+	if (hFar)  fOldFar  = g_pLTClient->GetVarValueFloat(hFar);
+	if (hMaxZ) fOldMaxZ = g_pLTClient->GetVarValueFloat(hMaxZ);
+
+	// The far plane covers the furthest FX after CreateScaleFX scales its Z by the resolution ratio
+    g_pLTClient->RunConsoleString("reallyclose_far 1000");
+    g_pLTClient->RunConsoleString("reallyclose_maxz 1.0");
+
+	// PVModelSceneFOV 1 projects this pass with the scene's FOVs, which the interface layout assumes.
+	// It is restored after, like the two above.
+	LTFLOAT fOldSceneFOV = 0.0f;
+    HCONSOLEVAR hSceneFOV = g_pLTClient->GetConsoleVar("PVModelSceneFOV");
+	if (hSceneFOV) fOldSceneFOV = g_pLTClient->GetVarValueFloat(hSceneFOV);
+    g_pLTClient->RunConsoleString("PVModelSceneFOV 1");
+
+    g_pLTClient->RenderObjects(hCamera, objs, next, g_pLTClient->GetFrameTime());
+
+	char szRestore[64];
+	if (hFar)
+	{
+		sprintf(szRestore, "reallyclose_far %f", fOldFar);
+        g_pLTClient->RunConsoleString(szRestore);
+	}
+	if (hMaxZ)
+	{
+		sprintf(szRestore, "reallyclose_maxz %f", fOldMaxZ);
+        g_pLTClient->RunConsoleString(szRestore);
+	}
+	if (hSceneFOV)
+	{
+		sprintf(szRestore, "PVModelSceneFOV %d", (int)fOldSceneFOV);
+        g_pLTClient->RunConsoleString(szRestore);
+	}
 
 	// TESTING DYNAMIC LIGHT IN INTERFACE
 	/*

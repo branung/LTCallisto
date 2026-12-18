@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "clientheaders.h"
 #include "client_physics.h"
 #include "ClientServerShared.h"
@@ -19,7 +19,7 @@
 extern PhysicsState	  g_normalPhysicsState;
 extern PhysicsState	  g_waterPhysicsState;
 
-static LTBOOL CP_NonSolidFilterFn(HOBJECT hTest, void *pUserData)
+static bool CP_NonSolidFilterFn(HOBJECT hTest, void *pUserData)
 {
 	// Ignore non-solid objects (even if ray-hit is true)...
 

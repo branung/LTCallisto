@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "DebrisFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -156,7 +156,7 @@ LTBOOL CDebrisFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CDebrisFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CDebrisFX::CreateObject(CLTClient *pClientDE)
 {
     LTBOOL bRet = CSpecialFX::CreateObject(pClientDE);
 	if (!bRet) return bRet;
@@ -220,9 +220,13 @@ LTBOOL CDebrisFX::CreateObject(ILTClient *pClientDE)
         pTracker->m_bActiveEmitter = LTTRUE;
 		pTracker->m_BounceCount	= GetRandom(m_ds.nMinBounce, m_ds.nMaxBounce);
 
-		vVel.Init(GetRandom(vVelMin.x, vVelMax.x),
-				  GetRandom(vVelMin.y, vVelMax.y),
-				  GetRandom(vVelMin.z, vVelMax.z));
+		// The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+		const float fRndArg20_2 = (float)(GetRandom(vVelMin.z, vVelMax.z));
+		const float fRndArg20_1 = (float)(GetRandom(vVelMin.y, vVelMax.y));
+		const float fRndArg20_0 = (float)(GetRandom(vVelMin.x, vVelMax.x));
+		vVel.Init(fRndArg20_0,
+				  fRndArg20_1,
+				  fRndArg20_2);
 
 		// Add a random offset to each debris item...
 
@@ -240,9 +244,13 @@ LTBOOL CDebrisFX::CreateObject(ILTClient *pClientDE)
 		}
 		else
 		{
-			vPos.Init(GetRandom(m_ds.vMinDOffset.x, m_ds.vMaxDOffset.x),
-					  GetRandom(m_ds.vMinDOffset.y, m_ds.vMaxDOffset.y),
-					  GetRandom(m_ds.vMinDOffset.z, m_ds.vMaxDOffset.z));
+			// The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+			const float fRndArg19_2 = (float)(GetRandom(m_ds.vMinDOffset.z, m_ds.vMaxDOffset.z));
+			const float fRndArg19_1 = (float)(GetRandom(m_ds.vMinDOffset.y, m_ds.vMaxDOffset.y));
+			const float fRndArg19_0 = (float)(GetRandom(m_ds.vMinDOffset.x, m_ds.vMaxDOffset.x));
+			vPos.Init(fRndArg19_0,
+					  fRndArg19_1,
+					  fRndArg19_2);
 		}
 
 		vPos += m_ds.vPos;

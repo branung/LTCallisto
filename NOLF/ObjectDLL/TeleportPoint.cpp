@@ -10,13 +10,13 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "TeleportPoint.h"
 #include "ServerUtilities.h"
 
 BEGIN_CLASS(TeleportPoint)
     ADD_BOOLPROP(MoveToFloor, LTTRUE)
-END_CLASS_DEFAULT(TeleportPoint, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(TeleportPoint, LT2BaseClass, NULL, NULL)
 
 // ----------------------------------------------------------------------- //
 //
@@ -69,7 +69,7 @@ uint32 TeleportPoint::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fDa
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);;
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);;
 }
 
 

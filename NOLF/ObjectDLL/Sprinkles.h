@@ -7,7 +7,7 @@
 #include "SharedFXStructs.h"
 
 
-	class Sprinkles : public BaseClass
+	class Sprinkles : public LT2BaseClass
 	{
 	public:
 
@@ -18,7 +18,7 @@
 
 		void			OnPreCreate(ObjectCreateStruct *pStruct);
 		void			OnInitialUpdate();
-		void			OnUpdate();
+		void			DoUpdate();
 
 
 	public:

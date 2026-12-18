@@ -36,7 +36,7 @@ public:
 	CIp() { Clear(); }
 	~CIp() { Term(); }
 
-	BOOL				Init(char* sIp);
+	BOOL				Init(const char* sIp);
 	void				Term();
 	void				Clear();
 
@@ -57,7 +57,7 @@ public:
 	CIpMgr() { Clear(); }
 	~CIpMgr() { Term(); }
 
-    BOOL                Init(ILTClient* pClientDE);
+    BOOL                Init(CLTClient* pClientDE);
 	void				Term();
 	void				Clear(BOOL bClearClientDE=TRUE);
 
@@ -65,16 +65,19 @@ public:
 	BOOL				GetAllIpString(char* sBuf, int nBufSize);
 	CIp*				GetIp(int i);
 
-	BOOL				ExistIp(char* sIp);
+	BOOL				ExistIp(const char* sIp);
 
-	BOOL				AddIp(char* sIp);
-	BOOL				AddIpFromEditControl(HWND hEdit, HWND hList = NULL);
+	BOOL				AddIp(const char* sIp);
 
 	BOOL				RemoveIp(char* sIp);
 	void				RemoveAll();
-	BOOL				RemoveSelectedIpFromListBox(HWND hList);
 
+#ifdef _WIN32
+	// These bind to native list and edit controls, so they are Win32 only and nothing in NOLF calls them
+	BOOL				AddIpFromEditControl(HWND hEdit, HWND hList = NULL);
+	BOOL				RemoveSelectedIpFromListBox(HWND hList);
 	int					FillListBox(HWND hList);
+#endif
 
 	int					ReadIps();
 	int					WriteIps();
@@ -85,7 +88,7 @@ public:
 private:
 	int					m_cIps;
 	CIp*				m_aIps[IPM_MAX_IPS];
-    ILTClient*          m_pClientDE;
+    CLTClient*          m_pClientDE;
 };
 
 

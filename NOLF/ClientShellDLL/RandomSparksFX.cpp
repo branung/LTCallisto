@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "RandomSparksFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -52,7 +52,7 @@ LTBOOL CRandomSparksFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CRandomSparksFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CRandomSparksFX::CreateObject(CLTClient *pClientDE)
 {
     if (!pClientDE ) return LTFALSE;
 

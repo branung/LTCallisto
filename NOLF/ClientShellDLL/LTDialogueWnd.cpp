@@ -9,9 +9,9 @@
 ;	COMMENT:		Copyright (c) 1998, Monolith Productions, Inc.
 ;
 ****************************************************************************/
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "LTDialogueWnd.h"
-#include "LTGuiMgr.h"
+#include "ltguimgr.h"
 #include "LTDecisionWnd.h"
 
 #include "InterfaceMgr.h"
@@ -363,7 +363,7 @@ BOOL CLTDialogueWnd::DisplayText(DWORD dwID, char *szAvatar, BOOL bStayOpen, cha
 
     HSTRING hString=g_pLTClient->FormatString(dwID);
 	CString csText;
-	char *szText;
+	const char *szText;
 
 	if(hString)
 	{
@@ -395,7 +395,7 @@ BOOL CLTDialogueWnd::DisplayText(DWORD dwID, char *szAvatar, BOOL bStayOpen, cha
 //	PURPOSE:	Sets up the dialogue text
 //
 // ----------------------------------------------------------------------- //
-BOOL CLTDialogueWnd::DisplayText(char *szText, char *szAvatar, BOOL bStayOpen, char *szDecisions)
+BOOL CLTDialogueWnd::DisplayText(const char *szText, char *szAvatar, BOOL bStayOpen, char *szDecisions)
 {
 	if(m_bDecisions)
 	{
@@ -672,7 +672,7 @@ BOOL CLTDialogueWnd::InitFrame(const char *szFrame)
 		m_collFrames.Add(hSurf);
 
 		// Get the frame thicknesses
-		DWORD x,y;
+		uint32 x,y;
         g_pLTClient->GetSurfaceDims(m_collFrames[DLG_LEFTFRAME],&x,&y);
 		m_rcFrame.left = x;
         g_pLTClient->GetSurfaceDims(m_collFrames[DLG_TOPFRAME],&x,&y);

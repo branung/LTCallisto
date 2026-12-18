@@ -1,7 +1,7 @@
 //////////////////////////////////////////////////////////////////////////////
 // Debug new handler implementation
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 
 #ifdef _DEBUG
 
@@ -19,13 +19,13 @@ void dump_debug_info_new(const char *pFile, unsigned int nLine, unsigned int nSi
 	if (g_pLTClient)
 	{
 		HCONSOLEVAR hConVar = g_pLTClient->GetConsoleVar("DebugAlloc");
-		ILTCSBase *pInterface = g_pLTClient;
+		CLTCSBase *pInterface = g_pLTClient;
 		const char *pName = "Client";
 #else // _CLIENTBUILD
 	if (g_pLTServer)
 	{
 		HCONSOLEVAR hConVar = g_pLTServer->GetGameConVar("DebugAlloc");
-		ILTCSBase *pInterface = g_pLTServer;
+		CLTCSBase *pInterface = g_pLTServer;
 		const char *pName = "Server";
 #endif // _CLIENTBUILD
 		if (hConVar)
@@ -54,13 +54,13 @@ void dump_debug_info_delete(const char *pFile, unsigned int nLine)
 	if (g_pLTClient)
 	{
 		HCONSOLEVAR hConVar = g_pLTClient->GetConsoleVar("DebugAlloc");
-		ILTCSBase *pInterface = g_pLTClient;
+		CLTCSBase *pInterface = g_pLTClient;
 		const char *pName = "Client";
 #else // _CLIENTBUILD
 	if (g_pLTServer)
 	{
 		HCONSOLEVAR hConVar = g_pLTServer->GetGameConVar("DebugAlloc");
-		ILTCSBase *pInterface = g_pLTServer;
+		CLTCSBase *pInterface = g_pLTServer;
 		const char *pName = "Server";
 #endif // _CLIENTBUILD
 		if (hConVar)

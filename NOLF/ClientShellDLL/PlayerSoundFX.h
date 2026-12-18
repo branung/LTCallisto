@@ -50,7 +50,7 @@ class CPlayerSoundFX : public CSpecialFX
 		}
 
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
         virtual LTBOOL Update() { return LTFALSE; }
 
 		virtual uint32 GetSFXID() { return SFX_PLAYERSOUND_ID; }

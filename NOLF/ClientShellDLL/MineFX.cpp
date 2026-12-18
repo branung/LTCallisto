@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "MineFX.h"
 #include "WeaponModel.h"
 #include "VarTrack.h"
@@ -36,7 +36,7 @@ LTBOOL CMineFX::Init(HLOCALOBJ hServObj, HMESSAGEREAD hMessage)
 	MINECREATESTRUCT mine;
 
 	mine.hServerObj = hServObj;
-    mine.Read(g_pLTClient, hMessage);
+    mine.Read(LT2Compat_CSBase(g_pLTClient), hMessage);
 
 	return Init(&mine);
 }
@@ -66,7 +66,7 @@ LTBOOL CMineFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CMineFX::CreateObject(ILTClient* pClientDE)
+LTBOOL CMineFX::CreateObject(CLTClient* pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !m_hServerObject) return LTFALSE;
 

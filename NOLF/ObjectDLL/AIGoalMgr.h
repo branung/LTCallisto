@@ -6,9 +6,9 @@
 #include "ltengineobjects.h"
 #include "AITypes.h"
 
-class AIGoal : public BaseClass
+class AIGoal : public LT2BaseClass
 {
-	typedef BaseClass super;
+	typedef LT2BaseClass super;
 
 	public :
 

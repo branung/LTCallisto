@@ -123,12 +123,12 @@ class CAI : public CCharacter
 
 		// Static filter functions for intersect segments
 
-        static LTBOOL DefaultFilterFn(HOBJECT hObj, void *pUserData);
-        static LTBOOL BodyFilterFn(HOBJECT hObj, void *pUserData);
-        static LTBOOL ShootThroughFilterFn(HOBJECT hObj, void *pUserData);
-        static LTBOOL ShootThroughPolyFilterFn(HPOLY hPoly, void *pUserData);
-        static LTBOOL SeeThroughFilterFn(HOBJECT hObj, void *pUserData);
-        static LTBOOL SeeThroughPolyFilterFn(HPOLY hPoly, void *pUserData);
+        static bool DefaultFilterFn(HOBJECT hObj, void *pUserData);
+        static bool BodyFilterFn(HOBJECT hObj, void *pUserData);
+        static bool ShootThroughFilterFn(HOBJECT hObj, void *pUserData);
+        static bool ShootThroughPolyFilterFn(HPOLY hPoly, void *pUserData);
+        static bool SeeThroughFilterFn(HOBJECT hObj, void *pUserData);
+        static bool SeeThroughPolyFilterFn(HPOLY hPoly, void *pUserData);
 
         LTBOOL CanSeeThrough() { return m_bSeeThrough; }
         LTBOOL CanShootThrough() { return m_bShootThrough; }
@@ -142,7 +142,7 @@ class CAI : public CCharacter
 		// Sound methods
 
 		virtual void PlaySound(AISound ais) { PlayDialogSound(GetSound(this, ais), GetCharacterSoundType(ais)); }
-		virtual void PlaySound(char *pSound) { PlayDialogSound(pSound); }
+		virtual void PlaySound(const char *pSound) { PlayDialogSound(pSound); }
 		virtual char* GetDeathSound();
 		virtual char* GetDeathSilentSound();
 		virtual char* GetDamageSound(DamageType eType);
@@ -157,9 +157,9 @@ class CAI : public CCharacter
 
 		// Object methods (attachments)
 
-		BaseClass* GetCurrentObject() { return m_apObjects[0]; }
+		LPBASECLASS GetCurrentObject() { return m_apObjects[0]; }
 		int GetNumObjects() { return m_cObjects; }
-		BaseClass* GetObject(int iObject) { _ASSERT(iObject >= 0 && iObject < m_cObjects); return m_apObjects[iObject]; }
+		LPBASECLASS GetObject(int iObject) { _ASSERT(iObject >= 0 && iObject < m_cObjects); return m_apObjects[iObject]; }
 		CAttachmentPosition* GetObjectPosition(int iObject) { _ASSERT(iObject >= 0 && iObject < m_cObjects); return m_apObjectPositions[iObject]; }
 
 		// Damage stuff
@@ -233,8 +233,8 @@ class CAI : public CCharacter
 		virtual void HandleBrokenLink(HOBJECT hLink);
 		virtual void HandleTargetDied() {}
 		virtual void HandleTrigger(HOBJECT hSender, const char* szMsg);
-        virtual LTBOOL HandleCommand(char **pTokens, int nArgs);
-		void HandleCommandParameters(char **pTokens, int nArgs);
+        virtual LTBOOL HandleCommand(const char **pTokens, int nArgs);
+		void HandleCommandParameters(const char **pTokens, int nArgs);
 		void HandleAttach();
 		void HandleDetach();
 
@@ -252,7 +252,7 @@ class CAI : public CCharacter
 		virtual void	PostPropRead(ObjectCreateStruct *pStruct);
 
         virtual LTBOOL  ProcessTriggerMsg(const char* pMsg);
-        virtual LTBOOL  ProcessCommand(char** pTokens, int nArgs, char* pNextCommand);
+        virtual LTBOOL  ProcessCommand(const char** pTokens, int nArgs, const char* pNextCommand);
 
 		virtual void	InitialUpdate();
         virtual void    Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags);
@@ -285,7 +285,7 @@ class CAI : public CCharacter
 
 		// Objects
 
-		BaseClass*				m_apObjects[AI_MAX_OBJECTS];			// An array of pointers to our Objects
+		LPBASECLASS				m_apObjects[AI_MAX_OBJECTS];			// An array of pointers to our Objects
 		CAttachmentPosition*	m_apObjectPositions[AI_MAX_OBJECTS];	// An array of pointers to the attachemnts for the Objects
 		int						m_cObjects;								// How many Objects we have
 

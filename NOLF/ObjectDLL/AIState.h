@@ -34,7 +34,7 @@ class CAIState
 		virtual void HandleBrokenLink(HOBJECT hObject) {}
 		virtual void HandleModelString(ArgList* pArgList) {}
 		virtual void HandleTouch(HOBJECT hObject) {}
-		virtual LTBOOL HandleCommand(char** pTokens, int nArgs) { return LTFALSE; }
+		virtual LTBOOL HandleCommand(const char** pTokens, int nArgs) { return LTFALSE; }
 		virtual void HandleSense(CAISense* pAISense) {}
 
 		// Misc

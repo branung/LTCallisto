@@ -1,8 +1,8 @@
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ClientInfoMgr.h"
 #include "iltclient.h"
 #include "GameClientShell.h"
-#include "clientres.h"
+#include "ClientRes.h"
 #include <stdio.h>
 
 #define VERT_SPACING 3
@@ -15,7 +15,7 @@ namespace
 }
 
 
-void ListClientFn(int argc, char **argv)
+void ListClientFn(int argc, const char **argv)
 {
 	CClientInfoMgr *pCIMgr = g_pInterfaceMgr->GetClientInfoMgr();
 	if (pCIMgr)
@@ -30,7 +30,7 @@ void ListClientFn(int argc, char **argv)
 
 }
 
-void AddClientFn(int argc, char **argv)
+void AddClientFn(int argc, const char **argv)
 {
 	HSTRING hstrName = LTNULL; 
 	uint32 nID = 0;
@@ -62,7 +62,7 @@ void AddClientFn(int argc, char **argv)
 
 }
 
-void AddABunchFn(int argc, char **argv)
+void AddABunchFn(int argc, const char **argv)
 {
 	char szNames[15][16] = 
 	{
@@ -72,7 +72,7 @@ void AddABunchFn(int argc, char **argv)
 		"jjj", "kkk", "lll",
 		"mmm", "nnn", "ooo",
 	};
-	char *pName = &szNames[0][0];
+	const char *pName = &szNames[0][0];
 	for (int i = 0; i < 15;i++)
 	{
 		
@@ -82,7 +82,7 @@ void AddABunchFn(int argc, char **argv)
 }
 
 
-void RemoveClientFn(int argc, char **argv)
+void RemoveClientFn(int argc, const char **argv)
 {
 	HSTRING hstrName = LTNULL; 
 	uint32 nID = 0;
@@ -103,7 +103,7 @@ void RemoveClientFn(int argc, char **argv)
 }
 
 
-void AddFragFn(int argc, char **argv)
+void AddFragFn(int argc, const char **argv)
 {
 	uint32 nID = 0;
 	int nFragCount =0;
@@ -594,7 +594,7 @@ uint32 CClientInfoMgr::GetNumClients()
 	return nCount;
 }
 
-char* CClientInfoMgr::GetPlayerName (uint32 nID)
+const char* CClientInfoMgr::GetPlayerName (uint32 nID)
 {
     if (!m_pClients) return szUnknownPlayer;
 

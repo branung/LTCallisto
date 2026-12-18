@@ -1,6 +1,6 @@
 // (c) 1999 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Video.h"
 #include "ClientServerShared.h"
 #include "ObjectMsgs.h"
@@ -77,7 +77,7 @@ uint32 Video::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hR
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleMsg(hSender, szMsg);
 		}
 		break;

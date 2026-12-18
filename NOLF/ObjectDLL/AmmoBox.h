@@ -43,7 +43,7 @@ class AmmoBox : public PickupItem
 	private :
 
 		void ReadProp(ObjectCreateStruct *pStruct);
-        void InitialUpdate(ILTServer *pServer);
+        void InitialUpdate(CLTServer *pServer);
         void Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags);
         void Load(HMESSAGEREAD hRead, uint32 dwLoadFlags);
 		void Leftovers(HMESSAGEREAD hRead);

@@ -15,7 +15,7 @@
 
 #include "Character.h"
 #include "GameStartPoint.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "CheatDefs.h"
 #include "TemplateList.h"
 #include "CVarTrack.h"
@@ -75,6 +75,15 @@ class CPlayerObj : public CCharacter
 		void StartLevel();
 		void SetClient(HCLIENT hClient) {m_hClient = hClient;}
 		HCLIENT GetClient() const		{ return m_hClient; }
+
+		//! Whether this command was down at the client's last update, because Jupiter's server has no IsCommandOn.
+		//! A command outside the packed range answers LTFALSE.
+		LTBOOL IsCommandOn(int nCmd) const
+		{
+			if (nCmd < PLAYER_CMD_FIRST || nCmd > PLAYER_CMD_LAST)
+				return LTFALSE;
+			return (m_dwClientCommands & PLAYER_CMD_BIT(nCmd)) ? LTTRUE : LTFALSE;
+		}
 
 		void SetClientSaveData(HMESSAGEREAD hClientData) { m_hClientSaveData = hClientData; }
 		void BuildKeepAlives(ObjectList* pList);
@@ -192,7 +201,7 @@ class CPlayerObj : public CCharacter
 		virtual void ProcessDamageMsg(HMESSAGEREAD hRead);
 
         virtual LTVector GetHeadOffset() { return GetPlayerHeadOffset(g_pModelButeMgr, m_eModelStyle); }
-        virtual LTBOOL ProcessCommand(char** pTokens, int nArgs, char* pNextCommand);
+        virtual LTBOOL ProcessCommand(const char** pTokens, int nArgs, const char* pNextCommand);
 
         virtual LTBOOL Activate(LTVector vPos, LTVector vDir, LTBOOL bEditMode=LTFALSE);
 
@@ -281,7 +290,7 @@ class CPlayerObj : public CCharacter
 		void	AcquireDefaultWeapon();
 		void	AcquireWeapon(char* pWeaponName);
 		void	AcquireGear(char* pGearName);
-		void	ChangeToWeapon(char* pWeaponName);
+		void	ChangeToWeapon(const char* pWeaponName);
 
 
 	private :  // Data members
@@ -297,6 +306,9 @@ class CPlayerObj : public CCharacter
 		// When we respawn, this is incremented so we ignore packets from an older teleport.
 
         uint8       m_ClientMoveCode;
+
+		//! The client's commands at its last update, bit N for command N, from CMoveMgr::WritePositionInfo
+		uint32      m_dwClientCommands;
 
 		PlayerState m_eState;
 

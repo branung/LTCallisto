@@ -8,15 +8,15 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "NodeLine.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
 #include "ClientServerShared.h"
 
 BEGIN_CLASS(NodeLine)
-END_CLASS_DEFAULT(NodeLine, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(NodeLine, LT2BaseClass, NULL, NULL)
 
 // ----------------------------------------------------------------------- //
 //
@@ -39,7 +39,7 @@ uint32 NodeLine::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // ----------------------------------------------------------------------- //

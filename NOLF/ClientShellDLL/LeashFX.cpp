@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "LeashFX.h"
 #include "iltclient.h"
 #include "SFXMgr.h"
@@ -96,7 +96,7 @@ LTBOOL CLeashFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CLeashFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CLeashFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CBasePolyDrawFX::CreateObject(pClientDE)) return LTFALSE;
 

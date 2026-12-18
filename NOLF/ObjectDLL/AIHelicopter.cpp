@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIHelicopter.h"
 #include "CharacterHitBox.h"
 #include "SearchLight.h"
@@ -228,7 +228,7 @@ LTBOOL AI_Helicopter::ReadProp(ObjectCreateStruct *pData)
 
 	if ( m_hstrAttributeTemplate )
 	{
-        char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
+        const char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
 		int nTemplateID = g_pAIButeMgr->GetTemplateIDByName(szAttributeTemplate);
 
 		if ( nTemplateID < 0 )
@@ -370,7 +370,7 @@ void AI_Helicopter::HandleDamage(const DamageStruct& damage)
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL AI_Helicopter::HandleCommand(char** pTokens, int nArgs)
+LTBOOL AI_Helicopter::HandleCommand(const char** pTokens, int nArgs)
 {
 	// Let base class have a whack at it...
 
@@ -433,7 +433,7 @@ LTBOOL AI_Helicopter::HandleCommand(char** pTokens, int nArgs)
 
 				HMESSAGEWRITE hMessage = g_pLTServer->StartInstantSpecialEffectMessage(&vPos);
 				g_pLTServer->WriteToMessageByte(hMessage, SFX_EXPLOSION_ID);
-				cs.Write(g_pLTServer, hMessage);
+				cs.Write(LT2Compat_CSBase(g_pLTServer), hMessage);
 				g_pLTServer->EndMessage2(hMessage, MESSAGE_NAGGLEFAST);
 			}
 		}
@@ -514,7 +514,7 @@ void AI_Helicopter::InitAttachments()
 
 	for ( int iObject = 0 ; iObject < m_cObjects ; iObject++ )
 	{
-		BaseClass* pObject = m_apObjects[iObject];
+		LPBASECLASS pObject = m_apObjects[iObject];
 
 		if (pObject)
 		{
@@ -713,7 +713,7 @@ void AI_Helicopter::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
     uint32 dwState;
 	LOAD_DWORD(dwState);
 
-	if (dwState != (DWORD)-1)
+	if (dwState != (uint32)-1)
 	{
 		SetState((CAIHelicopterState::AIHelicopterStateType)dwState);
 
@@ -819,7 +819,7 @@ void AI_Helicopter::SetSearchlightRotation(LTRotation& rRot)
         g_pLTServer->RemoveAttachment(hAttachment);
         LTRotation rotTemp(~rSocketRot*rRot);
         g_pLTServer->CreateAttachment(m_hObject, hSearchLight, (char*)m_apObjectPositions[m_iObjectSearchLight]->GetName(),
-            &LTVector(0,0,0), &rotTemp, &hAttachment);
+            LT2_TEMP(LTVector(0,0,0)), &rotTemp, &hAttachment);
 
 		m_rRotSearchlight = rRot;
 	}
@@ -989,7 +989,7 @@ void AI_Helicopter::SetGunnerRotation(LTRotation& rRot)
         g_pLTServer->RemoveAttachment(hAttachment);
         LTRotation rotTemp(~rSocketRot*rRot);
         g_pLTServer->CreateAttachment(m_hObject, hGunner, (char*)m_apObjectPositions[m_iObjectGunner]->GetName(),
-            &LTVector(0,0,0), &rotTemp, &hAttachment);
+            LT2_TEMP(LTVector(0,0,0)), &rotTemp, &hAttachment);
 
 		m_rRotGunner = rRot;
 	}

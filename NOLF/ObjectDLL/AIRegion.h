@@ -8,7 +8,7 @@
 class CAIRegion;
 class CAINode;
 
-class AIRegion : public BaseClass
+class AIRegion : public LT2BaseClass
 {
 	public :
 

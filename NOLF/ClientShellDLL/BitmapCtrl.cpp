@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "BitmapCtrl.h"
 #include "InterfaceResMgr.h"
 
@@ -28,7 +28,7 @@ CBitmapCtrl::~CBitmapCtrl()
 }
 
 
-LTBOOL CBitmapCtrl::Create(ILTClient *pClientDE,  char *lpszNormalBmp,char *lpszSelectedBmp,char *lpszDisabledBmp,
+LTBOOL CBitmapCtrl::Create(CLTClient *pClientDE,  char *lpszNormalBmp,char *lpszSelectedBmp,char *lpszDisabledBmp,
                             CLTGUICommandHandler *pCommandHandler, uint32 dwCommandID, uint32 dwParam1, uint32 dwParam2)
 {
 	m_pClientDE=pClientDE;

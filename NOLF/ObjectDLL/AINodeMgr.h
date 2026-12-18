@@ -68,7 +68,7 @@ class CAINodeMgr
         uint32              m_dwNextID;         // The next ID to assign if a node is created
         uint32              m_cNodes;           // The number of nodes
 		CAINode**			m_apNode;			// All the nodes
-		CTList<BaseClass*>	m_listNodeModels;	// For showing the nodes while playing the level
+		CTList<LPBASECLASS>	m_listNodeModels;	// For showing the nodes while playing the level
 };
 
 #endif // __AI_NODE_MGR_H__

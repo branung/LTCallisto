@@ -14,7 +14,7 @@
 
 // Includes...
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "GameClientShell.h"
 #include "Credits.h"
 #include <stdio.h>
@@ -965,6 +965,7 @@ char* GetTextBuffer(char* sName)
 		s_hModule = (HINSTANCE)hModule;
 		if (!s_hModule)	return(NULL);
 
+#ifdef _WIN32
 		s_hRes = FindResource(s_hModule, sName, "TEXT");
 		if (!s_hRes) return(NULL);
 
@@ -975,5 +976,10 @@ char* GetTextBuffer(char* sName)
 		if (!s_sBuf) return(NULL);
 		
 		return(s_sBuf);
+#else
+		// Named TEXT resources are not served off Windows, so the credits and intro screens are empty.
+		// ParseCredits handles the NULL.
+		return(NULL);
+#endif
 	}
 }

@@ -15,7 +15,7 @@
 
 #include "ltengineobjects.h"
 
-class SoundFX : public BaseClass
+class SoundFX : public LT2BaseClass
 {
 	public :
 

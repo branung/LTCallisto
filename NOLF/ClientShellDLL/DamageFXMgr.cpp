@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "DamageFXMgr.h"
 #include "VarTrack.h"
 #include "SoundMgr.h"
@@ -192,7 +192,7 @@ CDamageFXMgr::~CDamageFXMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CDamageFXMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CDamageFXMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (!szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;

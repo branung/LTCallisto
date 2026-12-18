@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "AI.h"
 #include "AITarget.h"
 #include "AISense.h"
@@ -99,7 +99,11 @@ void CAITarget::UpdateShootPosition(const LTVector& vShootPosition, LTFLOAT fErr
 {
 	if ( bNewError || !m_bHack )
 	{
-		m_vNextShootPosition = LTVector(GetRandom(-1.0f,1.0f), GetRandom(-.5f,.5f), GetRandom(-1.0f,1.0f));
+		// The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+		const float fRndArg30_2 = (float)(GetRandom(-1.0f,1.0f));
+		const float fRndArg30_1 = (float)(GetRandom(-.5f,.5f));
+		const float fRndArg30_0 = (float)(GetRandom(-1.0f,1.0f));
+		m_vNextShootPosition = LTVector(fRndArg30_0, fRndArg30_1, fRndArg30_2);
 		m_vNextShootPosition.Norm();
 		m_bHack = LTTRUE;
 	}

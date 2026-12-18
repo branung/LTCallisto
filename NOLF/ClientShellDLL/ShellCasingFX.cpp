@@ -10,7 +10,7 @@
 
 // Includes....
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ShellCasingFX.h"
 #include "iltclient.h"
 #include "ltlink.h"
@@ -89,7 +89,7 @@ LTBOOL CShellCasingFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CShellCasingFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CShellCasingFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 

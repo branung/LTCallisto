@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIGroup.h"
 #include "AI.h"
 #include "AISense.h"
@@ -25,7 +25,7 @@ BEGIN_CLASS(AIGroup)
 	ADD_STRINGPROP_FLAG(Member7, "", PF_OBJECTLINK)
 	ADD_STRINGPROP_FLAG(Member8, "", PF_OBJECTLINK)
 
-END_CLASS_DEFAULT_FLAGS(AIGroup, BaseClass, NULL, NULL, 0)
+END_CLASS_DEFAULT_FLAGS(AIGroup, LT2BaseClass, NULL, NULL, 0)
 
 // Statics
 
@@ -43,7 +43,7 @@ const static int s_nMessageAddLen = strlen(s_szMessageAdd);
 //
 // ----------------------------------------------------------------------- //
 
-AIGroup::AIGroup() : BaseClass()
+AIGroup::AIGroup() : LT2BaseClass()
 {
     m_hstrName = LTNULL;
 
@@ -197,7 +197,7 @@ uint32 AIGroup::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // ----------------------------------------------------------------------- //
@@ -298,13 +298,13 @@ uint32 AIGroup::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD 
 	{
 		case MID_TRIGGER:
 		{
-            const char* szMessage = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+            const char* szMessage = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMessage);
 		}
 		break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 // --------------------------------------------------------------------------- //

@@ -30,7 +30,7 @@ class CBodyFX : public CSpecialFX
         LTBOOL Init(HLOCALOBJ hServObj, HMESSAGEREAD hMessage);
         LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
 
-        LTBOOL CreateObject(ILTClient* pClientDE);
+        LTBOOL CreateObject(CLTClient* pClientDE);
 
 		// Updates
 

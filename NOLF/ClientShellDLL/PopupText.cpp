@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PopupText.h"
 #include "InterfaceMgr.h"
 #include "GameClientShell.h"
@@ -125,7 +125,7 @@ void CPopupText::ShowText(int nStringId)
 	HSTRING hText = g_pLTClient->FormatString(nStringId);
 	if (!hText) return;
 
-	char* pText = g_pLTClient->GetStringData(hText);
+	const char* pText = g_pLTClient->GetStringData(hText);
 	if (!pText || !*pText) return;
 
 	m_pos.x = (int)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_rcRect.left);
@@ -227,7 +227,7 @@ void CPopupText::Show(HMESSAGEREAD hMessage)
 	{
 		for (uint8 i = 0; i < nSFX; i++)
 		{
-			hMessage->ReadStringFL(szSFX, sizeof(szSFX));
+			hMessage->ReadString(szSFX, sizeof(szSFX));
 			CreateScaleFX(szSFX);
 			CScaleFX* pScaleFX = g_pFXButeMgr->GetScaleFX(szSFX);
 			nSFXID = pScaleFX->nId;

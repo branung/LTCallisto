@@ -10,12 +10,12 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
-#include "weapon.h"
+#include "Stdafx.h"
+#include "Weapon.h"
 #include "ServerUtilities.h"
 #include "iltserver.h"
 #include "ltengineobjects.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "HHWeaponModel.h"
 #include "Character.h"
 #include "WeaponFXTypes.h"
@@ -447,7 +447,7 @@ void CWeapon::Save(HMESSAGEWRITE hWrite, uint8 nType)
 
 	for (int i=0; i < W_MAX_MODS; i++)
 	{
-        m_Mods[i].WriteToMessage(g_pLTServer, hWrite);
+        m_Mods[i].WriteToMessage(LT2Compat_CSBase(g_pLTServer), hWrite);
 	}
 }
 
@@ -479,7 +479,7 @@ void CWeapon::Load(HMESSAGEREAD hRead, uint8 nType)
 
 	for (int i=0; i < W_MAX_MODS; i++)
 	{
-        m_Mods[i].ReadFromMessage(g_pLTServer, hRead);
+        m_Mods[i].ReadFromMessage(LT2Compat_CSBase(g_pLTServer), hRead);
 	}
 
 	m_pWeaponData	= g_pWeaponMgr->GetWeapon(m_nWeaponId);

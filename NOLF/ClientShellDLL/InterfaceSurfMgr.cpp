@@ -2,11 +2,14 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "ltbasedefs.h"
 #include "iclientshell.h"
 #include "InterfaceSurfMgr.h"
+// mbstring.h is MSVC's, and ltbasedefs.h supplies the _mbs functions elsewhere
+#ifdef _WIN32
 #include <mbstring.h>
+#endif
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -23,7 +26,7 @@ CInterfaceSurfMgr::~CInterfaceSurfMgr()
 }
 
 // Intialization
-LTBOOL CInterfaceSurfMgr::Init(ILTClient *pClientDE)
+LTBOOL CInterfaceSurfMgr::Init(CLTClient *pClientDE)
 {
 	m_pClientDE=pClientDE;
 

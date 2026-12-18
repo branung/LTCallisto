@@ -35,7 +35,7 @@ class GearItem : public PickupItem
 
 		void ReadProp(ObjectCreateStruct *pStruct);
 		void PostPropRead(ObjectCreateStruct *pStruct);
-        void InitialUpdate(ILTServer *pServer);
+        void InitialUpdate(CLTServer *pServer);
         void Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags);
         void Load(HMESSAGEREAD hRead, uint32 dwLoadFlags);
 };

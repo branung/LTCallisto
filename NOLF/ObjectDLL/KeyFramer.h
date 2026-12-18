@@ -14,7 +14,7 @@
 #include "ltengineobjects.h"
 #include "CDynArray.h"
 #include "KeyData.h"
-#include "commonutilities.h"
+#include "CommonUtilities.h"
 #include "iobjectplugin.h"
 #include "iltlightanim.h"
 
@@ -80,7 +80,7 @@ public:
 		HPREOBJECT hObject);
 };
 
-class KeyFramer : public BaseClass
+class KeyFramer : public LT2BaseClass
 {
 	friend class CinematicTrigger;
 
@@ -108,9 +108,9 @@ class KeyFramer : public BaseClass
 		void		ToggleDir();
 		void		DeferCommand(ConParse parse);
 
-		void		GoToKey(char* pKeyName);
+		void		GoToKey(const char * pKeyName);
 		void		MoveToKey(ConParse parse);
-        KEYNODE*    FindKey(char* pKeyName, KEYNODE* pTest=LTNULL, LTBOOL* pbAtOrBefore=LTNULL);
+        KEYNODE*    FindKey(const char * pKeyName, KEYNODE* pTest=LTNULL, LTBOOL* pbAtOrBefore=LTNULL);
 
 		void		HandleLinkBroken(HOBJECT hLink);
         void        UpdateObjects(LTBOOL bInterpolate=LTTRUE, LTBOOL bTeleport=LTFALSE);
@@ -119,7 +119,7 @@ class KeyFramer : public BaseClass
         uint32      ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hRead);
 
 		void		SetObjectName(char* pName);
-		void		SetTarget(char* pName);
+		void		SetTarget(const char * pName);
 
 		virtual	void ReachedDestination();
 

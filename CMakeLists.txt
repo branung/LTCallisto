@@ -250,6 +250,31 @@ if(BUILD_MM9)
     endif()
 endif(BUILD_MM9)
 
+if(BUILD_NOLF)
+    # No One Lives Forever (LithTech 2.2), through LT2Compat and its support libraries
+    foreach(nolf_lib MFCStub ButeMgr CryptMgr RegMgr LTGUIMgr)
+        if(NOT TARGET LIB_${nolf_lib})
+            add_subdirectory(libs/${nolf_lib})
+        endif()
+    endforeach()
+    if(NOT TARGET LIB_LT2Compat)
+        add_subdirectory(libs/LT2Compat)        # LIB_LT2Compat, LIB_LT2CompatClient
+    endif()
+    if(NOT TARGET LIB_GameSpyStub)
+        add_subdirectory(libs/GameSpyStub)      # LIB_GameSpyStub
+    endif()
+    add_subdirectory(NOLF/ClientRes)            # CRes
+    add_subdirectory(NOLF/ServerRes)            # SRes
+    option(BUILD_NOLF_OBJECTDLL "Build NOLF's server objects" ON)
+    if(BUILD_NOLF_OBJECTDLL)
+        add_subdirectory(NOLF/ObjectDLL)        # Object.lto
+    endif(BUILD_NOLF_OBJECTDLL)
+    option(BUILD_NOLF_CLIENTSHELL "Build NOLF's client shell" ON)
+    if(BUILD_NOLF_CLIENTSHELL)
+        add_subdirectory(NOLF/ClientShellDLL)   # CShell
+    endif(BUILD_NOLF_CLIENTSHELL)
+endif(BUILD_NOLF)
+
 if(BUILD_DIEHARD)
     # Die Hard: Nakatomi Plaza (LithTech 2.5). Its game code is NOLF's, reworked, so it builds through LT2Compat
     # and NOLF's support libraries, each added here unless another game already has
@@ -314,6 +339,8 @@ lt_game_output(Shogo      SHOGO_ClientShellDLL SHOGO_ClientRes SHOGO_ObjectDLL S
 
 lt_game_output(Blood2     BLOOD2_ClientShellDLL BLOOD2_ClientRes BLOOD2_ObjectDLL)
 lt_game_output(Blood2NM   BLOOD2NM_ClientShellDLL BLOOD2NM_ClientRes BLOOD2NM_ObjectDLL)
+
+lt_game_output(NOLF       NOLF_ClientShellDLL NOLF_ClientRes NOLF_ObjectDLL NOLF_ServerRes)
 
 lt_game_output(DieHard    DIEHARD_ClientRes DIEHARD_ServerRes DIEHARD_ObjectDLL)
 

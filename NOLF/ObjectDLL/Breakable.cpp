@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Breakable.h"
 #include "Trigger.h"
 #include "ClientServerShared.h"
@@ -424,7 +424,7 @@ void Breakable::StartBreak(HOBJECT hObj)
         LTVector vPos;
         g_pLTServer->GetObjectPos(m_hObject, &vPos);
 
-        char* pSnd = g_pLTServer->GetStringData(m_hstrBreakSound);
+        const char* pSnd = g_pLTServer->GetStringData(m_hstrBreakSound);
 
 		if (pSnd)
 		{
@@ -624,7 +624,7 @@ void Breakable::UpdateFalling()
 
     g_pLTServer->TeleportObject(m_hObject, &vPos);
 
-	if (vPos.Equals(m_vFinalPos, 10.0f))
+	if (LT2Compat_VecEquals(vPos, m_vFinalPos, 10.0f))
 	{
         bDone = LTTRUE;
 	}
@@ -658,7 +658,7 @@ void Breakable::UpdateFalling()
                 LTVector vPos;
                 g_pLTServer->GetObjectPos(m_hObject, &vPos);
 
-                char* pSnd = g_pLTServer->GetStringData(m_hstrImpactSound);
+                const char* pSnd = g_pLTServer->GetStringData(m_hstrImpactSound);
 
 				if (pSnd)
 				{
@@ -912,7 +912,7 @@ void Breakable::TriggerMsg(HOBJECT hSender, const char* szMsg)
 
 void Breakable::CacheFiles()
 {
-    char* pFile = LTNULL;
+    const char* pFile = LTNULL;
 	if (m_hstrBreakSound)
 	{
         pFile = g_pLTServer->GetStringData(m_hstrBreakSound);

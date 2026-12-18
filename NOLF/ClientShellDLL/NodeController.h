@@ -185,7 +185,7 @@ class CNodeController
 		void	RemoveNodeControl(int iNodeControl);
 
 		// Node control callback methods
-        static void NodeControlFn(HOBJECT hObj, HMODELNODE hNode, LTMatrix *pGlobalMat, void *pUserData);
+        static void NodeControlFn(const NodeControlData& Data, void *pUserData);
         void        HandleNodeControl(HOBJECT hObj, HMODELNODE hNode, LTMatrix *pGlobalMat);
 
 	protected : // Protected member variables

@@ -8,14 +8,22 @@
 //
 //----------------------------------------------------------
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "iltclient.h"
 
+// SDL_GetModState answers both of GetKeyState's questions: shift held, and Caps Lock and Num Lock toggled on
 char VKToASCII (int nKey)
 {
+#ifdef _WIN32
     LTBOOL bShiftDown = !!(GetKeyState (VK_SHIFT) & 0x8000);
     LTBOOL bCapsLockOn = !!(GetKeyState (VK_CAPITAL) & 0x01);
     LTBOOL bNumLockOn = !!(GetKeyState (VK_NUMLOCK) & 0x01);
+#else
+    SDL_Keymod nMods = SDL_GetModState();
+    LTBOOL bShiftDown = !!(nMods & KMOD_SHIFT);
+    LTBOOL bCapsLockOn = !!(nMods & KMOD_CAPS);
+    LTBOOL bNumLockOn = !!(nMods & KMOD_NUM);
+#endif
     LTBOOL bUpperCase = (bCapsLockOn && !bShiftDown) || (!bCapsLockOn && bShiftDown);
 
 	if (nKey >= 'A' && nKey <= 'Z' && !bUpperCase)

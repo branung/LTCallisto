@@ -2,9 +2,9 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "MessageBoxCtrl.h"
-#include "vkdefs.h"
+#include "VKDefs.h"
 
 #define MB_EDGESPACE	20	// The space between the side edges of the message box and the text
 #define MB_NOSELECT	-1
@@ -45,7 +45,7 @@ CMessageBoxCtrl::~CMessageBoxCtrl()
 // pFont		   - Font which is used to display text in the message box.
 // hText		   - Text to be displayed in the message box
 // pCommandHandler - Command handler which recieves a message when a key (call AddKey first) is pressed
-LTBOOL CMessageBoxCtrl::Create(ILTClient *pClientDE, char *lpszBackground, CLTGUIFont *pFont,
+LTBOOL CMessageBoxCtrl::Create(CLTClient *pClientDE, char *lpszBackground, CLTGUIFont *pFont,
                                HSTRING hText, CLTGUICommandHandler *pCommandHandler)
 {
 	//Sanity check...
@@ -67,7 +67,7 @@ LTBOOL CMessageBoxCtrl::Create(ILTClient *pClientDE, char *lpszBackground, CLTGU
 // pFont		   - Font which is used to display text in the message box.
 // hText		   - Text to be displayed in the message box
 // pCommandHandler - Command handler which recieves a message when a key (call AddKey first) is pressed
-LTBOOL CMessageBoxCtrl::Create(ILTClient *pClientDE, HSURFACE hBack, CLTGUIFont *pFont,
+LTBOOL CMessageBoxCtrl::Create(CLTClient *pClientDE, HSURFACE hBack, CLTGUIFont *pFont,
                                HSTRING hText, CLTGUICommandHandler *pCommandHandler)
 {
 	//Sanity check...

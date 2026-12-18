@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SearchLight.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
@@ -238,7 +238,7 @@ uint32 SearchLight::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGER
             ILTCommon* pCommon = g_pLTServer->Common();
 			if (!pCommon) return 0;
 
-			const char *szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char *szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			// ConParse does not destroy szMsg, so this is safe
 			ConParse parse;
@@ -755,7 +755,7 @@ void SearchLight::SetState(State eNewState)
 
 void SearchLight::Save(HMESSAGEWRITE hWrite)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	m_SearchTimer.Save(hWrite);
@@ -790,7 +790,7 @@ void SearchLight::Save(HMESSAGEWRITE hWrite)
 
 void SearchLight::Load(HMESSAGEREAD hRead)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
 	m_SearchTimer.Load(hRead);

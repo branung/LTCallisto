@@ -11,9 +11,9 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PickupItem.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
 #include "ClientServerShared.h"
@@ -671,7 +671,7 @@ void PickupItem::CacheFiles()
 {
 	if (m_hstrSoundFile)
 	{
-        char* pFile = g_pLTServer->GetStringData(m_hstrSoundFile);
+        const char* pFile = g_pLTServer->GetStringData(m_hstrSoundFile);
 		if (pFile && pFile[0])
 		{
             g_pLTServer->CacheFile(FT_SOUND, pFile);
@@ -680,7 +680,7 @@ void PickupItem::CacheFiles()
 
 	if (m_hstrRespawnSoundFile)
 	{
-        char* pFile = g_pLTServer->GetStringData(m_hstrRespawnSoundFile);
+        const char* pFile = g_pLTServer->GetStringData(m_hstrRespawnSoundFile);
 		if (pFile && pFile[0])
 		{
             g_pLTServer->CacheFile(FT_SOUND, pFile);

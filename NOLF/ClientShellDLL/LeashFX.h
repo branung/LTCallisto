@@ -70,7 +70,7 @@ class CLeashFX : public CBasePolyDrawFX
         virtual LTBOOL Init(HLOCALOBJ hServObj, HMESSAGEREAD hRead);
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
         virtual LTBOOL Update();
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
 
 	protected :
 

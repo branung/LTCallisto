@@ -10,13 +10,13 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include <stdlib.h>
 #include "ClientUtilities.h"
 #include "GameClientShell.h"
 #include "ClientRes.h"
 #include "VarTrack.h"
-#include "VKdefs.h"
+#include "VKDefs.h"
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -120,7 +120,7 @@ HSURFACE CropSurface ( HSURFACE hSurf, HLTCOLOR hBorderColor )
 
     if (!hSurf) return LTNULL;
 
-    ILTClient* pClientDE = g_pGameClientShell->GetClientDE();
+    CLTClient* pClientDE = g_pLTClient;   // What CGameClientShell::GetClientDE returned
 	if (!pClientDE) return hSurf;
 
     uint32 nWidth, nHeight;
@@ -202,7 +202,7 @@ void GetConsoleString(char* sKey, char* sDest, char* sDefault)
         HCONSOLEVAR hVar = g_pLTClient->GetConsoleVar(sKey);
 		if (hVar)
 		{
-            char* sValue = g_pLTClient->GetVarValueString(hVar);
+            const char* sValue = g_pLTClient->GetVarValueString(hVar);
 			if (sValue)
 			{
 				strcpy(sDest, sValue);

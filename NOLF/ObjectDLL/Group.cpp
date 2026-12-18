@@ -10,11 +10,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Group.h"
 #include "iltmessage.h"
-#include "commonutilities.h"
-#include "serverutilities.h"
+#include "CommonUtilities.h"
+#include "ServerUtilities.h"
 #include "ObjectMsgs.h"
 
 BEGIN_CLASS(Group)
@@ -68,7 +68,7 @@ BEGIN_CLASS(Group)
 	ADD_STRINGPROP_FLAG(Object48, "", PF_OBJECTLINK)
 	ADD_STRINGPROP_FLAG(Object49, "", PF_OBJECTLINK)
 	ADD_STRINGPROP_FLAG(Object50, "", PF_OBJECTLINK)
-END_CLASS_DEFAULT(Group, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(Group, LT2BaseClass, NULL, NULL)
 
 
 // ----------------------------------------------------------------------- //
@@ -114,7 +114,7 @@ Group::~Group()
 //
 // ----------------------------------------------------------------------- //
 
-DWORD Group::EngineMessageFn(DWORD messageID, void *pData, LTFLOAT fData)
+uint32 Group::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 {
 	switch(messageID)
 	{
@@ -138,18 +138,18 @@ DWORD Group::EngineMessageFn(DWORD messageID, void *pData, LTFLOAT fData)
 
 		case MID_LOADOBJECT:
 		{
-			Load((HMESSAGEREAD)pData, (DWORD)fData);
+			Load((HMESSAGEREAD)pData, (uint32)fData);
 		}
 		break;
 
 		case MID_SAVEOBJECT:
 		{
-			Save((HMESSAGEWRITE)pData, (DWORD)fData);
+			Save((HMESSAGEWRITE)pData, (uint32)fData);
 		}
 		break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 
@@ -161,19 +161,19 @@ DWORD Group::EngineMessageFn(DWORD messageID, void *pData, LTFLOAT fData)
 //
 // ----------------------------------------------------------------------- //
 
-DWORD Group::ObjectMessageFn(HOBJECT hSender, DWORD messageID, HMESSAGEREAD hRead)
+uint32 Group::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hRead)
 {
 	switch (messageID)
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleTrigger(hSender, szMsg);
 		}
 		break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 // ----------------------------------------------------------------------- //
@@ -210,7 +210,7 @@ void Group::PreCreate(ObjectCreateStruct *pStruct)
 //
 // ----------------------------------------------------------------------- //
 
-void Group::Load(HMESSAGEREAD hRead, DWORD dwSaveFlags)
+void Group::Load(HMESSAGEREAD hRead, uint32 dwSaveFlags)
 {
 	if (!hRead) return;
 
@@ -228,7 +228,7 @@ void Group::Load(HMESSAGEREAD hRead, DWORD dwSaveFlags)
 //
 // ----------------------------------------------------------------------- //
 
-void Group::Save(HMESSAGEWRITE hWrite, DWORD dwSaveFlags)
+void Group::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 {
 	if (!hWrite) return;
 
@@ -250,7 +250,7 @@ void Group::HandleTrigger(HOBJECT hSender, const char *szMsg)
 {
 	if (!szMsg || !szMsg[0]) return;
 
-	char* pName;
+	const char* pName;
 	for (int i=0; i < MAX_GROUP_TARGETS; i++)
 	{
 		if (m_hstrObjectNames[i])

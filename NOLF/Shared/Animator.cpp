@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Animator.h"
 
 // ----------------------------------------------------------------------- //
@@ -59,7 +59,7 @@ CAnimator::~CAnimator()
 //
 // ----------------------------------------------------------------------- //
 
-void CAnimator::Init(ILTCSBase *pInterface, HOBJECT hObject)
+void CAnimator::Init(CLTCSBase *pInterface, HOBJECT hObject)
 {
 	_ASSERT(hObject);
 

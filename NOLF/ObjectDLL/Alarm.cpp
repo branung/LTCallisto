@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Alarm.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
@@ -200,7 +200,7 @@ uint32 Alarm::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hR
 	{
 		case MID_TRIGGER:
 		{
-            const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+            const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			if ( szMsg && !_stricmp(szMsg, s_szActivate) )
 			{
@@ -282,7 +282,7 @@ LTBOOL Alarm::InitialUpdate()
 
 void Alarm::Save(HMESSAGEWRITE hWrite)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
     SAVE_DWORD(m_eState);
@@ -303,7 +303,7 @@ void Alarm::Save(HMESSAGEWRITE hWrite)
 
 void Alarm::Load(HMESSAGEREAD hRead)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
     LOAD_DWORD_CAST(m_eState, State);
@@ -324,6 +324,6 @@ void Alarm::Load(HMESSAGEREAD hRead)
 
 void Alarm::CacheFiles()
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 }

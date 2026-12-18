@@ -59,7 +59,7 @@ class AI_Shark : public CAIAnimal, public CSteerable
 
 		// Handlers
 
-        LTBOOL HandleCommand(char** pTokens, int nArgs);
+        LTBOOL HandleCommand(const char** pTokens, int nArgs);
 
 		// State methods
 

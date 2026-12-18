@@ -14,11 +14,11 @@
 #define __GROUP_H__
 
 #include "ltengineobjects.h"
-#include "commonutilities.h"
+#include "CommonUtilities.h"
 
 #define MAX_GROUP_TARGETS	50
 
-class Group : public BaseClass
+class Group : public LT2BaseClass
 {
 	public:
 

@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "GameButeMgr.h"
 
 #define BUTE_DEBUG_LEVEL		5
@@ -61,7 +61,7 @@ void GBM_DisplayError(const char* szMsg)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CGameButeMgr::Parse(ILTCSBase *pInterface, const char* sButeFile)
+LTBOOL CGameButeMgr::Parse(CLTCSBase *pInterface, const char* sButeFile)
 {
 	// Sanity checks...
 

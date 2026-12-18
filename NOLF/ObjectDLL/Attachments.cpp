@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "iltserver.h"
 #include "Attachments.h"
 #include "ServerUtilities.h"
@@ -10,7 +10,7 @@
 #include "iltmodel.h"
 #include "ilttransform.h"
 #include "HHWeaponModel.h"
-#include "prop.h"
+#include "Prop.h"
 #include "Spawner.h"
 #include "Body.h"
 #include "WeaponItems.h"
@@ -128,7 +128,7 @@ void CAttachment::Destroy(CAttachment* pAttachment)
 //
 // ----------------------------------------------------------------------- //
 
-CAttachments::CAttachments() : IAggregate()
+CAttachments::CAttachments() : LT2Aggregate()
 {
     m_hObject = LTNULL;
 
@@ -208,7 +208,7 @@ uint32 CAttachments::EngineMessageFn(LPBASECLASS pObject, uint32 messageID, void
 		break;
 	}
 
-    return IAggregate::EngineMessageFn(pObject, messageID, pData, fData);
+    return LT2Aggregate::EngineMessageFn(pObject, messageID, pData, fData);
 }
 
 
@@ -238,7 +238,7 @@ uint32 CAttachments::ObjectMessageFn(LPBASECLASS pObject, HOBJECT hSender, uint3
 		m_apAttachmentPositions[iAttachmentPosition]->ObjectMessageFn(pObject, hSender, messageID, hRead);
 	}}
 
-    return IAggregate::ObjectMessageFn(pObject, hSender, messageID, hRead);
+    return LT2Aggregate::ObjectMessageFn(pObject, hSender, messageID, hRead);
 }
 
 
@@ -250,7 +250,7 @@ uint32 CAttachments::ObjectMessageFn(LPBASECLASS pObject, HOBJECT hSender, uint3
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CAttachments::ReadProp(BaseClass *pObject, ObjectCreateStruct *pStruct)
+LTBOOL CAttachments::ReadProp(LPBASECLASS pObject, ObjectCreateStruct *pStruct)
 {
 	_ASSERT(pObject && pStruct);
 	if (!pObject || !pStruct) return LTFALSE;
@@ -359,7 +359,7 @@ void CAttachments::CreateAttachment(CAttachmentPosition *pAttachmentPosition)
 	if ( pAttachmentPosition->HasAttachment() ) return;
 	if ( !pAttachmentPosition->HasAttachmentName() ) return;
 
-    char *szAttachmentName = g_pLTServer->GetStringData(pAttachmentPosition->GetAttachmentName());
+    const char *szAttachmentName = g_pLTServer->GetStringData(pAttachmentPosition->GetAttachmentName());
 
     if ( !_stricmp(c_szNoAttachment, szAttachmentName) ) return;
 
@@ -466,7 +466,7 @@ void CAttachments::CreateWeaponAttachment(CAttachmentPosition *pAttachmentPositi
 
 	HATTACHMENT hAttachment;
     LTRESULT dRes = g_pLTServer->CreateAttachment(m_hObject, pModel->m_hObject, (char*)pAttachmentPosition->GetName(),
-												 &LTVector(0,0,0), &LTRotation(0,0,0,1), &hAttachment);
+												 LT2_TEMP(LTVector(0,0,0)), LT2_TEMP(LTRotation(0,0,0,1)), &hAttachment);
 
 	((CAttachmentWeapon*)pAttachment)->Init(m_hObject, pModel->m_hObject, -1, nWeaponID, nAmmoID);
 
@@ -519,7 +519,7 @@ void CAttachments::CreateObjectAttachment(CAttachmentPosition *pAttachmentPositi
 
 	HATTACHMENT hAttachment;
     LTRESULT dRes = g_pLTServer->CreateAttachment(m_hObject, pModel->m_hObject, (char*)pAttachmentPosition->GetName(),
-											   &LTVector(0,0,0), &LTRotation(0,0,0,1), &hAttachment);
+											   LT2_TEMP(LTVector(0,0,0)), LT2_TEMP(LTRotation(0,0,0,1)), &hAttachment);
 
 	CAttachment* pAttachment = CAttachment::Create(ATTACHMENT_TYPE_OBJECT);
 	pAttachment->Init(m_hObject, pModel->m_hObject, nAttachmentID);
@@ -580,7 +580,7 @@ void CAttachments::CreatePropAttachment(CAttachmentPosition *pAttachmentPosition
 
 	HATTACHMENT hAttachment;
     LTRESULT dRes = g_pLTServer->CreateAttachment(m_hObject, pModel->m_hObject, (char*)pAttachmentPosition->GetName(),
-											   &LTVector(0,0,0), &rRot, &hAttachment);
+											   LT2_TEMP(LTVector(0,0,0)), &rRot, &hAttachment);
 
 	pAttachment->Init(m_hObject, pModel->m_hObject, nAttachmentID);
 	pAttachmentPosition->SetAttachment(pAttachment);
@@ -625,7 +625,7 @@ void CAttachments::ReInit(HOBJECT hNewObj)
 				// Attach the model to us...
 
                 g_pLTServer->CreateAttachment(m_hObject, hModel, (char*)pCurPos->GetName(),
-					&LTVector(0,0,0), &LTRotation(0,0,0,1), &hAttachment);
+					LT2_TEMP(LTVector(0,0,0)), LT2_TEMP(LTRotation(0,0,0,1)), &hAttachment);
 
 				// Re-init to set m_hObject...
 
@@ -711,7 +711,7 @@ int CAttachments::EnumerateProps(Prop** apProps, CAttachmentPosition** apAttachm
 //
 // ----------------------------------------------------------------------- //
 
-int CAttachments::EnumerateObjects(BaseClass** apObjects, CAttachmentPosition** apAttachmentPositions, int cMaxObjects)
+int CAttachments::EnumerateObjects(LPBASECLASS* apObjects, CAttachmentPosition** apAttachmentPositions, int cMaxObjects)
 {
 	int cObjects = 0;
 
@@ -721,7 +721,7 @@ int CAttachments::EnumerateObjects(BaseClass** apObjects, CAttachmentPosition** 
 		if ( pAttachment && (pAttachment->GetType() == ATTACHMENT_TYPE_OBJECT) )
 		{
 			CAttachmentObject* pAttachmentObject = (CAttachmentObject*)pAttachment;
-            BaseClass* pObject = g_pLTServer->HandleToObject(pAttachmentObject->GetModel());
+            LPBASECLASS pObject = g_pLTServer->HandleToObject(pAttachmentObject->GetModel());
 
 			apAttachmentPositions[cObjects] = m_apAttachmentPositions[iAttachmentPosition];
 			apObjects[cObjects] = pObject;
@@ -894,7 +894,7 @@ void CAttachments::Update()
             g_pLTServer->SetObjectRotation(hModel, &rRotModel);
 
             LTRESULT dRes = g_pLTServer->CreateAttachment(m_hObject, hModel, (char*)pAttachmentPosition->GetName(),
-													   &LTVector(0,0,0), &rRotModel, &hAttachment);
+													   LT2_TEMP(LTVector(0,0,0)), &rRotModel, &hAttachment);
 		}
 	}}
 */}
@@ -961,7 +961,7 @@ void CAttachments::HandleDeath()
 
 void CAttachments::HandleTrigger(LPBASECLASS pObject, HOBJECT hSender, HMESSAGEREAD hRead)
 {
-	const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+	const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 }
 
 
@@ -1319,8 +1319,10 @@ LTBOOL CAttachmentProp::HandleProjectileImpact(CProjectile* pProjectile, CAttach
 
 void CAttachmentProp::CreateSpawnString(char* szSpawn)
 {
+	// (const char*), because these return a CString by value and %s wants a char*
 	sprintf(szSpawn, "Prop Filename %s; Skin %s; Gravity 0",
-		g_pAttachButeMgr->GetAttachmentModel(m_nAttachmentID), g_pAttachButeMgr->GetAttachmentSkin(m_nAttachmentID));
+		(const char*)g_pAttachButeMgr->GetAttachmentModel(m_nAttachmentID),
+		(const char*)g_pAttachButeMgr->GetAttachmentSkin(m_nAttachmentID));
 }
 
 // ----------------------------------------------------------------------- //
@@ -1383,8 +1385,10 @@ LTBOOL CAttachmentObject::HandleProjectileImpact(CProjectile* pProjectile, CAtta
 
 void CAttachmentObject::CreateSpawnString(char* szSpawn)
 {
+	// (const char*), because these return a CString by value and %s wants a char*
 	sprintf(szSpawn, "Prop Filename %s; Skin %s; Gravity 0",
-		g_pAttachButeMgr->GetAttachmentModel(m_nAttachmentID), g_pAttachButeMgr->GetAttachmentSkin(m_nAttachmentID));
+		(const char*)g_pAttachButeMgr->GetAttachmentModel(m_nAttachmentID),
+		(const char*)g_pAttachButeMgr->GetAttachmentSkin(m_nAttachmentID));
 }
 
 // ----------------------------------------------------------------------- //
@@ -1647,7 +1651,7 @@ LTRESULT CAttachmentsPlugin::PreHook_EditStringList(const char* szRezPath, const
 		char szFile[256];
 		sprintf(szFile, "%s\\Attributes\\Attachments.txt", szRezPath);
 		sm_AttachButeMgr.SetInRezFile(LTFALSE);
-        sm_AttachButeMgr.Init(g_pLTServer, szFile);
+        sm_AttachButeMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
 		sm_bInitted = LTTRUE;
 		sm_WeaponMgrPlugin.PreHook_EditStringList(szRezPath, szPropName, aszStrings, pcStrings, cMaxStrings, cMaxStringLength);
 

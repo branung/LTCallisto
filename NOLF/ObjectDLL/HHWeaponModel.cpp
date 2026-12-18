@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "HHWeaponModel.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
@@ -20,13 +20,13 @@
 #include <stdio.h>
 
 extern char g_tokenSpace[];
-extern char *g_pTokens[];
-extern char *g_pCommandPos;
+extern const char *g_pTokens[];
+extern const char *g_pCommandPos;
 
 #define HHW_SOUND_KEY_RADIUS	1000.0f
 
 BEGIN_CLASS(CHHWeaponModel)
-END_CLASS_DEFAULT_FLAGS(CHHWeaponModel, BaseClass, NULL, NULL, CF_HIDDEN)
+END_CLASS_DEFAULT_FLAGS(CHHWeaponModel, LT2BaseClass, NULL, NULL, CF_HIDDEN)
 
 // ----------------------------------------------------------------------- //
 //
@@ -36,7 +36,7 @@ END_CLASS_DEFAULT_FLAGS(CHHWeaponModel, BaseClass, NULL, NULL, CF_HIDDEN)
 //
 // ----------------------------------------------------------------------- //
 
-CHHWeaponModel::CHHWeaponModel() : BaseClass(OT_MODEL)
+CHHWeaponModel::CHHWeaponModel() : LT2BaseClass(OT_MODEL)
 {
     m_pParent           = LTNULL;
     m_hParentObject     = LTNULL;
@@ -107,7 +107,7 @@ uint32 CHHWeaponModel::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fD
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 
@@ -204,7 +204,7 @@ void CHHWeaponModel::StringKey(ArgList* pArgList)
 {
 	if (!m_pParent || !pArgList || !pArgList->argv || pArgList->argc == 0) return;
 
-	char* pKey = pArgList->argv[0];
+	const char* pKey = pArgList->argv[0];
 	if (!pKey) return;
 
 	if (stricmp(pKey, WEAPON_KEY_FIRE) == 0)

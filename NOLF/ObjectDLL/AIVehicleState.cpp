@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIVehicle.h"
 #include "AIVehicleState.h"
 #include "AIVehicleStrategy.h"
@@ -357,7 +357,7 @@ void CAIHelicopterStateGoto::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHelicopterStateGoto::Save(HMESSAGEREAD hWrite)
+void CAIHelicopterStateGoto::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHelicopterState::Save(hWrite);
 
@@ -457,7 +457,7 @@ void CAIHelicopterStateAttack::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIHelicopterStateAttack::Save(HMESSAGEREAD hWrite)
+void CAIHelicopterStateAttack::Save(HMESSAGEWRITE hWrite)
 {
 	CAIHelicopterState::Save(hWrite);
 
@@ -509,7 +509,7 @@ void CAIHelicopterStateAttack::HandleModelString(ArgList* pArgList)
 {
 	if ( !pArgList || !pArgList->argv || pArgList->argc <= 1 ) return;
 
-	char* szKey = pArgList->argv[0];
+	const char* szKey = pArgList->argv[0];
 	if ( !szKey ) return;
 
 	if ( !_stricmp(szKey, c_szKeyFireWeapon) )
@@ -540,7 +540,7 @@ void CAIHelicopterStateAttack::HandleModelString(ArgList* pArgList)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CAIHelicopterStateAttack::HandleCommand(char** pTokens, int nArgs)
+LTBOOL CAIHelicopterStateAttack::HandleCommand(const char** pTokens, int nArgs)
 {
 	_ASSERT(pTokens && (nArgs >= 1));
     if (!pTokens || nArgs < 1) return LTFALSE;

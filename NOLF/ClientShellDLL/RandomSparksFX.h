@@ -52,7 +52,7 @@ class CRandomSparksFX : public CBaseParticleSystemFX
 			m_vMaxVelAdjust.Init(1, 1, 1);
 		}
 
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
         virtual LTBOOL Update();
 

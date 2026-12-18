@@ -10,14 +10,14 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
-#include "door.h"
+#include "Stdafx.h"
+#include "Door.h"
 #include "Trigger.h"
 #include "ClientServerShared.h"
 #include "ServerUtilities.h"
 #include "ObjectMsgs.h"
 #include "keyframer_light.h"
-#include "hingeddoor.h"
+#include "HingedDoor.h"
 #include "CommandMgr.h"
 
 // Defines....
@@ -166,7 +166,7 @@ LTRESULT CDoorPlugin::PreHook_Light(
 	HPREOBJECT hShadowLight;
 	ConParse cParse;
 	KLProps theProps;
-	DWORD iStep;
+	uint32 iStep;
 	float fPercent;
     uint32 iDoorLight;
 	PreLightAnimFrameInfo *pFrame;
@@ -746,7 +746,7 @@ void Door::TriggerHandler(LTBOOL bTriggerLink)
 
 			if (m_hstrLockedCmd)
 			{
-				char* pCmd = g_pLTServer->GetStringData(m_hstrLockedCmd);
+				const char* pCmd = g_pLTServer->GetStringData(m_hstrLockedCmd);
 
 				if (pCmd && g_pCmdMgr->IsValidCmd(pCmd))
 				{
@@ -884,7 +884,7 @@ void Door::TriggerClose()
 //
 // --------------------------------------------------------------------------- //
 
-void Door::HandleAttach(char* pObjName)
+void Door::HandleAttach(const char * pObjName)
 {
 	// See if we're attaching to a specific object...
 
@@ -1142,7 +1142,7 @@ void Door::FirstUpdate()
 
 	if (!m_hstrAttachments) return;
 
-    char* pAttachmentNames = g_pLTServer->GetStringData(m_hstrAttachments);
+    const char* pAttachmentNames = g_pLTServer->GetStringData(m_hstrAttachments);
 	if (!pAttachmentNames) return;
 
     ILTCommon* pCommon = g_pLTServer->Common();
@@ -1252,7 +1252,7 @@ void Door::SetOpen(LTBOOL bInitialize)
 
 		if (m_hstrOpenCmd)
 		{
-            char* pCmd = g_pLTServer->GetStringData(m_hstrOpenCmd);
+            const char* pCmd = g_pLTServer->GetStringData(m_hstrOpenCmd);
 
 			if (pCmd && g_pCmdMgr->IsValidCmd(pCmd))
 			{
@@ -1342,7 +1342,7 @@ void Door::SetOpening()
 
 	if (m_hstrPortalName)
 	{
-        char* pName = g_pLTServer->GetStringData(m_hstrPortalName);
+        const char* pName = g_pLTServer->GetStringData(m_hstrPortalName);
 		if (pName)
 		{
             uint32 dwFlags = 0;
@@ -1515,7 +1515,7 @@ void Door::SetClosed(LTBOOL bInitialize)
 
 		if (m_hstrCloseCmd)
 		{
-            char* pCmd = g_pLTServer->GetStringData(m_hstrCloseCmd);
+            const char* pCmd = g_pLTServer->GetStringData(m_hstrCloseCmd);
 
 			if (pCmd && g_pCmdMgr->IsValidCmd(pCmd))
 			{
@@ -1537,7 +1537,7 @@ void Door::SetClosed(LTBOOL bInitialize)
 
 	if (m_hstrPortalName)
 	{
-        char* pName = g_pLTServer->GetStringData(m_hstrPortalName);
+        const char* pName = g_pLTServer->GetStringData(m_hstrPortalName);
 		if (pName)
 		{
             uint32 dwFlags = 0;
@@ -1944,7 +1944,7 @@ void Door::TriggerMsg(HOBJECT hSender, const char* szMsg)
 			}
 			else if (_stricmp(parse.m_Args[0], g_szAttach) == 0)
 			{
-                char* pObjName = parse.m_nArgs > 1 ? parse.m_Args[1] : LTNULL;
+                const char* pObjName = parse.m_nArgs > 1 ? parse.m_Args[1] : LTNULL;
 				HandleAttach(pObjName);
 			}
 			else if (_stricmp(parse.m_Args[0], g_szDetach) == 0)
@@ -1977,7 +1977,7 @@ uint32 Door::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hRe
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMsg);
 		}
 		break;
@@ -2000,7 +2000,7 @@ void Door::StartSound(HSTRING hstrSoundName, LTBOOL bLoop)
 
 	if (!hstrSoundName) return;
 
-    char *pSoundName = g_pLTServer->GetStringData(hstrSoundName);
+    const char *pSoundName = g_pLTServer->GetStringData(hstrSoundName);
 	if (!pSoundName) return;
 
 
@@ -2011,7 +2011,7 @@ void Door::StartSound(HSTRING hstrSoundName, LTBOOL bLoop)
 
 
 	// Determine if we should use the sound position or not...
-    if (m_vSoundPos.Equals(LTVector(0, 0, 0)))
+    if (LT2Compat_VecEquals(m_vSoundPos, LTVector(0, 0, 0)))
     {
 		playSoundInfo.m_dwFlags |= PLAYSOUND_ATTACHED;
 	}
@@ -2240,7 +2240,7 @@ void Door::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 
 void Door::CacheFiles()
 {
-    char* pFile = LTNULL;
+    const char* pFile = LTNULL;
 	if (m_hstrOpenSound)
 	{
         pFile = g_pLTServer->GetStringData(m_hstrOpenSound);

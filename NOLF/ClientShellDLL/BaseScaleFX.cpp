@@ -10,12 +10,12 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "BaseScaleFX.h"
 #include "iltclient.h"
 #include "GameClientShell.h"
 #include "VarTrack.h"
-#include "winutil.h"
+#include "WinUtil.h"
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -77,7 +77,7 @@ LTBOOL CBaseScaleFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CBaseScaleFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CBaseScaleFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !m_pFilename) return LTFALSE;
 
@@ -179,7 +179,7 @@ LTBOOL CBaseScaleFX::CreateObject(ILTClient *pClientDE)
 		dwFlags &= ~FLAG2_CHROMAKEY;
 	}
 
-    g_pLTClient->Common()->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags);
+    g_pLTClient->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags);
 
 
 	// Enable/Disable fog as appropriate...
@@ -194,7 +194,7 @@ LTBOOL CBaseScaleFX::CreateObject(ILTClient *pClientDE)
 		dwFlags |= FLAG_FOGDISABLE;
 	}
 
-    g_pLTClient->Common()->SetObjectFlags(m_hObject, OFT_Flags, dwFlags);
+    g_pLTClient->SetObjectFlags(m_hObject, OFT_Flags, dwFlags);
 
 	return Reset();
 }

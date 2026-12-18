@@ -8,12 +8,12 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "SFXMsgIds.h"
 #include "NodeController.h"
 #include "iltmodel.h"
 #include "ilttransform.h"
-#include "CharacterFx.h"
+#include "CharacterFX.h"
 #include "SoundMgr.h"
 #include "VarTrack.h"
 
@@ -602,7 +602,7 @@ void CNodeController::UpdateHeadFollowObjControl(NCSTRUCT *pNodeControl)
 
 	// Get access to the controls...
     ILTMath *pMathLT = g_pLTClient->GetMathLT();
-    ILTModel *pModelLT = g_pLTClient->GetModelLT();
+    CLTModel *pModelLT = g_pLTClient->GetModelLT();
     ILTTransform *pTransformLT = g_pLTClient->GetTransformLT();
 
 	// Get the transform of the node we're controlling
@@ -740,7 +740,7 @@ void CNodeController::UpdateHeadFollowPosControl(NCSTRUCT *pNodeControl)
 
 	// Get access to the controls...
     ILTMath *pMathLT = g_pLTClient->GetMathLT();
-    ILTModel *pModelLT = g_pLTClient->GetModelLT();
+    CLTModel *pModelLT = g_pLTClient->GetModelLT();
     ILTTransform *pTransformLT = g_pLTClient->GetTransformLT();
 
 	// Get the transform of the node we're controlling
@@ -924,7 +924,7 @@ void CNodeController::HandleNodeControlRecoilMessage(HMESSAGEREAD hMessage)
 	// Get the position of the impact
 
 	NSTRUCT* pNode = &m_aNodes[eModelNode];
-    ILTModel* pModelLT = g_pLTClient->GetModelLT();
+    CLTModel* pModelLT = g_pLTClient->GetModelLT();
 	LTransform transform;
     pModelLT->GetNodeTransform(GetCFX()->GetServerObj(), pNode->hModelNode, transform, LTTRUE);
 
@@ -947,7 +947,7 @@ void CNodeController::HandleNodeControlRecoilMessage(HMESSAGEREAD hMessage)
 		NSTRUCT* pNode = &m_aNodes[eModelNodeCurrent];
 
 		LTransform transform;
-        ILTModel* pModelLT = g_pLTClient->GetModelLT();
+        CLTModel* pModelLT = g_pLTClient->GetModelLT();
 
 		// Get the transform of the node we're controlling
 
@@ -1397,13 +1397,14 @@ void CNodeController::RemoveNodeControl(int iNodeControl)
 //
 // ----------------------------------------------------------------------- //
 
-void CNodeController::NodeControlFn(HOBJECT hObj, HMODELNODE hNode, LTMatrix *pGlobalMat, void *pUserData)
+// Jupiter passes NodeControlData, whose m_pNodeTransform is LT2's pGlobalMat
+void CNodeController::NodeControlFn(const NodeControlData& Data, void *pUserData)
 {
 	CNodeController* pNC = (CNodeController*)pUserData;
 	_ASSERT(pNC);
 	if ( !pNC ) return;
 
-	pNC->HandleNodeControl(hObj, hNode, pGlobalMat);
+	pNC->HandleNodeControl(Data.m_hModel, Data.m_hNode, Data.m_pNodeTransform);
 }
 
 // ----------------------------------------------------------------------- //

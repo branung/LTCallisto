@@ -14,7 +14,7 @@
 #include "ltengineobjects.h"
 #include "ClientWeaponSFX.h"
 
-class CServerMark : public BaseClass
+class CServerMark : public LT2BaseClass
 {
 	public :
 

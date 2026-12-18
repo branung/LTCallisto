@@ -10,11 +10,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Scanner.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
-#include "gameservershell.h"
+#include "GameServerShell.h"
 #include "SoundMgr.h"
 #include "PlayerObj.h"
 #include "CharacterMgr.h"
@@ -58,7 +58,7 @@ END_CLASS_DEFAULT_FLAGS(CScanner, Prop, NULL, NULL, CF_HIDDEN)
 
 // Filter functions
 
-LTBOOL CScanner::DefaultFilterFn(HOBJECT hObj, void *pUserData)
+bool CScanner::DefaultFilterFn(HOBJECT hObj, void *pUserData)
 {
     if (!hObj || !g_pLTServer) return LTFALSE;
 
@@ -78,7 +78,7 @@ LTBOOL CScanner::DefaultFilterFn(HOBJECT hObj, void *pUserData)
 	return LiquidFilterFn(hObj, pUserData);
 }
 
-LTBOOL CScanner::BodyFilterFn(HOBJECT hObj, void *pUserData)
+bool CScanner::BodyFilterFn(HOBJECT hObj, void *pUserData)
 {
     if (!hObj || !g_pLTServer) return LTFALSE;
 
@@ -371,8 +371,8 @@ void CScanner::SetDestroyedModel()
 {
 	if (!m_hstrDestroyedFilename || !m_hstrDestroyedSkin) return;
 
-    char* szDestroyedFilename = g_pLTServer->GetStringData(m_hstrDestroyedFilename);
-    char* szDestroyedSkin     = g_pLTServer->GetStringData(m_hstrDestroyedSkin);
+    const char* szDestroyedFilename = g_pLTServer->GetStringData(m_hstrDestroyedFilename);
+    const char* szDestroyedSkin     = g_pLTServer->GetStringData(m_hstrDestroyedSkin);
 
     LTRESULT hResult = g_pLTServer->SetObjectFilenames(m_hObject, szDestroyedFilename, szDestroyedSkin);
     _ASSERT(hResult == LT_OK);
@@ -587,7 +587,7 @@ void CScanner::CacheFiles()
 {
 	if (m_hstrDestroyedFilename)
 	{
-        char* pFile = g_pLTServer->GetStringData(m_hstrDestroyedFilename);
+        const char* pFile = g_pLTServer->GetStringData(m_hstrDestroyedFilename);
 		if (pFile && pFile[0])
 		{
             g_pLTServer->CacheFile(FT_MODEL, pFile);
@@ -596,7 +596,7 @@ void CScanner::CacheFiles()
 
 	if (m_hstrDestroyedSkin)
 	{
-        char* pFile = g_pLTServer->GetStringData(m_hstrDestroyedSkin);
+        const char* pFile = g_pLTServer->GetStringData(m_hstrDestroyedSkin);
 		if (pFile && pFile[0])
 		{
             g_pLTServer->CacheFile(FT_TEXTURE, pFile);

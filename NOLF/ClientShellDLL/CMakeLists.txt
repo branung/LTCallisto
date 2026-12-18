@@ -1,26 +1,34 @@
-cmake_minimum_required (VERSION 2.8)
-project (ClientShellDLL)
+project(NOLF_ClientShellDLL)
 
-add_subdirectory(../../Engine/libs/MFCStub ${CMAKE_CURRENT_BINARY_DIR}/MFCStub)
-add_subdirectory(../../Engine/libs/stdlith ${CMAKE_CURRENT_BINARY_DIR}/stdlith)
-add_subdirectory(../../Engine/libs/ButeMgr ${CMAKE_CURRENT_BINARY_DIR}/ButeMgr)
-add_subdirectory(../../Engine/libs/CryptMgr ${CMAKE_CURRENT_BINARY_DIR}/CryptMgr)
-add_subdirectory(../../Engine/libs/lith ${CMAKE_CURRENT_BINARY_DIR}/lith)
-add_subdirectory(../../Engine/libs/RegMgr ${CMAKE_CURRENT_BINARY_DIR}/RegMgr)
-add_subdirectory(../../NOLF2/Libs/LTGUIMgr ${CMAKE_CURRENT_BINARY_DIR}/LTGUIMgr)
-#add_subdirectory(../Libs/ServerDir ${CMAKE_CURRENT_BINARY_DIR}/ServerDir)
+# NOLF's client shell. NOLF shipped no project file for it, so every source in the directory is listed.
+# It links LT2Compat's client half, which Stdafx.h selects through _CLIENTBUILD.
 
-add_library (ClientShellDLL SHARED
-	../Shared/Animator.cpp
-	../Shared/AssertMgr.cpp
-	../Shared/AttachButeMgr.cpp
-	../Shared/BareList.cpp
+find_package(SDL2 REQUIRED)
+
+# libs/ServerDir supplies Sync.h off Windows.
+# Its stdafx.h shares NOLF's include guard, so on Windows it would replace NOLF's Stdafx.h.
+# macOS adds it as a system directory, which is searched after NOLF's own.
+if(APPLE)
+	include_directories(AFTER SYSTEM ${CMAKE_CURRENT_SOURCE_DIR}/../../libs/ServerDir)
+elseif(NOT WIN32)
+	include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../libs/ServerDir)
+endif()
+
+if(NOT WIN32)
+	# LinSync.h needs dynres.h
+	include_directories(${CMAKE_SOURCE_DIR}/libs/DynRes)
+endif(NOT WIN32)
+
+add_library(${PROJECT_NAME} SHARED
+	BaseFolder.cpp
 	BaseLineSystemFX.cpp
 	BaseMenu.cpp
 	BaseParticleSystemFX.cpp
 	BasePolyDrawFX.cpp
 	BaseScaleFX.cpp
+	BaseSelectionFolder.cpp
 	BeamFX.cpp
+	BitmapCtrl.cpp
 	BodyFX.cpp
 	BulletTrailFX.cpp
 	CameraOffsetMgr.cpp
@@ -32,54 +40,109 @@ add_library (ClientShellDLL SHARED
 	ClientUtilities.cpp
 	ClientWeaponUtils.cpp
 	CMoveMgr.cpp
-	../Shared/CommonUtilities.cpp
-	../Shared/CRC32.cpp
 	Credits.cpp
+	CycleCtrl.cpp
 	DamageFXMgr.cpp
-	../Shared/DamageTypes.cpp
 	DeathFX.cpp
 	DebrisFX.cpp
-	../Shared/DebrisMgr.cpp
-	../Shared/DebugNew.cpp
 	DynamicLightFX.cpp
 	ExplosionFX.cpp
 	FireFX.cpp
 	FlashLight.cpp
-	../Shared/FXButeMgr.cpp
-	../Shared/FXStructs.cpp
-	../Shared/GameButeMgr.cpp
+	FolderAdvDisplay.cpp
+	FolderAudio.cpp
+	FolderAwards.cpp
+	FolderBriefing.cpp
+	FolderControls.cpp
+	FolderCrosshair.cpp
+	FolderCustomControls.cpp
+	FolderCustomLevel.cpp
+	FolderDifficulty.cpp
+	FolderDisplay.cpp
+	FolderEffects.cpp
+	FolderEscape.cpp
+	FolderFavoriteLevels.cpp
+	FolderGadgets.cpp
+	FolderGallery.cpp
+	FolderGame.cpp
+	FolderGear.cpp
+	FolderHost.cpp
+	FolderHostLevels.cpp
+	FolderHostOptions.cpp
+	FolderIntel.cpp
+	FolderInventory.cpp
+	FolderJoin.cpp
+	FolderJoinLAN.cpp
+	FolderJoystick.cpp
+	FolderKeyboard.cpp
+	FolderLoad.cpp
+	FolderMain.cpp
+	FolderMgr.cpp
+	FolderMission.cpp
+	FolderMods.cpp
+	FolderMouse.cpp
+	FolderMulti.cpp
+	FolderMultiBriefing.cpp
+	FolderMultiSummary.cpp
+	FolderNew.cpp
+	FolderObjectives.cpp
+	FolderOptions.cpp
+	FolderPerformance.cpp
+	FolderPlayer.cpp
+	FolderSave.cpp
+	FolderSingle.cpp
+	FolderStats.cpp
+	FolderSummary.cpp
+	FolderTexture.cpp
+	FolderViewInventory.cpp
+	FolderWeaponControls.cpp
+	FolderWeapons.cpp
 	GameClientShell.cpp
+	GameSettings.cpp
 	GibFX.cpp
 	GlobalClientMgr.cpp
-	../Shared/GlobalMgr.cpp
+	GroupCtrl.cpp
 	HeadBobMgr.cpp
 	IntelItemMgr.cpp
-	InterfaceMgr.cpp
 	InterfaceMeter.cpp
+	InterfaceMgr.cpp
+	InterfaceResMgr.cpp
+	InterfaceSurfMgr.cpp
 	InterfaceTimer.cpp
 	IpMgr.cpp
+	JoystickAxis.cpp
 	KeyFixes.cpp
+	KeyState.cpp
 	LaserBeam.cpp
 	LaserTriggerFX.cpp
+	LayoutMgr.cpp
 	LeashFX.cpp
 	LensFlareFX.cpp
 	LightFX.cpp
 	LightningFX.cpp
 	LightScaleMgr.cpp
 	LineSystemFX.cpp
+	ListCtrl.cpp
+	LoadingScreen.cpp
+	LTDecisionWnd.cpp
+	LTDialogueWnd.cpp
+	LTMaskedWnd.cpp
+	LTMenuWnd.cpp
+	LTMultiWnd.cpp
+	LTTextWnd.cpp
+	LtWnd.cpp
 	MarkSFX.cpp
 	MessageBox.cpp
 	MessageBoxCtrl.cpp
 	MessageMgr.cpp
 	MineFX.cpp
-	../Shared/MissionMgr.cpp
 	MissionText.cpp
-	../Shared/ModelButeMgr.cpp
+	MouseMgr.cpp
 	MultiplayerMenu.cpp
 	Music.cpp
 	MuzzleFlashFX.cpp
 	MuzzleFlashParticleFX.cpp
-	../Shared/NetDefs.cpp
+	NetInfo.cpp
 	NodeController.cpp
 	NodeLinesFX.cpp
 	ObjEditMgr.cpp
@@ -91,67 +154,136 @@ add_library (ClientShellDLL SHARED
 	ParticleTrailSegmentFX.cpp
 	PickupItemFX.cpp
 	PlayerCamera.cpp
+	PlayerData.cpp
 	PlayerSoundFX.cpp
 	PlayerStats.cpp
-	../Shared/PlayerSummary.cpp
 	PlayerVehicleFX.cpp
 	PolyDebrisFX.cpp
 	PolyGridFX.cpp
 	PolyLineFX.cpp
+	PopupText.cpp
 	ProjectileFX.cpp
+	PVFXMgr.cpp
 	RandomSparksFX.cpp
+	# ScatterFX.cpp is not built, because it is a NOLF2 source that nothing in NOLF uses
 	ScreenTintMgr.cpp
 	SearchLightFX.cpp
-	../Shared/ServerOptionMgr.cpp
 	SFXMgr.cpp
-	../Shared/SharedFXStructs.cpp
-	../Shared/SharedMission.cpp
 	ShellCasingFX.cpp
+	SliderCtrl.cpp
 	SmokeFX.cpp
-	../Shared/SoundFilterMgr.cpp
 	SoundFX.cpp
-	../Shared/SoundMgr.cpp
 	Sparam.cpp
 	SpecialFXList.cpp
 	sprinklesfx.cpp
-	../Shared/StdAfx.cpp
+	StaticTextCtrl.cpp
 	SteamFX.cpp
-	../Shared/SurfaceFunctions.cpp
-	../Shared/SurfaceMgr.cpp
-	../Shared/TeamMgr.cpp
-	../Shared/TemplateList.cpp
+	Subtitle.cpp
 	TracerFX.cpp
 	VehicleMgr.cpp
-	../Shared/VersionMgr.cpp
 	VideoFX.cpp
 	VKDefs.cpp
 	WeaponChooser.cpp
 	WeaponFX.cpp
-	../Shared/WeaponMgr.cpp
 	WeaponModel.cpp
 	WeatherFX.cpp
-	WinUtil.cpp)
-set_target_properties(ClientShellDLL 
-	PROPERTIES OUTPUT_NAME CShell)
-add_definitions (-D_CRT_SECURE_NO_WARNINGS -D_CLIENTBUILD)
-include_directories (../Shared 
-	../../Engine/sdk/inc
-	../../Engine/libs/MFCStub
-	../../Engine/libs/stdlith
-	../../Engine/libs/ButeMgr
-	../../Engine/libs/CryptMgr
-	../../Engine/libs/lith
-	../../Engine/libs/RegMgr
-	../../NOLF2/Libs/LTGUIMgr
-	#../Libs/ServerDir
-	../ClientRes)
-target_link_libraries(ClientShellDLL
-	MFCStub
-	Lib_StdLith
-	ButeMgr
-	CryptMgr
-	Lib_Lith
-	RegMgr
-	LTGUIMgr
-	#ServerDir
-	winmm.lib)
+	WinUtil.cpp
+	../Shared/MissionData.cpp
+	# GameAlloc.cpp supplies stdlith's allocator hooks
+	../Shared/GameAlloc.cpp
+	../Shared/Animator.cpp
+	../Shared/AssertMgr.cpp
+	../Shared/AttachButeMgr.cpp
+	../Shared/BareList.cpp
+	../Shared/CommonUtilities.cpp
+	../Shared/CRC32.cpp
+	../Shared/DamageTypes.cpp
+	../Shared/DebrisMgr.cpp
+	../Shared/DebugNew.cpp
+	../Shared/FXButeMgr.cpp
+	../Shared/FXStructs.cpp
+	../Shared/GameButeMgr.cpp
+	../Shared/GlobalMgr.cpp
+	../Shared/MissionMgr.cpp
+	../Shared/ModelButeMgr.cpp
+	../Shared/NetDefs.cpp
+	../Shared/PlayerSummary.cpp
+	../Shared/ServerOptionMgr.cpp
+	../Shared/SharedFXStructs.cpp
+	../Shared/SharedMission.cpp
+	../Shared/SoundFilterMgr.cpp
+	../Shared/SoundMgr.cpp
+	../Shared/Stdafx.cpp
+	../Shared/SurfaceFunctions.cpp
+	../Shared/SurfaceMgr.cpp
+	../Shared/TeamMgr.cpp
+	../Shared/TemplateList.cpp
+	../Shared/VersionMgr.cpp
+	../Shared/WeaponMgr.cpp
+
+	# The SDK sources every game module compiles for itself
+	../../sdk/inc/ltquatbase.cpp
+	../../sdk/inc/LTEulerAngles.cpp
+	# The module system that declare_interface and define_interface use
+	../../sdk/inc/iltbaseclass.cpp
+	../../sdk/inc/ltmodule.cpp)
+
+set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME CShell)
+
+# _REZFILE, as Object.dsp defines it, reads the attribute files from the mounted archives, where retail ships them
+target_compile_definitions(${PROJECT_NAME} PRIVATE _CLIENTBUILD _REZFILE)
+
+include_directories(./
+	../Shared
+	../ClientRes
+	../../sdk/inc
+	../../libs/MFCStub
+	../../libs/stdlith
+	../../libs/ButeMgr
+	../../libs/CryptMgr
+	../../libs/lith
+	../../libs/RegMgr
+	../../libs/LT2Compat
+	# LT2 headers for interfaces Jupiter lacks, after sdk/inc so a name Jupiter has is Jupiter's
+	../../libs/LT2Compat/lt2
+	# LT2's GUI headers. libs/LTGUIMgr is a different library with the same header names, so it stays off this path.
+	../../libs/LT2Compat/lithshared/ltguimgr
+	# GameSpy's client headers, for FolderJoin.h
+	../../libs/LT2Compat/lithshared/gamespy/gamespyclientmgr
+	${SDL2_INCLUDE_DIRS})
+
+# NOLF reuses for loop variables after the loop, as MSVC 6 allowed
+if(MSVC)
+	target_compile_options(${PROJECT_NAME} PRIVATE /Zc:forScope-)
+
+	# C4263 reports a method that no longer overrides, which the stub base class would otherwise hide
+	target_compile_options(${PROJECT_NAME} PRIVATE /w14263)
+endif()
+
+target_link_libraries(${PROJECT_NAME}
+	LIB_LTMem
+	LIB_ButeMgr
+	LIB_CryptMgr
+	LIB_Lith
+	LIB_MFCStub
+	LIB_RegMgr
+	LIB_StdLith
+		# Not LIB_LTGUIMgr, which could answer a missing LT2Compat body with an unrelated one
+	LIB_LT2CompatClient
+		# The GameSpy server browser, stubbed, with its include paths
+	LIB_GameSpyStub
+	${SDL2_LIBRARIES})
+
+# A redefined engine constant is an error, and drifted virtuals are reported
+if(MSVC)
+	target_compile_options(${PROJECT_NAME} PRIVATE /we4005)
+else()
+	target_compile_options(${PROJECT_NAME} PRIVATE -Woverloaded-virtual)
+endif()
+
+if(LINUX)
+	set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-fPIC")
+	target_link_options(${PROJECT_NAME} PRIVATE -Wl,--no-undefined)
+	# GNU unique symbols keep the module loaded until exit, when the static shell's destructor would reach a finished engine
+	target_compile_options(${PROJECT_NAME} PRIVATE $<$<CXX_COMPILER_ID:GNU>:-fno-gnu-unique>)
+endif(LINUX)

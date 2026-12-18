@@ -11,7 +11,7 @@
 #ifndef __RANDOM_SPAWNER_H__
 #define __RANDOM_SPAWNER_H__
 
-class RandomSpawner : public BaseClass
+class RandomSpawner : public LT2BaseClass
 {
 	public : // Public constants
 

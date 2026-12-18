@@ -10,14 +10,14 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "WeaponModel.h"
 #include "ClientUtilities.h"
 #include "GameClientShell.h"
 #include "ShellCasingFX.h"
 #include "SFXMsgIds.h"
 #include "GameSettings.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "WeaponFX.h"
 #include "ProjectileFX.h"
 #include "ClientServerShared.h"
@@ -226,7 +226,7 @@ LTBOOL CWeaponModel::Init()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CWeaponModel::Create(ILTClient* pClientDE, uint8 nWeaponId, uint8 nAmmoId,
+LTBOOL CWeaponModel::Create(CLTClient* pClientDE, uint8 nWeaponId, uint8 nAmmoId,
                            uint32 dwAmmo)
 {
     if (!pClientDE) return LTFALSE;
@@ -1630,7 +1630,7 @@ void CWeaponModel::OnModelKey(HLOCALOBJ hObj, ArgList* pArgList)
 	if (!hObj || (hObj != m_hObject) || !pArgList || !pArgList->argv || pArgList->argc == 0) return;
 	if (!m_pWeapon) return;
 
-	char* pKey = pArgList->argv[0];
+	const char* pKey = pArgList->argv[0];
 	if (!pKey) return;
 
 	if (stricmp(pKey, WEAPON_KEY_FIRE) == 0)
@@ -2299,7 +2299,7 @@ void CWeaponModel::SpecialShowPieces(LTBOOL bShow, LTBOOL bForce)
 			s_pPieceArray = s_pCodeDecPieces;
 		}
 
-        ILTModel* pModelLT = g_pLTClient->GetModelLT();
+        CLTModel* pModelLT = g_pLTClient->GetModelLT();
         HMODELPIECE hPiece = LTNULL;
 
 		for (int i=0; s_pPieceArray && s_pPieceArray[i]; i++)
@@ -3768,7 +3768,9 @@ void CWeaponModel::ChangeAmmo(uint8 nNewAmmoId, LTBOOL bForce)
 	// Make sure this is an ammo type our current weapon can use...
 
 	if (!m_pWeapon) return;
-	for (int i=0; i < m_pWeapon->nNumAmmoTypes; i++)
+	// i is read after the loop, so it is declared outside it
+	int i;
+	for (i=0; i < m_pWeapon->nNumAmmoTypes; i++)
 	{
 		if (nNewAmmoId == m_pWeapon->aAmmoTypes[i])
 		{

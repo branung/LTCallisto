@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "CharacterFX.h"
 #include "GameClientShell.h"
 #include "ParticleTrailFX.h"
@@ -91,7 +91,7 @@ LTBOOL CCharacterFX::Init(HLOCALOBJ hServObj, HMESSAGEREAD hMessage)
 	CHARCREATESTRUCT ch;
 
 	ch.hServerObj = hServObj;
-    ch.Read(g_pLTClient, hMessage);
+    ch.Read(LT2Compat_CSBase(g_pLTClient), hMessage);
 
 	if (fCycleTime < 0.1f)
 	{
@@ -193,7 +193,7 @@ CCharacterFX::~CCharacterFX()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CCharacterFX::CreateObject(ILTClient* pClientDE)
+LTBOOL CCharacterFX::CreateObject(CLTClient* pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !m_hServerObject) return LTFALSE;
 
@@ -1447,7 +1447,7 @@ void CCharacterFX::OnModelKey(HLOCALOBJ hObj, ArgList *pArgs)
 {
 	if (!hObj || !pArgs || !pArgs->argv || pArgs->argc == 0) return;
 
-	char* pKey = pArgs->argv[0];
+	const char* pKey = pArgs->argv[0];
 	if (!pKey) return;
 
 	if (g_vtModelKey.GetFloat() > 0.0f)
@@ -1552,7 +1552,7 @@ void CCharacterFX::DoFootStepKey(HLOCALOBJ hObj, LTBOOL bForceSound)
 	// If the object has Left/RightFoot sockets, use them to determine
 	// the location for the InteresectSegment...
 
-    ILTModel* pModelLT   = g_pLTClient->GetModelLT();
+    CLTModel* pModelLT   = g_pLTClient->GetModelLT();
 
     char* pSocketName = (char *)(m_bLeftFoot ? "LeftFoot" : "RightFoot");
 	HMODELSOCKET hSocket;
@@ -2210,7 +2210,7 @@ LTBOOL CCharacterFX::OnServerMessage(HMESSAGEREAD hMessage)
 		{
 			// Re-init our data...
 
-            m_cs.Read(g_pLTClient, hMessage);
+            m_cs.Read(LT2Compat_CSBase(g_pLTClient), hMessage);
 
 		    HLOCALOBJ hPlayerObj = g_pLTClient->GetClientObject();
 			if (m_cs.bIsPlayer && hPlayerObj == m_hServerObject)

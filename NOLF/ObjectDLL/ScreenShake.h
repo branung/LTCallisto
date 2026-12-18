@@ -13,7 +13,7 @@
 
 #include "ltengineobjects.h"
 
-class ScreenShake : public BaseClass
+class ScreenShake : public LT2BaseClass
 {
 	public :
 

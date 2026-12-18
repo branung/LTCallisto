@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "AIUtils.h"
 #include "AIHuman.h"
 #include "AISense.h"
@@ -224,7 +224,8 @@ void CAIHuman::HitSwitch(CAISense* pAISense, LTBOOL bIndividual)
 			CAINode* pAINode = g_pAINodeMgr->FindNearestUseObject(m_vPos, "Switch");
 			if ( !pAINode )
 			{
-				sprintf(s_szTrigger, "TARGET (%s);ATTACK %s", ::GetEnemyTargetName(pAISense));
+				// Formatted as the two sibling branches are, with both arguments
+				sprintf(s_szTrigger, "TARGET (%s);ATTACK FIRSTSOUND=%s", ::GetEnemyTargetName(pAISense), bIndividual ? "TRUE" : "FALSE");
 			}
 			else
 			{
@@ -1026,7 +1027,7 @@ void CAIHuman::DoReaction(HSTRING hstrReaction, CAISense* pAISense, LTBOOL bIndi
 
 	g_pLTServer->CPrint("%s doing reaction \"%s\" to %s %s", GetName(), g_pLTServer->GetStringData(hstrReaction), pAISense->GetName(), pAISense->GetOutcome() == soFalseStimulation ? "(false alarm)" : "");
 
-    char* szReaction = g_pLTServer->GetStringData(hstrReaction);
+    const char* szReaction = g_pLTServer->GetStringData(hstrReaction);
 	_ASSERT(szReaction);
 
 	if ( !_stricmp(szReaction, c_szNoReaction) )

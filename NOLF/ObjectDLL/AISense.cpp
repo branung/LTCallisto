@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "AI.h"
 #include "AISense.h"
 #include "Spawner.h"
@@ -1398,7 +1398,7 @@ void CAISenseRecorder::Save(HMESSAGEWRITE hWrite)
 {
 	for ( int iSense = 0 ; iSense < CAISense::kNumSenses ; iSense++ )
 	{
-        m_alstpSenseRecords[iSense].Save(g_pLTServer, hWrite, FnSaveSenseRecordsList);
+        m_alstpSenseRecords[iSense].Save(LT2Compat_CSBase(g_pLTServer), hWrite, FnSaveSenseRecordsList);
 	}
 }
 
@@ -1415,7 +1415,7 @@ void CAISenseRecorder::Load(HMESSAGEREAD hRead)
 {
 	for ( int iSense = 0 ; iSense < CAISense::kNumSenses ; iSense++ )
 	{
-        m_alstpSenseRecords[iSense].Load(g_pLTServer, hRead, FnLoadSenseRecordsList);
+        m_alstpSenseRecords[iSense].Load(LT2Compat_CSBase(g_pLTServer), hRead, FnLoadSenseRecordsList);
 	}
 }
 

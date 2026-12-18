@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FireFX.h"
 #include "RandomSparksFX.h"
 #include "GameClientShell.h"
@@ -105,7 +105,7 @@ LTBOOL CFireFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CFireFX::CreateObject(ILTClient* pClientDE)
+LTBOOL CFireFX::CreateObject(CLTClient* pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !g_pGameClientShell) return LTFALSE;
 
@@ -118,7 +118,7 @@ LTBOOL CFireFX::CreateObject(ILTClient* pClientDE)
 
 	// Get our initial pos...
 
-	if (m_cs.vPos.Equals(vZero) && m_hServerObject)
+	if (LT2Compat_VecEquals(m_cs.vPos, vZero) && m_hServerObject)
     {
         g_pLTClient->GetObjectPos(m_hServerObject, &(m_cs.vPos));
 	}

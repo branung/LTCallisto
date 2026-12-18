@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AINode.h"
 #include "ServerUtilities.h"
 #include "AIUtils.h"
@@ -76,7 +76,7 @@ BEGIN_CLASS(AINode)
 
 		ADD_BOOLPROP_FLAG(Poodle,							LTFALSE,		PF_GROUP5)
 
-END_CLASS_DEFAULT(AINode, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(AINode, LT2BaseClass, NULL, NULL)
 
 // Statics
 
@@ -117,7 +117,7 @@ const uint32	CAINode::kNumVantageFlags			= 1;
 //
 // ----------------------------------------------------------------------- //
 
-AINode::AINode() : BaseClass(OT_NORMAL)
+AINode::AINode() : LT2BaseClass(OT_NORMAL)
 {
 	m_dwSearchFlags = 0x0;
 
@@ -377,7 +377,7 @@ uint32 AINode::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 	{
 		case MID_PRECREATE:
 		{
-            uint32 dwRet = BaseClass::EngineMessageFn(messageID, pData, fData);
+            uint32 dwRet = LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 
 			int nInfo = (int)fData;
 			if (nInfo == PRECREATE_WORLDFILE || nInfo == PRECREATE_STRINGPROP)
@@ -391,7 +391,7 @@ uint32 AINode::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // ----------------------------------------------------------------------- //

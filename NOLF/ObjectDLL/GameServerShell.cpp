@@ -10,11 +10,12 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "GameServerShell.h"
 #include "PlayerObj.h"
 #include "iltserver.h"
 #include "MsgIDs.h"
+#include "AIPathMgr.h"
 #include "CommandIDs.h"
 #include "ServerUtilities.h"
 #include "CachedFiles.h"
@@ -22,6 +23,12 @@
 #include "Sparam.h"
 #include "ObjectMsgs.h"
 #include <stdio.h>
+// istrstream, ostrstream and endl, which MSVC 6 took from <strstrea.h> in the global namespace
+#include <strstream>
+using std::istrstream;
+using std::ostrstream;
+using std::endl;
+using std::ends;
 #include "DialogueWindow.h"
 #include "CSDefs.h"
 #include "AssertMgr.h"
@@ -31,6 +38,8 @@
 #include "Camera.h"
 
 #include "CRC32.h"
+#include "lt2_lt2defaults.h"
+#include "NOLFLT2Knobs.h"
 
 #define MAX_CLIENT_NAME_LENGTH		100
 #define CLIENT_PING_UPDATE_RATE		3.0f
@@ -46,7 +55,14 @@
 
 // Stuff to create a GameServerShell.
 
+// This macro declares ILTServer *g_pLTServer, so it needs the real variable and not LT2Compat's macro
+#undef g_pLTServer
 SETUP_SERVERSHELL()
+#define g_pLTServer LT2COMPAT_SERVER_PTR
+
+// The engine creates the shell through the module system, as a static object constructed at module load.
+// Its constructor therefore runs before g_pLTServer is set, so engine setup is in OnServerInitialized.
+define_interface(CGameServerShell, IServerShell);
 
 CDialogueWindow		g_DialogueWindow;
 CVarTrack			g_CanShowDimsTrack;
@@ -71,7 +87,16 @@ CVarTrack			g_NetArmorHealthPercent;
 
 CGameServerShell*   g_pGameServerShell = LTNULL;
 
-IServerShell* CreateServerShell(ILTServer *pServerDE)
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CGameServerShell::OnServerInitialized()
+//
+//	PURPOSE:	Initialization that uses the engine, the first point at which
+//				g_pLTServer is valid
+//
+// ----------------------------------------------------------------------- //
+
+LTRESULT CGameServerShell::OnServerInitialized()
 {
 	//AfxSetAllocStop(29048);
 
@@ -81,7 +106,10 @@ IServerShell* CreateServerShell(ILTServer *pServerDE)
 
 	// Set our global pointer
 
-    g_pLTServer = pServerDE;
+    // g_pLTServer is LT2Compat's macro, which cannot be assigned, so this sets what it reads.
+    // The engine has already placed its ILTServer in the global.
+    if (!g_pLTServer) return LT_ERROR;
+    LT2Compat_SetServer(g_pLTServer);
 
 	// Set up the LT subsystem pointers
 
@@ -89,7 +117,7 @@ IServerShell* CreateServerShell(ILTServer *pServerDE)
     g_pModelLT = g_pLTServer->GetModelLT();
     g_pTransLT = g_pLTServer->GetTransformLT();
     g_pPhysicsLT = g_pLTServer->Physics();
-	g_pBaseLT = static_cast<ILTCSBase*>(g_pLTServer);
+	g_pBaseLT = static_cast<CLTCSBase*>(LT2Compat_CSBase(g_pLTServer));
 	g_pPhysicsLT->SetStairHeight(DEFAULT_STAIRSTEP_HEIGHT);
 
 	// Set up global console trackers...
@@ -115,24 +143,63 @@ IServerShell* CreateServerShell(ILTServer *pServerDE)
 
 	// Make sure we are using autodeactivation...
 
+    // The engine knob LT2AutoDeactivate, which NOLF's knob table sets, gives this its LT 2.2 behavior
     g_pLTServer->RunGameConString("autodeactivate 1.0");
 
-	CGameServerShell *pShell = debug_new1(CGameServerShell, pServerDE);
+	// The shared LT2 set's server half, before NOLF's own knobs so that NOLF's win
+	LT2Compat_ApplyLT2ServerDefaults(g_pLTServer);
+	// NOLF's engine knobs (NOLFLT2Knobs.h)
+	LT2Compat_ApplyLT2ServerKnobs(g_pLTServer, NOLF_LT2_KNOBS);
 
-	g_pGameServerShell = pShell;
+	// The part of LT2's constructor that uses g_pLTServer
+	SetupGameInfo();
 
-    return (IServerShell*)pShell;
+	// Initialize all the globals...
+	m_GlobalMgr.Init();
+
+	if (GetGameType() == SINGLE)
+	{
+		m_bDontUseGameSpy = LTTRUE;
+	}
+    else
+	{
+        m_ServerOptionMgr.Init(LT2Compat_CSBase(g_pLTServer));
+		ReadNetHostSettings( );
+	}
+
+    return LT_OK;
 }
 
-void DeleteServerShell(IServerShell *pInputShell)
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CGameServerShell::OnServerTerm()
+//
+//	PURPOSE:	Teardown that uses the engine. The module system destroys the
+//				shell at module unload, after the engine is gone.
+//
+// ----------------------------------------------------------------------- //
+
+void CGameServerShell::OnServerTerm()
 {
-	CGameServerShell *pShell = (CGameServerShell*)pInputShell;
+	// The part of the original destructor that uses g_pLTServer
+	if (GetGameType() != SINGLE)
+	{
+		// Term the server option manager.
+		m_ServerOptionMgr.Term();
+
+		// Term GameSpy.
+		TermGameSpy();
+	}
+
+	// Frees the AI's region, volume and node data while the engine is up, because freeing it calls g_pLTServer.
+	// The static CAIPathMgr's destructor would otherwise free it at module unload, after the engine is gone.
+	if (g_pAIPathMgr)
+		g_pAIPathMgr->Term();
 
     // g_pGameServerShell = LTNULL;
 	// (kls - 2/22/98 - CreateSeverShell() is called BEFORE
 	// DeleteServerShell() is called so we CAN'T set this to NULL)
-
-	debug_delete(pShell);
+	// The shell is a static object constructed once, so the pointer is never cleared
 
 	// Return the report hook to the normal CRT function
 
@@ -169,8 +236,11 @@ inline float TODHoursToSeconds(float time)
 //
 // ----------------------------------------------------------------------- //
 
-CGameServerShell::CGameServerShell(ILTServer *pServerDE)
+CGameServerShell::CGameServerShell()
 {
+	// This runs at module load, before g_pLTServer is set, so anything that uses the engine is in OnServerInitialized
+	g_pGameServerShell = this;
+
 	memset(&m_GameInfo, 0, sizeof(NetGame));
 
 	m_nCurLevel			 = 0;
@@ -181,8 +251,6 @@ CGameServerShell::CGameServerShell(ILTServer *pServerDE)
     m_bGameServHosted = LTFALSE;
 	m_WorldTimeColor[0] = m_WorldTimeColor[1] = m_WorldTimeColor[2] = MAX_WORLDTIME_COLOR;
 	m_SunVec[0] = m_SunVec[1] = m_SunVec[2] = 0;
-
-	SetupGameInfo();
 
 	m_nLastLGFlags  = LOAD_NEW_GAME;
     m_hSwitchWorldVar = LTNULL;
@@ -200,19 +268,7 @@ CGameServerShell::CGameServerShell(ILTServer *pServerDE)
 	m_bDontUseGameSpy = LTFALSE;
 	m_sWorld[0] = '\0';
 
-	// Initialize all the globals...
-
-	m_GlobalMgr.Init();
-
-	if (GetGameType() == SINGLE)
-	{
-		m_bDontUseGameSpy = LTTRUE;
-	}
-    else
-	{
-        m_ServerOptionMgr.Init(g_pLTServer);
-		ReadNetHostSettings( );
-	}
+	// The globals, game info and GameSpy setup are in OnServerInitialized
 	m_bShowMultiplayerSummary = LTFALSE;
 	m_bStartNextMultiplayerLevel = LTFALSE;
 	m_eLevelEnd = LE_UNKNOWN;
@@ -230,14 +286,7 @@ CGameServerShell::CGameServerShell(ILTServer *pServerDE)
 
 CGameServerShell::~CGameServerShell()
 {
-	if (GetGameType() != SINGLE)
-	{
-		// Term the server option manager.
-		m_ServerOptionMgr.Term();
-
-		// Term GameSpy.
-		TermGameSpy();
-	}
+	// This runs at module unload, after the engine is gone, so the teardown is in OnServerTerm
 }
 
 
@@ -520,7 +569,7 @@ void CGameServerShell::SendGameDataToClient(HCLIENT hClient)
         g_pLTServer->WriteToMessageDWord(hWrite, (uint32)m_Objectives[0].dwObjectives[i]);
 	}
 	//send list of team objectives
-	for ( i = 0; i < m_Objectives[dwTeam].nNumObjectives; i++)
+	for ( int i = 0; i < m_Objectives[dwTeam].nNumObjectives; i++)
 	{
         g_pLTServer->WriteToMessageDWord(hWrite, (uint32)m_Objectives[dwTeam].dwObjectives[i]);
 	}
@@ -530,12 +579,12 @@ void CGameServerShell::SendGameDataToClient(HCLIENT hClient)
     g_pLTServer->WriteToMessageByte(hWrite, (uint8)nNumObj);
 
 	//send list of general completed objectives
-	for (i = 0; i < m_CompletedObjectives[0].nNumObjectives; i++)
+	for (int i = 0; i < m_CompletedObjectives[0].nNumObjectives; i++)
 	{
         g_pLTServer->WriteToMessageDWord(hWrite, (uint32)m_CompletedObjectives[0].dwObjectives[i]);
 	}
 	//send list of team completed objectives
-	for (i = 0; i < m_CompletedObjectives[dwTeam].nNumObjectives; i++)
+	for (int i = 0; i < m_CompletedObjectives[dwTeam].nNumObjectives; i++)
 	{
         g_pLTServer->WriteToMessageDWord(hWrite, (uint32)m_CompletedObjectives[dwTeam].dwObjectives[i]);
 	}
@@ -686,7 +735,7 @@ void CGameServerShell::ProcessHandshake(HCLIENT hClient, HMESSAGEREAD hMessage)
 		g_pLTServer->CPrint("Handshake failed for an unknown client!");
 
 		// Uh...  Who are you again?
-		g_pLTServer->KickClient(hClient, GAME_DISCON_BADHANDSHAKE);
+		g_pLTServer->KickClient(hClient);
 
 		return;
 	}
@@ -705,7 +754,7 @@ void CGameServerShell::ProcessHandshake(HCLIENT hClient, HMESSAGEREAD hMessage)
 					pPlayer->GetNetName(), nHandshakeVer, GAME_HANDSHAKE_VER);
 
 				// If they got here, they ignored our different version number.  Boot 'em!
-				g_pLTServer->KickClient(hClient, GAME_DISCON_BADHANDSHAKE);
+				g_pLTServer->KickClient(hClient);
 
 				// Jump out of the handshake
 				return;
@@ -737,7 +786,7 @@ void CGameServerShell::ProcessHandshake(HCLIENT hClient, HMESSAGEREAD hMessage)
 					pPlayer->GetNetName());
 
 				// They're a fake!!
-				g_pLTServer->KickClient(hClient, GAME_DISCON_BADHANDSHAKE);
+				g_pLTServer->KickClient(hClient);
 
 				return;
 			}
@@ -753,7 +802,7 @@ void CGameServerShell::ProcessHandshake(HCLIENT hClient, HMESSAGEREAD hMessage)
 					pPlayer->GetNetName());
 
 				// They're cheating!!
-				g_pLTServer->KickClient(hClient, GAME_DISCON_BADWEAPONS);
+				g_pLTServer->KickClient(hClient);
 
 				return;
 			}
@@ -769,7 +818,7 @@ void CGameServerShell::ProcessHandshake(HCLIENT hClient, HMESSAGEREAD hMessage)
 					pPlayer->GetNetName());
 
 				// They're cheating!!
-				g_pLTServer->KickClient(hClient, GAME_DISCON_BADCSHELL);
+				g_pLTServer->KickClient(hClient);
 
 				return;
 			}
@@ -793,7 +842,7 @@ void CGameServerShell::ProcessHandshake(HCLIENT hClient, HMESSAGEREAD hMessage)
 				pPlayer->GetNetName(), nHandshakeSub);
 
 			// Hmm..  They sent over an invalid handshake message.  They're naughty.
-			g_pLTServer->KickClient(hClient, GAME_DISCON_BADHANDSHAKE);
+			g_pLTServer->KickClient(hClient);
 
 			return;
 		}
@@ -1023,7 +1072,7 @@ void CGameServerShell::OnMessage(HCLIENT hSender, uint8 messageID, HMESSAGEREAD 
 
 			char szString[100];
 			szString[0] = 0;
-			hMessage->ReadStringFL(szString, sizeof(szString));
+			hMessage->ReadString(szString, sizeof(szString));
 
 			// So it shows up in GameSrv..
             if(szString[0] && !(g_pLTServer->GetClientInfoFlags(hSender) & CIF_LOCAL))
@@ -1051,7 +1100,7 @@ void CGameServerShell::OnMessage(HCLIENT hSender, uint8 messageID, HMESSAGEREAD 
 			// retrieve the string they sent
 			char szString[100];
 			szString[0] = 0;
-			hMessage->ReadStringFL(szString, sizeof(szString));
+			hMessage->ReadString(szString, sizeof(szString));
 
 			// So it shows up in GameSrv..
             if(szString[0] && !(g_pLTServer->GetClientInfoFlags(hSender) & CIF_LOCAL))
@@ -1087,7 +1136,7 @@ void CGameServerShell::OnMessage(HCLIENT hSender, uint8 messageID, HMESSAGEREAD 
 			// retrieve the string they sent
 			char szString[100];
 			szString[0] = 0;
-			hMessage->ReadStringFL(szString, sizeof(szString));
+			hMessage->ReadString(szString, sizeof(szString));
 
 			// So it shows up in GameSrv..
             if(szString[0] && !(g_pLTServer->GetClientInfoFlags(hSender) & CIF_LOCAL))
@@ -1780,7 +1829,7 @@ void CGameServerShell::HandleMissionInfoMsg(HCLIENT hSender, HMESSAGEREAD hMessa
 {
 	// Read the message data...
 
-    m_MissionData.ReadFromMessage(g_pLTServer, hMessage);
+    m_MissionData.ReadFromMessage(LT2Compat_CSBase(g_pLTServer), hMessage);
 
 	if (g_pLTServer->ReadFromMessageByte(hMessage))
 	{
@@ -1831,9 +1880,9 @@ void CGameServerShell::HandleLoadGameMsg(HCLIENT hSender, HMESSAGEREAD hMessage)
     ObjectList* pKeepAliveList = g_pLTServer->CreateObjectList();
 
 
-    char* pLGFileName = LTNULL;
-    char* pSGFileName = LTNULL;
-    char* pROFileName = LTNULL;
+    const char* pLGFileName = LTNULL;
+    const char* pSGFileName = LTNULL;
+    const char* pROFileName = LTNULL;
 
     if (hLGName) pLGFileName = g_pLTServer->GetStringData(hLGName);
     if (hSGName) pSGFileName = g_pLTServer->GetStringData(hSGName);
@@ -2017,7 +2066,7 @@ FREE_DATA:
 
 void CGameServerShell::HandleSaveGameMsg(HCLIENT hSender, HMESSAGEREAD hMessage)
 {
-    char* pSGFileName = LTNULL;
+    const char* pSGFileName = LTNULL;
     HOBJECT hObj = LTNULL;
     ObjectList* pSaveList = g_pLTServer->CreateObjectList();
 
@@ -2397,7 +2446,7 @@ void CGameServerShell::CheckMultiSwitchWorlds()
 	}
 
 	// Is it set to anything?
-    char* pVal = g_pLTServer->GetVarValueString(m_hSwitchWorldVar);
+    const char* pVal = g_pLTServer->GetVarValueString(m_hSwitchWorldVar);
 	if (pVal && pVal[0] != 0)
 	{
 		// Switch to the requested world.
@@ -3051,7 +3100,7 @@ void CGameServerShell::UpdateMultiplayer()
 	}
 }
 
-LTRESULT CGameServerShell::SwitchToWorld(char *pWorldName, char *pNextWorldName)
+LTRESULT CGameServerShell::SwitchToWorld(const char *pWorldName, char *pNextWorldName)
 {
     LTRESULT dResult;
 
@@ -3251,8 +3300,8 @@ void CGameServerShell::HandleConsoleTriggerMsg(HCLIENT hSender, HMESSAGEREAD hMe
     HSTRING hstrObjName = g_pLTServer->ReadFromMessageHString(hMessage);
     HSTRING hstrMsg     = g_pLTServer->ReadFromMessageHString(hMessage);
 
-    char* pName = LTNULL;
-    char* pMsg  = LTNULL;
+    const char* pName = LTNULL;
+    const char* pMsg  = LTNULL;
 
 	if (hstrObjName)
 	{

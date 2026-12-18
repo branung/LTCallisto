@@ -1,7 +1,7 @@
 // FolderDisplay.cpp: implementation of the CFolderDisplay class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderDisplay.h"
 #include "FolderMgr.h"
 #include "FolderCommands.h"
@@ -265,8 +265,11 @@ void CFolderDisplay::BuildRendererArray()
 			{
 				FolderDisplayRenderer renderer;
 
-				renderer.m_bHardware=pCurrentMode->m_bHardware;
-				_mbscpy((unsigned char*)renderer.m_renderDll, (const unsigned char*)pCurrentMode->m_RenderDLL);
+				// Jupiter has no software renderer, so every mode is a hardware one.
+				// m_bHWTnL varies, and the engine reads it back.
+				renderer.m_bHardware=LTTRUE;
+				renderer.m_bHWTnL=pCurrentMode->m_bHWTnL;
+				renderer.m_renderDll[0]='\0';
 				_mbscpy((unsigned char*)renderer.m_description, (const unsigned char*)pCurrentMode->m_Description);
 				_mbscpy((unsigned char*)renderer.m_internalName, (const unsigned char*)pCurrentMode->m_InternalName);
 
@@ -346,8 +349,8 @@ int CFolderDisplay::GetRendererIndex(RMode *pMode)
 	unsigned int i;
 	for (i=0; i < m_rendererArray.GetSize(); i++)
 	{
-		if (_mbsicmp((const unsigned char*)m_rendererArray[i].m_description, (const unsigned char*)pMode->m_Description) == 0 &&
-			_mbsicmp((const unsigned char*)m_rendererArray[i].m_renderDll, (const unsigned char*)pMode->m_RenderDLL) == 0)
+		// With one renderer the description alone identifies it
+		if (_mbsicmp((const unsigned char*)m_rendererArray[i].m_description, (const unsigned char*)pMode->m_Description) == 0)
 		{
 			nRenderIndex=i;
 			break;
@@ -382,9 +385,8 @@ LTBOOL CFolderDisplay::SetRenderer(int nRendererIndex, int nResolutionIndex)
 
 	// Write the renderer information to the autoexec.cfg file
 	char szTemp[256];
-	sprintf(szTemp, "+RenderDll %s\0", newMode.m_RenderDLL);
-    g_pLTClient->RunConsoleString(szTemp);
 
+	// No +RenderDll line, because Jupiter selects no render DLL
 	sprintf(szTemp, "+CardDesc %s\0", newMode.m_InternalName);
     g_pLTClient->RunConsoleString(szTemp);
 
@@ -410,9 +412,12 @@ RMode CFolderDisplay::GetRendererModeStruct(int nRendererIndex, int nResolutionI
 {
 	// Copy the renderer information from the renderer structure to the temporary RMode structure
 	RMode mode;
-	mode.m_bHardware=m_rendererArray[nRendererIndex].m_bHardware;
 
-	_mbscpy((unsigned char*)mode.m_RenderDLL, (const unsigned char*)m_rendererArray[nRendererIndex].m_renderDll);
+	// Cleared first, because Jupiter's RMode has m_bHWTnL, which the engine reads back
+	memset(&mode, 0, sizeof(mode));
+
+	mode.m_bHWTnL=m_rendererArray[nRendererIndex].m_bHWTnL;
+
 	_mbscpy((unsigned char*)mode.m_InternalName, (const unsigned char*)m_rendererArray[nRendererIndex].m_internalName);
 	_mbscpy((unsigned char*)mode.m_Description, (const unsigned char*)m_rendererArray[nRendererIndex].m_description);
 
@@ -432,10 +437,7 @@ LTBOOL CFolderDisplay::IsRendererEqual(RMode *pRenderer1, RMode *pRenderer2)
 	_ASSERT(pRenderer1);
 	_ASSERT(pRenderer2);
 
-	if (_mbsicmp((const unsigned char*)pRenderer1->m_RenderDLL, (const unsigned char*)pRenderer2->m_RenderDLL) != 0)
-	{
-        return LTFALSE;
-	}
+	// Jupiter's RMode has no render DLL to compare
 
 	if (_mbsicmp((const unsigned char*)pRenderer1->m_InternalName, (const unsigned char*)pRenderer2->m_InternalName) != 0)
 	{

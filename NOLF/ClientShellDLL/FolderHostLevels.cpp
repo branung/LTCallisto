@@ -1,7 +1,7 @@
 // FolderHostLevels.cpp: implementation of the CFolderHostLevels class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderHostLevels.h"
 #include "FolderMgr.h"
 #include "FolderCommands.h"
@@ -175,7 +175,7 @@ uint32 CFolderHostLevels::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dw
 				if (pCtrl)
 				{
 					HSTRING hText = pCtrl->GetString();
-                    char *pTemp = g_pLTClient->GetStringData(hText);
+                    const char *pTemp = g_pLTClient->GetStringData(hText);
 					sprintf(sLevel,"%s\\%s",szPath,pTemp);
 
 				}
@@ -200,7 +200,7 @@ uint32 CFolderHostLevels::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dw
 					if (pCtrl)
 					{
 						HSTRING hText = pCtrl->GetString();
-                        char *pTemp = g_pLTClient->GetStringData(hText);
+                        const char *pTemp = g_pLTClient->GetStringData(hText);
 						sprintf(sLevel,"%s\\%s",szPath,pTemp);
 
 					}
@@ -432,7 +432,7 @@ void CFolderHostLevels::SaveLevelList(CListCtrl *pList)
 		}
 		CStaticTextCtrl *pCtrl = (CStaticTextCtrl *)pList->GetControl(i);
 		HSTRING hText = pCtrl->GetString();
-        char *pTemp = g_pLTClient->GetStringData(hText);
+        const char *pTemp = g_pLTClient->GetStringData(hText);
 		char sLevel[256] = "";
 		sprintf(sLevel,"%s\\%s",szPath,pTemp);
 

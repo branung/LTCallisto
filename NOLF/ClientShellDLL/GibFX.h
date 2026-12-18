@@ -116,7 +116,7 @@ class CGibFX : public CSpecialFX
 		}
 
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
         virtual LTBOOL Update();
 
 		virtual uint32 GetSFXID() { return SFX_GIB_ID; }

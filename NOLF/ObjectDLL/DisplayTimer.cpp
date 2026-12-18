@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "DisplayTimer.h"
 #include "ServerUtilities.h"
 #include "ObjectMsgs.h"
@@ -21,7 +21,7 @@ BEGIN_CLASS(DisplayTimer)
 	ADD_STRINGPROP(StartCommand, "")
 	ADD_STRINGPROP(EndCommand, "")
     ADD_BOOLPROP(RemoveWhenDone, LTTRUE)
-END_CLASS_DEFAULT(DisplayTimer, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(DisplayTimer, LT2BaseClass, NULL, NULL)
 
 // ----------------------------------------------------------------------- //
 //
@@ -31,7 +31,7 @@ END_CLASS_DEFAULT(DisplayTimer, BaseClass, NULL, NULL)
 //
 // ----------------------------------------------------------------------- //
 
-DisplayTimer::DisplayTimer() : BaseClass(OT_NORMAL)
+DisplayTimer::DisplayTimer() : LT2BaseClass(OT_NORMAL)
 {
     m_hstrStartCmd      = LTNULL;
     m_hstrEndCmd        = LTNULL;
@@ -104,7 +104,7 @@ uint32 DisplayTimer::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fDat
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // ----------------------------------------------------------------------- //
@@ -121,7 +121,7 @@ uint32 DisplayTimer::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGE
 	{
 		case MID_TRIGGER :
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMsg);
 		}
 		break;
@@ -129,7 +129,7 @@ uint32 DisplayTimer::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGE
 		default : break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 // ----------------------------------------------------------------------- //
@@ -274,7 +274,7 @@ void DisplayTimer::HandleStart(LTFLOAT fTime)
 
 	if (m_hstrStartCmd)
 	{
-        char* pCmd = g_pLTServer->GetStringData(m_hstrStartCmd);
+        const char* pCmd = g_pLTServer->GetStringData(m_hstrStartCmd);
 
 		if (pCmd && g_pCmdMgr->IsValidCmd(pCmd))
 		{
@@ -385,7 +385,7 @@ void DisplayTimer::HandleEnd()
 {
 	if (m_hstrEndCmd)
 	{
-        char* pCmd = g_pLTServer->GetStringData(m_hstrEndCmd);
+        const char* pCmd = g_pLTServer->GetStringData(m_hstrEndCmd);
 
 		if (pCmd && g_pCmdMgr->IsValidCmd(pCmd))
 		{

@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ClientRes.h"
 #include "FolderMgr.h"
 #include "ClientButeMgr.h"
@@ -93,7 +93,7 @@ CFolderMgr::~CFolderMgr()
 // Argument         : CGameClientShell* pClientShell
 //////////////////////////////////////////////////////////////////////
 
-LTBOOL CFolderMgr::Init(ILTClient* pClientDE, CGameClientShell* pClientShell)
+LTBOOL CFolderMgr::Init(CLTClient* pClientDE, CGameClientShell* pClientShell)
 {
 	if (!pClientDE)
 	{

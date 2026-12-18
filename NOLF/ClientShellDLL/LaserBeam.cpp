@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "LaserBeam.h"
 #include "GameClientShell.h"
 #include "ClientUtilities.h"
@@ -187,7 +187,11 @@ void CLaserBeam::Update(LTVector vBeamStartPos, LTRotation* pRDirRot,
 
 	// Show the light beam...
 
-    LTVector vColor = LTVector(GetRandom(235.0f, 255.0f), GetRandom(35.0f, 55.0f), GetRandom(35.0f, 55.0f));;
+    // The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+    const float fRndArg23_2 = (float)(GetRandom(35.0f, 55.0f));
+    const float fRndArg23_1 = (float)(GetRandom(35.0f, 55.0f));
+    const float fRndArg23_0 = (float)(GetRandom(235.0f, 255.0f));
+    LTVector vColor = LTVector(fRndArg23_0, fRndArg23_1, fRndArg23_2);;
 
     LTFLOAT fAlpha = g_cvarLaserBeamAlpha.GetFloat();
 
@@ -199,7 +203,11 @@ void CLaserBeam::Update(LTVector vBeamStartPos, LTRotation* pRDirRot,
 		if (dwUsrFlgs & USRFLG_CHARACTER)
 		{
 			fAlpha	= 0.95f;
-			vColor.Init(GetRandom(35.0f, 55.0f), GetRandom(235.0f, 255.0f), GetRandom(35.0f, 55.0f));;
+			// The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+			const float fRndArg22_2 = (float)(GetRandom(35.0f, 55.0f));
+			const float fRndArg22_1 = (float)(GetRandom(235.0f, 255.0f));
+			const float fRndArg22_0 = (float)(GetRandom(35.0f, 55.0f));
+			vColor.Init(fRndArg22_0, fRndArg22_1, fRndArg22_2);;
 		}
 	}
 

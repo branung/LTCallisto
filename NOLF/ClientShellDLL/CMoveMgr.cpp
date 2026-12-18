@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "iltclient.h"
 #include "iltphysics.h"
 #include "CMoveMgr.h"
@@ -687,7 +687,7 @@ void CMoveMgr::UpdateOnGround()
         m_bFalling = LTFALSE;
 
 		m_eStandingOnSurface = ST_UNKNOWN;
-		if (Info.m_hPoly && Info.m_hPoly != INVALID_HPOLY)
+		if (Info.m_hPoly != INVALID_HPOLY)
 		{
 			m_hStandingOnPoly    = Info.m_hPoly;
 			m_eStandingOnSurface = GetSurfaceType(Info.m_hPoly);
@@ -1729,14 +1729,14 @@ void CMoveMgr::ResetDims(LTVector *pOffset)
     uint32 dwFlags;
     g_pLTClient->Common()->GetObjectFlags(m_hObject, OFT_Flags, dwFlags);
 	dwFlags &= ~FLAG_STAIRSTEP;
-    g_pLTClient->Common()->SetObjectFlags(m_hObject, OFT_Flags, dwFlags);
+    g_pLTClient->SetObjectFlags(m_hObject, OFT_Flags, dwFlags);
 
 	// Use normal box physics when changing dims (works better)...
 
     uint32 dwFlags2;
     g_pLTClient->Common()->GetObjectFlags(m_hObject, OFT_Flags2, dwFlags2);
 	dwFlags2 &= ~FLAG2_PLAYERCOLLIDE;
-    g_pLTClient->Common()->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags2);
+    g_pLTClient->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags2);
 
 	smallDims.Init(0.5f, 0.5f, 0.5f);
 
@@ -1764,12 +1764,12 @@ void CMoveMgr::ResetDims(LTVector *pOffset)
 	// Okay, enough of that, back to player physics...
 
 	dwFlags2 |= FLAG2_PLAYERCOLLIDE;
-    g_pLTClient->Common()->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags2);
+    g_pLTClient->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags2);
 
 	// Turn it back on ;)
 
     dwFlags |= FLAG_STAIRSTEP;
-    g_pLTClient->Common()->SetObjectFlags(m_hObject, OFT_Flags, dwFlags);
+    g_pLTClient->SetObjectFlags(m_hObject, OFT_Flags, dwFlags);
 }
 
 // ----------------------------------------------------------------------- //
@@ -2043,9 +2043,9 @@ void CMoveMgr::OnPhysicsUpdate(HMESSAGEREAD hRead)
 		ObjectCreateStruct theStruct;
 		INIT_OBJECTCREATESTRUCT(theStruct);
 
-		hRead->ReadStringFL(theStruct.m_Filename, sizeof(theStruct.m_Filename));
-		hRead->ReadStringFL(theStruct.m_SkinNames[0], sizeof(theStruct.m_SkinNames[0]));
-		hRead->ReadStringFL(theStruct.m_SkinNames[1], sizeof(theStruct.m_SkinNames[1]));
+		hRead->ReadString(theStruct.m_Filename, sizeof(theStruct.m_Filename));
+		hRead->ReadString(theStruct.m_SkinNames[0], sizeof(theStruct.m_SkinNames[0]));
+		hRead->ReadString(theStruct.m_SkinNames[1], sizeof(theStruct.m_SkinNames[1]));
 
 		// Save off if we are using one of the Cate models or not...
 
@@ -2351,7 +2351,17 @@ void CMoveMgr::WritePositionInfo(HMESSAGEWRITE hWrite)
 	g_pLTClient->WriteToMessageVector(hWrite, &myVel);
     g_pLTClient->WriteToMessageByte(hWrite, (uint8)m_bOnGround);
     g_pLTClient->WriteToMessageByte(hWrite, (uint8)m_eStandingOnSurface);
-    g_pLTClient->WriteToMessageDWord(hWrite, (uint32)m_hStandingOnPoly);
+    // Jupiter's HPOLY is two uint32s, and CPlayerObj reads the matching pair
+    LT2Compat_WriteHPoly(hWrite, m_hStandingOnPoly);
+
+    // The held commands, because Jupiter's server cannot ask for them
+    uint32 dwCommands = 0;
+    for (int nCmd = PLAYER_CMD_FIRST; nCmd <= PLAYER_CMD_LAST; nCmd++)
+    {
+        if (g_pLTClient->IsCommandOn(nCmd))
+            dwCommands |= PLAYER_CMD_BIT(nCmd);
+    }
+    g_pLTClient->WriteToMessageDWord(hWrite, dwCommands);
 }
 
 

@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SteamFX.h"
 #include "VarTrack.h"
 #include "GameClientShell.h"
@@ -51,7 +51,7 @@ LTBOOL CSteamFX::Init(HLOCALOBJ hServObj, HMESSAGEREAD hMessage)
 	STEAMCREATESTRUCT scs;
 
 	scs.hServerObj = hServObj;
-    scs.Read(g_pLTClient, hMessage);
+    scs.Read(LT2Compat_CSBase(g_pLTClient), hMessage);
 
 	return Init(&scs);
 }
@@ -86,7 +86,7 @@ LTBOOL CSteamFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CSteamFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CSteamFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 
@@ -235,7 +235,7 @@ void CSteamFX::StartSound()
         LTVector vPos;
         g_pLTClient->GetObjectPos(m_hServerObject, &vPos);
 
-        char* pSnd = g_pLTClient->GetStringData(m_cs.hstrSoundName);
+        const char* pSnd = g_pLTClient->GetStringData(m_cs.hstrSoundName);
 
         uint32 dwFlags = PLAYSOUND_GETHANDLE | PLAYSOUND_LOOP;
 		m_hSound = g_pClientSoundMgr->PlaySoundFromPos(vPos, pSnd, m_cs.fSoundRadius, SOUNDPRIORITY_MISC_MEDIUM, dwFlags);

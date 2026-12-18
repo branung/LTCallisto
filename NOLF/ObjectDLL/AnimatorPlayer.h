@@ -176,7 +176,7 @@ class CAnimatorPlayer : public CAnimator
 		CAnimatorPlayer();
 		~CAnimatorPlayer();
 
-		void Init(ILTCSBase* pInterface, HOBJECT hObject);  // Call only once
+		void Init(CLTCSBase* pInterface, HOBJECT hObject);  // Call only once
 
 		void Reset(HOBJECT hObject); // Call whenever you change models
 

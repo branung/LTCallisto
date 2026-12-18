@@ -1,7 +1,7 @@
 // FolderHostOptions.cpp: implementation of the CFolderHostOptions class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderHostOptions.h"
 #include "FolderMgr.h"
 #include "FolderCommands.h"
@@ -9,7 +9,7 @@
 #include "VarTrack.h"
 #include "WeaponMgr.h"
 #include "NetDefs.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 
 #include "GameClientShell.h"
 extern CGameClientShell* g_pGameClientShell;
@@ -215,7 +215,7 @@ void    CFolderHostOptions::OnFocus(LTBOOL bFocus)
 				nNumOptions = MAX_GAME_OPTIONS;
 			
 			HMESSAGEWRITE hWrite = g_pLTClient->StartMessage(MID_UPDATE_OPTIONS);
-			for (i = 0; i < nNumOptions; i++)
+			for (int i= 0; i < nNumOptions; i++)
 			{
 				OPTION* pOpt = g_pServerOptionMgr->GetOption(i);
 				if (g_pGameClientShell->GetGameType() == pOpt->eGameType || pOpt->eGameType == SINGLE)

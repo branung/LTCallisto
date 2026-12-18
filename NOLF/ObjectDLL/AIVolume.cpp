@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include <limits.h>
 #include "AIVolume.h"
 #include "ContainerCodes.h"
@@ -32,7 +32,7 @@ BEGIN_CLASS(AIVolume)
 		ADD_STRINGPROP_FLAG(ViewNode14, "", PF_OBJECTLINK)
 		ADD_STRINGPROP_FLAG(ViewNode15, "", PF_OBJECTLINK)
 		ADD_STRINGPROP_FLAG(ViewNode16, "", PF_OBJECTLINK)
-END_CLASS_DEFAULT(AIVolume, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(AIVolume, LT2BaseClass, NULL, NULL)
 
 // Statics
 
@@ -46,7 +46,7 @@ const static LTFLOAT c_fNeighborThreshhold = 0.5f;
 //
 // ----------------------------------------------------------------------- //
 
-AIVolume::AIVolume() : BaseClass(OT_WORLDMODEL)
+AIVolume::AIVolume() : LT2BaseClass(OT_WORLDMODEL)
 {
     m_bStairs = LTFALSE;
     m_bLedge = LTFALSE;
@@ -90,7 +90,7 @@ uint32 AIVolume::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		{
             g_pLTServer->SetNextUpdate(m_hObject, 0.01f);
 
-            uint32 dwRet = BaseClass::EngineMessageFn(messageID, pData, fData);
+            uint32 dwRet = LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 			if (fData == PRECREATE_WORLDFILE || fData == PRECREATE_STRINGPROP)
 			{
 				ReadProp((ObjectCreateStruct*)pData);
@@ -111,7 +111,7 @@ uint32 AIVolume::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // ----------------------------------------------------------------------- //

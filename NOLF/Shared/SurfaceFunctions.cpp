@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ContainerCodes.h"
 #include "SurfaceFunctions.h"
 #include "ClientServerShared.h"
@@ -294,7 +294,8 @@ SurfaceType GetSurfaceType(IntersectInfo & iInfo)
 	// there are many more cases where this is the right thing
 	// to do)
 
-	if (iInfo.m_hPoly)
+	// Jupiter's HPOLY is a struct, so the test is against INVALID_HPOLY, which also accepts polygon 0
+	if (iInfo.m_hPoly != INVALID_HPOLY)
 	{
 		eType = GetSurfaceType(iInfo.m_hPoly);
 	}
@@ -332,7 +333,8 @@ SurfaceType GetSurfaceType(CollisionInfo & iInfo)
 	// there are many more cases where this is the right thing
 	// to do)
 
-	if (iInfo.m_hPoly)
+	// Jupiter's HPOLY is a struct, so the test is against INVALID_HPOLY, which also accepts polygon 0
+	if (iInfo.m_hPoly != INVALID_HPOLY)
 	{
 		eType = GetSurfaceType(iInfo.m_hPoly);
 	}

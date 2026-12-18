@@ -48,7 +48,7 @@ class CShellCasingFX : public CSpecialFX
 
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
         virtual LTBOOL Update();
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
 
 		virtual uint32 GetSFXID() { return SFX_SHELLCASING_ID; }
 

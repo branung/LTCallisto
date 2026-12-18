@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "GlobalServerMgr.h"
 
 // ----------------------------------------------------------------------- //
@@ -23,18 +23,18 @@
 
 LTBOOL CGlobalServerMgr::Init()
 {
-	m_ServerSoundMgr.Init(g_pLTServer);
+	m_ServerSoundMgr.Init(LT2Compat_CSBase(g_pLTServer));
 
     // Since Client & Server are the same on PS2, we only need to do this once (when called by the client)
-    if (!CGlobalMgr::Init(g_pLTServer)) return LTFALSE;
+    if (!CGlobalMgr::Init(LT2Compat_CSBase(g_pLTServer))) return LTFALSE;
 
-    m_AIButeMgr.Init(g_pLTServer);
-    m_AttachButeMgr.Init(g_pLTServer);
-    m_ServerButeMgr.Init(g_pLTServer);
+    m_AIButeMgr.Init(LT2Compat_CSBase(g_pLTServer));
+    m_AttachButeMgr.Init(LT2Compat_CSBase(g_pLTServer));
+    m_ServerButeMgr.Init(LT2Compat_CSBase(g_pLTServer));
     m_AnimationMgrHuman.Init();
 
-	m_PropTypeMgr.Init(g_pLTServer);
-	m_IntelMgr.Init(g_pLTServer);
+	m_PropTypeMgr.Init(LT2Compat_CSBase(g_pLTServer));
+	m_IntelMgr.Init(LT2Compat_CSBase(g_pLTServer));
 
     return LTTRUE;
 }

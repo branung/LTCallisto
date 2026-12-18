@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Character.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
@@ -82,8 +82,8 @@ CVarTrack g_BodyStateTimeout;
 // updated in multiple calls to Parse()
 
 char g_tokenSpace[PARSE_MAXTOKENS*PARSE_MAXTOKENSIZE];
-char *g_pTokens[PARSE_MAXTOKENS];
-char *g_pCommandPos;
+const char *g_pTokens[PARSE_MAXTOKENS];
+const char *g_pCommandPos;
 
 extern CGameServerShell* g_pGameServerShell;
 
@@ -420,7 +420,7 @@ uint32 CCharacter::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGERE
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			ProcessTriggerMsg(szMsg);
 		}
 		break;
@@ -496,7 +496,7 @@ LTBOOL CCharacter::ProcessTriggerMsg(const char* szMsg)
     if (!szMsg) return LTFALSE;
 
 	// ILTServer::Parse does not destroy pCommand, so this is safe
-	char* pCommand = (char*)szMsg;
+	const char* pCommand = szMsg;
 
     LTBOOL bMore = LTTRUE;
 	while (bMore)
@@ -525,7 +525,7 @@ LTBOOL CCharacter::ProcessTriggerMsg(const char* szMsg)
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL CCharacter::ProcessCommand(char** pTokens, int nArgs, char* pNextCommand)
+LTBOOL CCharacter::ProcessCommand(const char** pTokens, int nArgs, const char* pNextCommand)
 {
     if (!pTokens || !pTokens[0] || nArgs < 1) return LTFALSE;
 
@@ -533,7 +533,7 @@ LTBOOL CCharacter::ProcessCommand(char** pTokens, int nArgs, char* pNextCommand)
 	{
 		// Get sound name from message...
 
-		char* pSoundName = pTokens[1];
+		const char* pSoundName = pTokens[1];
 
 		if (pSoundName)
 		{
@@ -866,7 +866,7 @@ void CCharacter::CreateSpecialFX(LTBOOL bUpdateClients /* =LTFALSE */)
 
 	HMESSAGEWRITE hMessage = g_pLTServer->StartSpecialEffectMessage(this);
 	g_pLTServer->WriteToMessageByte(hMessage, SFX_CHARACTER_ID);
-    m_cs.Write(g_pLTServer, hMessage);
+    m_cs.Write(LT2Compat_CSBase(g_pLTServer), hMessage);
 	g_pLTServer->EndMessage(hMessage);
 
 
@@ -878,7 +878,7 @@ void CCharacter::CreateSpecialFX(LTBOOL bUpdateClients /* =LTFALSE */)
 		g_pLTServer->WriteToMessageByte(hMessage, SFX_CHARACTER_ID);
 		g_pLTServer->WriteToMessageObject(hMessage, m_hObject);
 		g_pLTServer->WriteToMessageByte(hMessage, CFX_ALLFX_MSG);
-        m_cs.Write(g_pLTServer, hMessage);
+        m_cs.Write(LT2Compat_CSBase(g_pLTServer), hMessage);
 		g_pLTServer->EndMessage2(hMessage, MESSAGE_NAGGLEFAST);
 	}
 }
@@ -1147,7 +1147,7 @@ void CCharacter::InitAnimation()
 
 	if ( m_pAnimator && !m_pAnimator->IsInitialized() )
 	{
-		m_pAnimator->Init(g_pLTServer, m_hObject);
+		m_pAnimator->Init(LT2Compat_CSBase(g_pLTServer), m_hObject);
 	}
 
 	// Add the recoil tracker
@@ -1354,7 +1354,7 @@ void CCharacter::HandleModelString(ArgList* pArgList)
 {
 	if (!pArgList || !pArgList->argv || pArgList->argc == 0) return;
 
-	char* pKey = pArgList->argv[0];
+	const char* pKey = pArgList->argv[0];
 	if (!pKey) return;
 
 	// Only update the footstep info if we are on the ground...(NOTE:  The
@@ -1378,7 +1378,7 @@ void CCharacter::HandleModelString(ArgList* pArgList)
 			CollisionInfo Info;
 			g_pLTServer->GetStandingOn(m_hObject, &Info);
 
-			if (Info.m_hPoly && Info.m_hPoly != INVALID_HPOLY)
+			if (Info.m_hPoly != INVALID_HPOLY)
 			{
 				m_eStandingOnSurface = GetSurfaceType(Info.m_hPoly);
 			}
@@ -1426,7 +1426,7 @@ void CCharacter::HandleModelString(ArgList* pArgList)
 	{
 		// Get sound name from message...
 
-		char* pSoundName = pArgList->argv[1];
+		const char* pSoundName = pArgList->argv[1];
 
 		if (pSoundName)
 		{
@@ -1849,7 +1849,7 @@ void CCharacter::UpdateSounds()
 //
 // ----------------------------------------------------------------------- //
 
-void CCharacter::PlaySound(char *pSoundName, LTFLOAT fRadius, LTBOOL bAttached)
+void CCharacter::PlaySound(const char *pSoundName, LTFLOAT fRadius, LTBOOL bAttached)
 {
     LTVector vPos;
 	g_pLTServer->GetObjectPos(m_hObject, &vPos);
@@ -1880,7 +1880,7 @@ void CCharacter::PlayDamageSound(DamageType eType)
 //
 // ----------------------------------------------------------------------- //
 
-void CCharacter::PlayDialogSound(char* pSound, CharacterSoundType eType)
+void CCharacter::PlayDialogSound(const char* pSound, CharacterSoundType eType)
 {
 	if (!pSound || !pSound[0]) return;
 	if ((m_damage.IsDead() && eType != CST_DEATH)) return;
@@ -2021,8 +2021,8 @@ void CCharacter::KillDlgSnd()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CCharacter::PlayDialogue(DWORD dwID, CinematicTrigger* pCinematic,
-	BOOL bWindow, BOOL bStayOpen, const char *szCharOverride, char *szDecisions,
+LTBOOL CCharacter::PlayDialogue(uint32 dwID, CinematicTrigger* pCinematic,
+	BOOL bWindow, BOOL bStayOpen, const char *szCharOverride, const char *szDecisions,
     unsigned char byMood)
 {
     if (!dwID) return LTFALSE;
@@ -2046,14 +2046,14 @@ LTBOOL CCharacter::PlayDialogue(DWORD dwID, CinematicTrigger* pCinematic,
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CCharacter::PlayDialogue(char *szDialogue, CinematicTrigger* pCinematic,
-	BOOL bWindow, BOOL bStayOpen, const char* szCharOverride, char *szDecisions,
+LTBOOL CCharacter::PlayDialogue(const char *szDialogue, CinematicTrigger* pCinematic,
+	BOOL bWindow, BOOL bStayOpen, const char* szCharOverride, const char *szDecisions,
     unsigned char byMood)
 {
     if (!szDialogue) return LTFALSE;
 
 	CString csSound;
-	DWORD dwID = 0;
+	uint32 dwID = 0;
 	if ((szDialogue[0] >= '0') && (szDialogue[0] <= '9'))
 	{
 		// It's an ID
@@ -2084,8 +2084,8 @@ LTBOOL CCharacter::PlayDialogue(char *szDialogue, CinematicTrigger* pCinematic,
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CCharacter::DoDialogueWindow(CinematicTrigger* pCinematic, DWORD dwID,
-	BOOL bStayOpen, const char *szCharOverride, char *szDecisions)
+LTBOOL CCharacter::DoDialogueWindow(CinematicTrigger* pCinematic, uint32 dwID,
+	BOOL bStayOpen, const char *szCharOverride, const char *szDecisions)
 {
 	const char *szTag = m_csName;
 	if (szCharOverride)
@@ -2580,7 +2580,7 @@ void CCharacter::StartDeath()
 
 	if (m_hstrSpawnItem)
 	{
-		char* pItem = g_pLTServer->GetStringData(m_hstrSpawnItem);
+		const char* pItem = g_pLTServer->GetStringData(m_hstrSpawnItem);
 		if (pItem)
 		{
 			// Add gravity to the item...
@@ -2614,7 +2614,7 @@ void CCharacter::UpdateContainerCode()
 
 	vPos += GetHeadOffset();
 
-    m_eContainerCode = ::GetContainerCode(g_pLTServer, vPos);
+    m_eContainerCode = ::GetContainerCode(LT2Compat_CSBase(g_pLTServer), vPos);
 }
 
 
@@ -2788,12 +2788,12 @@ void CCharacter::Save(HMESSAGEWRITE hWrite)
 {
 	if (!hWrite) return;
 
-    m_cs.Write(g_pLTServer, hWrite);
+    m_cs.Write(LT2Compat_CSBase(g_pLTServer), hWrite);
 
 	m_LastFireInfo.Save(hWrite);
 	m_LastMoveInfo.Save(hWrite);
 
-    m_listFootprints.Save(g_pLTServer, hWrite, FnSaveFootprintList);
+    m_listFootprints.Save(LT2Compat_CSBase(g_pLTServer), hWrite, FnSaveFootprintList);
 
 	g_pLTServer->WriteToLoadSaveMessageObject(hWrite, m_hHitBox);
 
@@ -2873,12 +2873,12 @@ void CCharacter::Load(HMESSAGEREAD hRead)
 {
 	if (!hRead) return;
 
-    m_cs.Read(g_pLTServer, hRead);
+    m_cs.Read(LT2Compat_CSBase(g_pLTServer), hRead);
 
 	m_LastFireInfo.Load(hRead);
 	m_LastMoveInfo.Load(hRead);
 
-    m_listFootprints.Load(g_pLTServer, hRead, FnLoadFootprintList);
+    m_listFootprints.Load(LT2Compat_CSBase(g_pLTServer), hRead, FnLoadFootprintList);
 
 	g_pLTServer->ReadFromLoadSaveMessageObject(hRead, &m_hHitBox);
 
@@ -3017,11 +3017,11 @@ HOBJECT CCharacter::TransferWeapon(HOBJECT hBody)
 			char szSpawn[1024];
 			apAttachmentPositions[0]->GetAttachment()->CreateSpawnString(szSpawn);
 
-            BaseClass* pObj = SpawnObject(szSpawn, LTVector(-10000,-10000,-10000), LTRotation(0,0,0,1));
+            LT2BaseClass* pObj = SpawnObject(szSpawn, LTVector(-10000,-10000,-10000), LTRotation(0,0,0,1));
 			if ( !pObj || !pObj->m_hObject ) return LTNULL;
 
 			HATTACHMENT hAttachment;
-			if ( LT_OK != g_pLTServer->CreateAttachment(hBody, pObj->m_hObject, (char *)apAttachmentPositions[0]->GetName(), &LTVector(0,0,0), &LTRotation(0,0,0,1), &hAttachment) )
+			if ( LT_OK != g_pLTServer->CreateAttachment(hBody, pObj->m_hObject, (char *)apAttachmentPositions[0]->GetName(), LT2_TEMP(LTVector(0,0,0)), LT2_TEMP(LTRotation(0,0,0,1)), &hAttachment) )
 			{
 				g_pLTServer->RemoveObject(pObj->m_hObject);
 				return LTNULL;

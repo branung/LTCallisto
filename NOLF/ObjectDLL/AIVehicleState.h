@@ -154,7 +154,7 @@ class CAIHelicopterStateAttack : DEFINE_FACTORY_CLASS(CAIHelicopterStateAttack),
         LTBOOL Init(AI_Helicopter* pAIHelicopter);
 
 		void Load(HMESSAGEREAD hRead);
-		void Save(HMESSAGEREAD hWrite);
+		void Save(HMESSAGEWRITE hWrite);
 
 		// Updates
 
@@ -163,7 +163,7 @@ class CAIHelicopterStateAttack : DEFINE_FACTORY_CLASS(CAIHelicopterStateAttack),
 		// Handlers
 
 		void HandleBrokenLink(HOBJECT hObject);
-        LTBOOL HandleCommand(char** pTokens, int nArgs);
+        LTBOOL HandleCommand(const char** pTokens, int nArgs);
 		void HandleNameValuePair(char *szName, char *szValue);
 		void HandleModelString(ArgList* pArgList);
 

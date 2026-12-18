@@ -224,7 +224,7 @@ class CAttachmentPosition
 		CAttachment*	m_pAttachment;			// The attachment, if any, on this position
 };
 
-class CAttachments : public IAggregate
+class CAttachments : public LT2Aggregate
 {
 	public :
 
@@ -240,7 +240,7 @@ class CAttachments : public IAggregate
 
 		int EnumerateWeapons(CWeapon** apWeapons, CAttachmentPosition** apAttachmentPositions, int cMaxWeapons);
 		int EnumerateProps(Prop** apProps, CAttachmentPosition** apAttachmentPositions, int cMaxProps);
-		int EnumerateObjects(BaseClass** apObjects, CAttachmentPosition** apAttachmentPositions, int cMaxObjects);
+		int EnumerateObjects(LPBASECLASS* apObjects, CAttachmentPosition** apAttachmentPositions, int cMaxObjects);
 
 		LTBOOL HasWeapons() { return m_cWeapons > 0; }
 		LTBOOL HasProps() { return m_cProps > 0; }

@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "AIUtils.h"
 #include "AIDog.h"
 #include "AISense.h"
@@ -39,7 +39,7 @@ void AI_Dog::DoReaction(HSTRING hstrReaction, CAISense* pAISense, LTBOOL bIndivi
 	if ( !hstrReaction ) return;
 
 	char szTrigger[1024];
-    char* szReaction = g_pLTServer->GetStringData(hstrReaction);
+    const char* szReaction = g_pLTServer->GetStringData(hstrReaction);
 	_ASSERT(szReaction);
 
 	if ( !strcmp(szReaction, c_szNoReaction) )

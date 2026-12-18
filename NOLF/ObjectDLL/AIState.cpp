@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AI.h"
 #include "AIState.h"
 #include "AINodeMgr.h"
@@ -176,7 +176,7 @@ void CAIState::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIState::Save(HMESSAGEREAD hWrite)
+void CAIState::Save(HMESSAGEWRITE hWrite)
 {
 	SAVE_BOOL(m_bAlert);
 	SAVE_BOOL(m_bNoCinematics);

@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "AICmd.h"
 #include "AINodeMgr.h"
 
@@ -145,9 +145,9 @@ class AICmdPlugin : public IObjectPlugin
 // ----------------------------------------------------------------------- //
 
 BEGIN_CLASS(AICmd)
-END_CLASS_DEFAULT_FLAGS_PLUGIN(AICmd, BaseClass, NULL, NULL, CF_HIDDEN|CF_ALWAYSLOAD, AICmdPlugin)
+END_CLASS_DEFAULT_FLAGS_PLUGIN(AICmd, LT2BaseClass, NULL, NULL, CF_HIDDEN|CF_ALWAYSLOAD, AICmdPlugin)
 
-AICmd::AICmd() : BaseClass(OT_NORMAL)
+AICmd::AICmd() : LT2BaseClass(OT_NORMAL)
 {
 	m_hstrName = LTNULL;
 }
@@ -163,7 +163,7 @@ uint32 AICmd::EngineMessageFn(uint32 messageID, void *pocs, LTFLOAT fData)
 	{
 		case MID_PRECREATE:
 		{
-            uint32 dwRet = BaseClass::EngineMessageFn(messageID, pocs, fData);
+            uint32 dwRet = LT2BaseClass::EngineMessageFn(messageID, pocs, fData);
 
 			ReadProp((ObjectCreateStruct*)pocs);
 
@@ -172,7 +172,7 @@ uint32 AICmd::EngineMessageFn(uint32 messageID, void *pocs, LTFLOAT fData)
 		break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pocs, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pocs, fData);
 }
 
 void AICmd::ReadProp(ObjectCreateStruct *pocs)

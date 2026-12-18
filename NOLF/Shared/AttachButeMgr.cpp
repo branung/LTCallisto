@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AttachButeMgr.h"
 #include "CommonUtilities.h"
 
@@ -64,7 +64,7 @@ CAttachButeMgr::~CAttachButeMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CAttachButeMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CAttachButeMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pAttachButeMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;

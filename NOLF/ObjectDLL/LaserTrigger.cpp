@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "LaserTrigger.h"
 #include "iltserver.h"
 #include "ClientServerShared.h"
@@ -45,7 +45,7 @@ LaserTrigger::LaserTrigger() : Trigger()
 
 LaserTrigger::~LaserTrigger()
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
     if(m_ltcs.hstrSpriteFilename && g_pLTServer)
@@ -141,7 +141,7 @@ void LaserTrigger::HandleTriggerMsg(HOBJECT hSender, const char* szMsg)
 
 LTBOOL LaserTrigger::ReadProp(ObjectCreateStruct *pData)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
     if (!pServerDE || !pData) return LTFALSE;
 
 	GenericProp genProp;
@@ -187,7 +187,7 @@ LTBOOL LaserTrigger::ReadProp(ObjectCreateStruct *pData)
 
 void LaserTrigger::InitialUpdate(int nInfo)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
 	// Don't need to create the model when restoring a save game...
@@ -208,7 +208,7 @@ void LaserTrigger::InitialUpdate(int nInfo)
 
     HMESSAGEWRITE hMessage = g_pLTServer->StartSpecialEffectMessage(this);
     g_pLTServer->WriteToMessageByte(hMessage, SFX_LASERTRIGGER_ID);
-    m_ltcs.Write(g_pLTServer, hMessage);
+    m_ltcs.Write(LT2Compat_CSBase(g_pLTServer), hMessage);
     g_pLTServer->EndMessage(hMessage);
 }
 
@@ -223,7 +223,7 @@ void LaserTrigger::InitialUpdate(int nInfo)
 
 void LaserTrigger::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	m_ltcs.Save(hWrite);
@@ -240,7 +240,7 @@ void LaserTrigger::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 
 void LaserTrigger::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
 	m_ltcs.Load(hRead);

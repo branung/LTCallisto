@@ -65,7 +65,7 @@ class AI_Dog : public CAIAnimal, public CSteerable
 
 		// Handlers
 
-        LTBOOL HandleCommand(char** pTokens, int nArgs);
+        LTBOOL HandleCommand(const char** pTokens, int nArgs);
         void DoReaction(HSTRING hstrReaction, CAISense* pAISense, LTBOOL bIndividual);
 
 		// State methods

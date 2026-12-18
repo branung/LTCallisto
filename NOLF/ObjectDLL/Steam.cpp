@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Steam.h"
 #include "SFXMsgIds.h"
 #include "ObjectMsgs.h"
@@ -125,7 +125,7 @@ uint32 Steam::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hR
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMsg);
 		}
 		break;
@@ -299,7 +299,7 @@ void Steam::CreateSFXMsg()
 {
     HMESSAGEWRITE hMessage = g_pLTServer->StartSpecialEffectMessage(this);
     g_pLTServer->WriteToMessageByte(hMessage, SFX_STEAM_ID);
-    m_SteamStruct.Write(g_pLTServer, hMessage);
+    m_SteamStruct.Write(LT2Compat_CSBase(g_pLTServer), hMessage);
     g_pLTServer->EndMessage(hMessage);
 }
 

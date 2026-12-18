@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIButeMgr.h"
 #include "CommonUtilities.h"
 
@@ -47,7 +47,7 @@ CAIButeMgr::~CAIButeMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CAIButeMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CAIButeMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pAIButeMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;

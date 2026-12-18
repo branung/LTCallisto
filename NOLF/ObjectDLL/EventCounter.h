@@ -54,7 +54,7 @@ struct EventData
 };
 
 
-class EventCounter : public BaseClass
+class EventCounter : public LT2BaseClass
 {
 	public :
 

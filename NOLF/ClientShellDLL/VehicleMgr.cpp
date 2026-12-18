@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "VehicleMgr.h"
 #include "VarTrack.h"
 #include "MsgIDs.h"
@@ -126,13 +126,14 @@ VarTrack	g_vtVehicleCollisionInfo;
 //
 // ----------------------------------------------------------------------- //
 
-void ModelNodeControlFn(HOBJECT hObj, HMODELNODE hNode, LTMatrix *pGlobalMat, void *pUserData)
+// Jupiter passes NodeControlData, whose m_pNodeTransform is LT2's pGlobalMat
+void ModelNodeControlFn(const NodeControlData& Data, void *pUserData)
 {
 	CVehicleMgr* pMgr = (CVehicleMgr*)pUserData;
 	_ASSERT(pMgr);
 	if (!pMgr) return;
 
-	pMgr->HandleNodeControl(hObj, hNode, pGlobalMat);
+	pMgr->HandleNodeControl(Data.m_hModel, Data.m_hNode, Data.m_pNodeTransform);
 }
 
 
@@ -564,7 +565,7 @@ void CVehicleMgr::UpdateMotion()
 		HOBJECT hObj = g_pMoveMgr->GetObject();
 		g_pLTClient->Common()->GetObjectFlags(hObj, OFT_Flags2, dwFlags2);
 		dwFlags2 &= ~FLAG2_PLAYERCOLLIDE;
-		g_pLTClient->Common()->SetObjectFlags(hObj, OFT_Flags2, dwFlags2);
+		g_pLTClient->SetObjectFlags(hObj, OFT_Flags2, dwFlags2);
 	}
 
 
@@ -1238,7 +1239,7 @@ LTBOOL CVehicleMgr::PreSetPhysicsModel(PlayerPhysicsModel eModel)
             uint32 dwFlags2;
             g_pLTClient->Common()->GetObjectFlags(hObj, OFT_Flags2, dwFlags2);
 			dwFlags2 &= ~FLAG2_PLAYERCOLLIDE;
-            g_pLTClient->Common()->SetObjectFlags(hObj, OFT_Flags2, dwFlags2);
+            g_pLTClient->SetObjectFlags(hObj, OFT_Flags2, dwFlags2);
 
 			s_bHolsteredWeapon = LTFALSE;
 			if (!pWeapon->IsMeleeWeapon())
@@ -1258,7 +1259,7 @@ LTBOOL CVehicleMgr::PreSetPhysicsModel(PlayerPhysicsModel eModel)
             uint32 dwFlags2;
             g_pLTClient->Common()->GetObjectFlags(hObj, OFT_Flags2, dwFlags2);
 			dwFlags2 |= FLAG2_PLAYERCOLLIDE;
-            g_pLTClient->Common()->SetObjectFlags(hObj, OFT_Flags2, dwFlags2);
+            g_pLTClient->SetObjectFlags(hObj, OFT_Flags2, dwFlags2);
 
 			dwFlags &= ~FLAG_TOUCH_NOTIFY;
 			g_pPhysicsLT->SetForceIgnoreLimit(hObj, 1000.0f);

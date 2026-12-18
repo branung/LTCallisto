@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "EventCounter.h"
 #include "ObjectMsgs.h"
 #include "CommandMgr.h"
@@ -37,7 +37,7 @@ BEGIN_CLASS(EventCounter)
 		ADD_LONGINTPROP_FLAG(Event5Value, -1, PF_GROUP5)
 		ADD_STRINGPROP_FLAG(Event5IncToValCmd, "", PF_GROUP5)
 		ADD_STRINGPROP_FLAG(Event5DecToValCmd, "", PF_GROUP5)
-END_CLASS_DEFAULT(EventCounter, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(EventCounter, LT2BaseClass, NULL, NULL)
 
 // ----------------------------------------------------------------------- //
 //
@@ -47,7 +47,7 @@ END_CLASS_DEFAULT(EventCounter, BaseClass, NULL, NULL)
 //
 // ----------------------------------------------------------------------- //
 
-EventCounter::EventCounter() : BaseClass()
+EventCounter::EventCounter() : LT2BaseClass()
 {
     m_bLocked = LTFALSE;
 	m_nCurVal = 0;
@@ -101,7 +101,7 @@ uint32 EventCounter::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fDat
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // ----------------------------------------------------------------------- //
@@ -118,7 +118,7 @@ uint32 EventCounter::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGE
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMsg);
 		}
 		break;
@@ -126,7 +126,7 @@ uint32 EventCounter::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGE
 		default : break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 // --------------------------------------------------------------------------- //
@@ -218,7 +218,7 @@ void EventCounter::Increment()
 		{
 			if (m_EventData[i].hstrIncToValCmd)
 			{
-                char* pCmd = g_pLTServer->GetStringData(m_EventData[i].hstrIncToValCmd);
+                const char* pCmd = g_pLTServer->GetStringData(m_EventData[i].hstrIncToValCmd);
 				if (pCmd && g_pCmdMgr->IsValidCmd(pCmd))
 				{
 					g_pCmdMgr->Process(pCmd);
@@ -250,7 +250,7 @@ void EventCounter::Decrement()
 		{
 			if (m_EventData[i].hstrDecToValCmd)
 			{
-                char* pCmd = g_pLTServer->GetStringData(m_EventData[i].hstrDecToValCmd);
+                const char* pCmd = g_pLTServer->GetStringData(m_EventData[i].hstrDecToValCmd);
 				if (pCmd && g_pCmdMgr->IsValidCmd(pCmd))
 				{
 					g_pCmdMgr->Process(pCmd);

@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "RotatingWorldModel.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
@@ -71,7 +71,7 @@ LTRESULT CRotatingWorldModelPlugin::PreHook_Light(
 	HPREOBJECT hShadowLight;
 	ConParse cParse;
 	KLProps theProps;
-	DWORD iStep;
+	uint32 iStep;
 	float fPercent;
 	int iAxis;
     uint32 iRwmLight;
@@ -403,7 +403,7 @@ uint32 RotatingWorldModel::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HM
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleTrigger(hSender, szMsg);
 		}
 		break;
@@ -547,7 +547,7 @@ void RotatingWorldModel::FirstUpdate()
 	// Init our light animations.
 	if(m_hShadowLightsString)
 	{
-		char *pShadowLights = g_pLTServer->GetStringData(m_hShadowLightsString);
+		const char *pShadowLights = g_pLTServer->GetStringData(m_hShadowLightsString);
 		if (!pShadowLights)
 			return;
 
@@ -775,7 +775,7 @@ void RotatingWorldModel::SetupLoopedLightAnimPosition(LAInfo &info, uint32 nTota
 	float frame0Percent, frame1Percent;
 
 	// Figure out where we are.
-	info.m_iFrames[0] = (DWORD)(fPercent * (nTotalFrames - 1));
+	info.m_iFrames[0] = (uint32)(fPercent * (nTotalFrames - 1));
 	info.m_iFrames[1] = info.m_iFrames[0] + 1;
 	if(info.m_iFrames[0] >= nTotalFrames)
 		info.m_iFrames[0] = 0;
@@ -1005,7 +1005,7 @@ void RotatingWorldModel::StartSound(HSTRING hstrSoundName, LTBOOL bLoop)
 
 	if (!hstrSoundName) return;
 
-	char *pSoundName = g_pLTServer->GetStringData(hstrSoundName);
+	const char *pSoundName = g_pLTServer->GetStringData(hstrSoundName);
 	if (!pSoundName) return;
 
 
@@ -1106,7 +1106,7 @@ void RotatingWorldModel::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 
 void RotatingWorldModel::CacheFiles()
 {
-     char* pFile = LTNULL;
+     const char* pFile = LTNULL;
 	if (m_hstrBusySound)
 	{
 		pFile = g_pLTServer->GetStringData(m_hstrBusySound);

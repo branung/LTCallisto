@@ -10,12 +10,12 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Trigger.h"
 #include "iltserver.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "PlayerObj.h"
-#include "gameservershell.h"
+#include "GameServerShell.h"
 #include "SoundMgr.h"
 #include "ObjectMsgs.h"
 #include <stdio.h>
@@ -323,7 +323,7 @@ uint32 Trigger::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD 
 	switch (messageID)
 	{
 		case MID_TRIGGER :
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			HandleTriggerMsg(hSender, szMsg);
 		break;
 	}
@@ -487,8 +487,8 @@ void Trigger::ObjectTouch(HOBJECT hObj)
 		{
 			if (m_hstrAIName) // See if only a specific AI can trigger it...
 			{
-                char* pAIName  = g_pLTServer->GetStringData(m_hstrAIName);
-                char* pObjName = g_pLTServer->GetObjectName(hObj);
+                const char* pAIName  = g_pLTServer->GetStringData(m_hstrAIName);
+                const char* pObjName = g_pLTServer->GetObjectName(hObj);
 
 				if (pAIName && pObjName)
 				{
@@ -516,8 +516,8 @@ void Trigger::ObjectTouch(HOBJECT hObj)
 		{
 			if (m_hstrBodyName) // See if only a specific Body can trigger it...
 			{
-                char* pBodyName  = g_pLTServer->GetStringData(m_hstrBodyName);
-                char* pObjName = g_pLTServer->GetObjectName(hObj);
+                const char* pBodyName  = g_pLTServer->GetStringData(m_hstrBodyName);
+                const char* pObjName = g_pLTServer->GetObjectName(hObj);
 
 				if (pBodyName && pObjName)
 				{
@@ -809,7 +809,7 @@ LTBOOL Trigger::Activate()
 
 	if (m_hstrActivationSound)
 	{
-        char* pSound = g_pLTServer->GetStringData(m_hstrActivationSound);
+        const char* pSound = g_pLTServer->GetStringData(m_hstrActivationSound);
 		if (pSound && pSound[0] != '\0')
 		{
 			LTVector vPos;
@@ -863,7 +863,7 @@ void Trigger::AttachToObject()
 {
 	if (!m_hstrAttachToObject) return;
 
-    char* pObjName = g_pLTServer->GetStringData(m_hstrAttachToObject);
+    const char* pObjName = g_pLTServer->GetStringData(m_hstrAttachToObject);
 	if (!pObjName) return;
 
 	// Find object to attach to...
@@ -1009,7 +1009,7 @@ void Trigger::CacheFiles()
 {
 	if (m_hstrActivationSound)
 	{
-        char* pFile = g_pLTServer->GetStringData(m_hstrActivationSound);
+        const char* pFile = g_pLTServer->GetStringData(m_hstrActivationSound);
 		if (pFile)
 		{
             g_pLTServer->CacheFile(FT_SOUND, pFile);

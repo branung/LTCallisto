@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "BaseLineSystemFX.h"
 #include "iltclient.h"
 
@@ -38,7 +38,7 @@ LTBOOL CBaseLineSystemFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CBaseLineSystemFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CBaseLineSystemFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 

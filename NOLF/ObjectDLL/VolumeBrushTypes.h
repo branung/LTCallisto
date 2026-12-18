@@ -13,7 +13,7 @@
 
 #include "VolumeBrush.h"
 
-LTBOOL LiquidFilterFn(HOBJECT hObj, void *pUserData);
+bool LiquidFilterFn(HOBJECT hObj, void *pUserData);
 
 class Water : public VolumeBrush
 {

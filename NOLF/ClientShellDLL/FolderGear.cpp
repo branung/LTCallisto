@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderGear.h"
 #include "FolderCommands.h"
 #include "MissionData.h"
@@ -377,7 +377,7 @@ HSTRING CFolderGear::GetHelpString(uint32 dwHelpId, int nControlIndex)
 		int nameId = pGear->nNameId;
 
         HSTRING hTemp = g_pLTClient->FormatString(nameId);
-        char *pName = g_pLTClient->GetStringData(hTemp);
+        const char *pName = g_pLTClient->GetStringData(hTemp);
 
 
 
@@ -452,7 +452,7 @@ void CFolderGear::CreateModelSFX()
 	VEC_ADD(vModPos,vModPos,m_vOffset);
 
 	VEC_MULSCALAR(vTemp, vF, vModPos.z);
-	VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetXRatio());
+	VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetInterfaceZRatio());
 	VEC_ADD(vPos, vPos, vTemp);
 
 	VEC_MULSCALAR(vTemp, vR, vModPos.x);
@@ -530,7 +530,7 @@ void CFolderGear::SkipOutfitting()
 		pData->AddGear(nGID);
 		nSlotsUsed++;
 	}
-	for (i=0; i< pMission->nNumOneTimeGear; i++)
+	for (int i=0; i< pMission->nNumOneTimeGear; i++)
 	{
 		nGID = pMission->aOneTimeGear[i];
 		pGear = g_pWeaponMgr->GetGear(nGID);
@@ -541,7 +541,7 @@ void CFolderGear::SkipOutfitting()
 	int nNumSlots	= pMission->nNumGear;
 	if (nNumSlots == -1 || nNumSlots > MAX_SELECTION_SLOTS)
 		nNumSlots = MAX_SELECTION_SLOTS;
-	for (i=0; nSlotsUsed < nNumSlots && i < pMission->nNumOneTimeGear; i++)
+	for (int i=0; nSlotsUsed < nNumSlots && i < pMission->nNumOneTimeGear; i++)
 	{
 		nGID = pMission->aOneTimeGear[i];
 		pGear = g_pWeaponMgr->GetGear(nGID);

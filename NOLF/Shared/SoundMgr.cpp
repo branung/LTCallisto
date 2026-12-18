@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SoundMgr.h"
 #include "CommonUtilities.h"
 
@@ -58,7 +58,7 @@ CGameSoundMgr::~CGameSoundMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CGameSoundMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CGameSoundMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
 	m_pInterface = pInterface;
 
@@ -196,7 +196,7 @@ uint32 CGameSoundMgr::GetSoundIdFromFilename(const char* pSoundFile)
 //
 // ----------------------------------------------------------------------- //
 
-HLTSOUND CGameSoundMgr::PlaySoundFromObject(HOBJECT hObject, char *pName, LTFLOAT fRadius,
+HLTSOUND CGameSoundMgr::PlaySoundFromObject(HOBJECT hObject, const char *pName, LTFLOAT fRadius,
                                         SoundPriority ePriority, uint32 dwFlags, uint8 nVolume,
 										float fPitchShift)
 {
@@ -243,7 +243,7 @@ HLTSOUND CGameSoundMgr::PlaySoundFromObject(HOBJECT hObject, char *pName, LTFLOA
 //
 // ----------------------------------------------------------------------- //
 
-HLTSOUND CGameSoundMgr::PlaySoundFromPos(LTVector & vPos, char *pName, LTFLOAT fRadius,
+HLTSOUND CGameSoundMgr::PlaySoundFromPos(LTVector & vPos, const char *pName, LTFLOAT fRadius,
                                      SoundPriority ePriority, uint32 dwFlags,
 									 uint8 nVolume, float fPitchShift)
 {

@@ -1,19 +1,19 @@
 
-#include "stdafx.h"
-#include "sprinkles.h"
-#include "sfxmsgids.h"
+#include "Stdafx.h"
+#include "Sprinkles.h"
+#include "SFXMsgIds.h"
 
 
 #define ADD_SPRINKLE_PROP(num, defFilename) \
-	ADD_STRINGPROP_FLAG(Filename##num##, defFilename, PF_FILENAME)\
-	ADD_STRINGPROP_FLAG(SkinName##num##, "", PF_FILENAME)\
-	ADD_LONGINTPROP(Count##num##, 16)\
-	ADD_REALPROP(Speed##num##, 50.0f)\
-	ADD_REALPROP(Size##num##, 10.0f)\
-	ADD_REALPROP_FLAG(SpawnRadius##num##, 500.0f, PF_RADIUS)\
-	ADD_COLORPROP(ColorMin##num##, 255.0f, 255.0f, 255.0f)\
-	ADD_COLORPROP(ColorMax##num##, 255.0f, 255.0f, 255.0f)\
-	ADD_VECTORPROP_VAL(AnglesVel##num##, 1.0f, 1.0f, 1.0f)
+	ADD_STRINGPROP_FLAG(Filename##num, defFilename, PF_FILENAME)\
+	ADD_STRINGPROP_FLAG(SkinName##num, "", PF_FILENAME)\
+	ADD_LONGINTPROP(Count##num, 16)\
+	ADD_REALPROP(Speed##num, 50.0f)\
+	ADD_REALPROP(Size##num, 10.0f)\
+	ADD_REALPROP_FLAG(SpawnRadius##num, 500.0f, PF_RADIUS)\
+	ADD_COLORPROP(ColorMin##num, 255.0f, 255.0f, 255.0f)\
+	ADD_COLORPROP(ColorMax##num, 255.0f, 255.0f, 255.0f)\
+	ADD_VECTORPROP_VAL(AnglesVel##num, 1.0f, 1.0f, 1.0f)
 
 
 
@@ -27,7 +27,7 @@ BEGIN_CLASS(Sprinkles)
 	ADD_SPRINKLE_PROP(5, "")
 	ADD_SPRINKLE_PROP(6, "")
 	ADD_SPRINKLE_PROP(7, "")
-END_CLASS_DEFAULT(Sprinkles, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(Sprinkles, LT2BaseClass, NULL, NULL)
 
 
 
@@ -35,7 +35,7 @@ END_CLASS_DEFAULT(Sprinkles, BaseClass, NULL, NULL)
 // Sprinkles
 // --------------------------------------------------------------------------------- //
 
-Sprinkles::Sprinkles() : BaseClass(OT_NORMAL)
+Sprinkles::Sprinkles() : LT2BaseClass(OT_NORMAL)
 {
 }
 
@@ -78,12 +78,12 @@ uint32 Sprinkles::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 
 		case MID_UPDATE:
 		{
-			OnUpdate();
+			DoUpdate();
 		}
 		break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 
@@ -181,21 +181,25 @@ void Sprinkles::OnPreCreate(ObjectCreateStruct *pStruct)
 
 void Sprinkles::OnInitialUpdate()
 {
-    ILTMessage *pMsg;
+    // Jupiter splits LT2's ILTMessage in two, and CreateMessage makes the write half
+    ILTMessage_Write *pMsg;
 
     if(g_pLTServer->Common()->CreateMessage(pMsg) == LT_OK)
 	{
-		pMsg->WriteByte(SFX_SPRINKLES_ID);
+		pMsg->Writeuint8(SFX_SPRINKLES_ID);
 
-        m_SprinkleStruct.Write(g_pLTServer, pMsg);
+        m_SprinkleStruct.Write(LT2Compat_CSBase(g_pLTServer), pMsg);
 
         g_pLTServer->SetObjectSFXMessage(m_hObject, *pMsg);
-		pMsg->Release();
+		pMsg->DecRef();
 	}
 
 }
 
 
-void Sprinkles::OnUpdate()
+
+// Renamed from OnUpdate, because Jupiter's ILTBaseClass::OnUpdate routes MID_UPDATE to EngineMessageFn.
+// Overriding it would stop the object's updates.
+void Sprinkles::DoUpdate()
 {
 }

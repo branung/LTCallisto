@@ -8,11 +8,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include <stdlib.h>
 #include "ServerUtilities.h"
 #include "iltserver.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "SoundTypes.h"
 #include "CVarTrack.h"
 #include "ObjectMsgs.h"
@@ -144,7 +144,7 @@ LTBOOL SendTriggerMsgToObjects(LPBASECLASS pSender, HSTRING hName, HSTRING hMsg)
 {
     if (!hMsg) return LTFALSE;
 
-    char* pMsg = g_pLTServer->GetStringData(hMsg);
+    const char* pMsg = g_pLTServer->GetStringData(hMsg);
 
 	// Process the message as a command if it is a valid command...
 
@@ -155,7 +155,7 @@ LTBOOL SendTriggerMsgToObjects(LPBASECLASS pSender, HSTRING hName, HSTRING hMsg)
 
     if (!hName) return LTFALSE;
 
-    char* pName = g_pLTServer->GetStringData(hName);
+    const char* pName = g_pLTServer->GetStringData(hName);
 
 	return SendTriggerMsgToObjects(pSender, pName, pMsg);
 }
@@ -195,7 +195,7 @@ void SendTriggerMsgToObject(LPBASECLASS pSender, HOBJECT hObj, HSTRING hMsg)
 	HMESSAGEWRITE hMessage;
 	char *pSendName, *pRecvName, *pFilter;
 
-    char* szMessage = g_pLTServer->GetStringData(hMsg);
+    const char* szMessage = g_pLTServer->GetStringData(hMsg);
 
 
 	// Process the message as a command if it is a valid command...
@@ -233,7 +233,7 @@ void SendTriggerMsgToObject(LPBASECLASS pSender, HOBJECT hObj, HSTRING hMsg)
 			}
 		}
 
-        g_pLTServer->WriteToMessageDWord(hMessage, (uint32)g_pLTServer->GetStringData(hMsg));
+        LT2Compat_WritePointer(hMessage, g_pLTServer->GetStringData(hMsg));
         g_pLTServer->EndMessage(hMessage);
 	}
 }
@@ -280,7 +280,7 @@ void SendTriggerMsgToObject(LPBASECLASS pSender, HOBJECT hObj, LTBOOL, const cha
 			}
 		}
 
-        g_pLTServer->WriteToMessageDWord(hMessage, (uint32)szMessage);
+        LT2Compat_WritePointer(hMessage, szMessage);
         g_pLTServer->EndMessage(hMessage);
 	}
 }
@@ -611,7 +611,7 @@ void GetConsoleString(char* sKey, char* sDest, char* sDefault)
         HCONVAR hVar = g_pLTServer->GetGameConVar(sKey);
 		if (hVar)
 		{
-            char* sValue = g_pLTServer->GetVarValueString(hVar);
+            const char* sValue = g_pLTServer->GetVarValueString(hVar);
 			if (sValue)
 			{
 				strcpy(sDest, sValue);

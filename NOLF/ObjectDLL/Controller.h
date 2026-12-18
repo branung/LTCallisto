@@ -35,7 +35,7 @@
 
 
     #include "GameBase.h"
-	#include "commonutilities.h"
+	#include "CommonUtilities.h"
 
 
 	#define MAX_CONTROLLER_TARGETS	8
@@ -112,7 +112,7 @@
 		void		InitialUpdate();
 		void		FirstUpdate();
 		void		Update();
-		void		OnLinkBroken(HOBJECT hObj);
+		void		DoLinkBroken(HOBJECT hObj);
 
         void        Load(HMESSAGEREAD hRead, uint32 dwSaveFlags);
         void        Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags);
@@ -124,7 +124,7 @@
 
 		void		ShowTriggerError(const char *szMsg);
 
-		ParamValue	ParseValue(ParamType paramType, char *pValue);
+		ParamValue	ParseValue(ParamType paramType, const char *pValue);
 		void		SetupCurrentValue(FadeState *pState);
 		void		InterpolateValue(FadeState *pState, float t);
 
@@ -138,7 +138,7 @@
 		float		m_fNextFlickerTime;	// Next time to flicker.
 		float		m_fIntervalMin;		// Flicker interval..
 		float		m_fIntervalMax;
-		DWORD		m_FlickerCounter;	// Decremented each time it flickers.
+		uint32		m_FlickerCounter;	// Decremented each time it flickers.
 		char		m_FlickerMsg[MAX_FLICKERMSG_LEN];
 
 		// Vars for FADE state.

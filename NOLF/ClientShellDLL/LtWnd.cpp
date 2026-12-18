@@ -10,9 +10,9 @@
 ;
 ****************************************************************************/
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "MouseMgr.h"
-#include "LTWnd.h"
+#include "LtWnd.h"
 
 
 #include "InterfaceMgr.h"
@@ -122,7 +122,7 @@ BOOL CLTWnd::Init(int nControlID, char* szWndName, CLTWnd* pParentWnd, HSURFACE 
 	m_hSurf = hSurf;
 	if (hSurf)
 	{
-		DWORD x, y;
+		uint32 x, y;
         g_pLTClient->GetSurfaceDims(hSurf, &x, &y);
 		m_nSurfWidth = m_nWidth = (int)x;
 		m_nSurfHeight = m_nHeight = (int)y;
@@ -132,7 +132,7 @@ BOOL CLTWnd::Init(int nControlID, char* szWndName, CLTWnd* pParentWnd, HSURFACE 
 			// We want centerage
 			if(m_pParentWnd)
 			{
-				DWORD xParent, yParent;
+				uint32 xParent, yParent;
                 g_pLTClient->GetSurfaceDims(m_pParentWnd->GetSurface(),&xParent,&yParent);
 				m_xPos = (xParent-x)/2;
 				m_yPos = (yParent-y)/2;
@@ -258,7 +258,7 @@ HSURFACE CLTWnd::SetSurface(HSURFACE hSurf, BOOL bDeleteSurf)
 	// Get the dims of the current surface
 	HSURFACE hSurfTemp = m_hSurf;
 	m_hSurf = hSurf;
-	DWORD x, y;
+	uint32 x, y;
     g_pLTClient->GetSurfaceDims(hSurf, &x, &y);
 
 /*#ifdef _DEBUG
@@ -843,8 +843,11 @@ BOOL CLTWnd::OnLButtonDown(int xPos, int yPos)
 
 		g_mouseMgr.SetClipRect(&rcClip,!pWnd->IsFlagSet(LTWF_VDRAG),!pWnd->IsFlagSet(LTWF_HDRAG));
 
+		// Confining the pointer to the window is Win32 only. SetClipRect above still applies everywhere.
+#ifdef _WIN32
 		::MapWindowPoints(g_hMainWnd,NULL,(POINT*)&rcClip,2);
 		ClipCursor(&rcClip);
+#endif
 
 		return TRUE;
 	}
@@ -864,7 +867,9 @@ BOOL CLTWnd::OnLButtonUp(int xPos, int yPos)
 	// Stop any draggage
 	//if(s_pWndDrag)
 	g_mouseMgr.SetClipRect(NULL);
+#ifdef _WIN32
 	ClipCursor(g_prcClip);
+#endif
 	//s_pWndDrag = NULL;
 	s_pWndCapture = NULL;
 	return(this != s_pMainWnd);

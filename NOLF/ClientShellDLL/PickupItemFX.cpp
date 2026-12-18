@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PickupItemFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -48,7 +48,7 @@ LTBOOL CPickupItemFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CPickupItemFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CPickupItemFX::CreateObject(CLTClient *pClientDE)
 {
     LTBOOL bRet = CSpecialFX::CreateObject(pClientDE);
 	if (!bRet) return bRet;

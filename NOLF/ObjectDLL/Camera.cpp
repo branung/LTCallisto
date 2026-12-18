@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Camera.h"
 #include "iltserver.h"
 #include "ClientServerShared.h"
@@ -22,7 +22,7 @@ int Camera::sm_nActiveCamera = 0;
 
 BEGIN_CLASS(Camera)
 	ADD_CAMERA_PROPERTIES(0)
-END_CLASS_DEFAULT(Camera, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(Camera, LT2BaseClass, NULL, NULL)
 
 // ----------------------------------------------------------------------- //
 //
@@ -32,7 +32,7 @@ END_CLASS_DEFAULT(Camera, BaseClass, NULL, NULL)
 //
 // ----------------------------------------------------------------------- //
 
-Camera::Camera() : BaseClass(OT_NORMAL)
+Camera::Camera() : LT2BaseClass(OT_NORMAL)
 {
     m_bAllowPlayerMovement  = LTFALSE;
 	m_fActiveTime			= 1.0f;
@@ -117,7 +117,7 @@ uint32 Camera::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // --------------------------------------------------------------------------- //
@@ -134,13 +134,13 @@ uint32 Camera::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD h
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMsg);
 			break;
 		}
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 // ----------------------------------------------------------------------- //

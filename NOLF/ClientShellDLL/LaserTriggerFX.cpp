@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "LaserTriggerFX.h"
 #include "WeaponModel.h"
 #include "VarTrack.h"
@@ -34,7 +34,7 @@ LTBOOL CLaserTriggerFX::Init(HLOCALOBJ hServObj, HMESSAGEREAD hMessage)
     if (!hMessage) return LTFALSE;
 
 	m_cs.hServerObj = hServObj;
-    m_cs.Read(g_pLTClient, hMessage);
+    m_cs.Read(LT2Compat_CSBase(g_pLTClient), hMessage);
 
     return LTTRUE;
 }
@@ -64,7 +64,7 @@ LTBOOL CLaserTriggerFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CLaserTriggerFX::CreateObject(ILTClient* pClientDE)
+LTBOOL CLaserTriggerFX::CreateObject(CLTClient* pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !m_hServerObject) return LTFALSE;
 
@@ -107,7 +107,7 @@ LTBOOL CLaserTriggerFX::CreateObject(ILTClient* pClientDE)
 		bs.fLifeTime	= 1000000.0f;
 		bs.fInitialAlpha= 1.0f;
 		bs.fFinalAlpha	= 1.0f;
-        bs.pFilename    = g_pLTClient->GetStringData(m_cs.hstrSpriteFilename);
+        bs.pFilename    = (char *)g_pLTClient->GetStringData(m_cs.hstrSpriteFilename);
 		bs.dwFlags		= FLAG_VISIBLE | FLAG_GLOWSPRITE | FLAG_SPRITEBIAS;
         bs.bAdditive    = LTTRUE;
 		bs.nType		= OT_SPRITE;

@@ -6,7 +6,7 @@
 
 #define	  WS_ERROR_STRING	"Error"
 
-extern ILTClient *g_pLTClient;
+// No extern for g_pLTClient, for the reason ClientWeaponUtils.cpp gives
 
 inline char* GetWeaponString(uint8 nWeaponId)
 {

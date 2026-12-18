@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIHuman.h"
 #include "AIHumanState.h"
 #include "AIHumanStrategy.h"
@@ -300,7 +300,7 @@ void CAIHumanState::SearchOr(const char* szOr)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanState::Save(HMESSAGEREAD hWrite)
+void CAIHumanState::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -411,7 +411,7 @@ void CAIHumanStateAware::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateAware::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateAware::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -483,7 +483,7 @@ void CAIHumanStateLookAt::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateLookAt::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateLookAt::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -562,7 +562,7 @@ void CAIHumanStateDrowsy::Destructor()
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateDrowsy::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateDrowsy::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -688,7 +688,7 @@ void CAIHumanStateDrowsy::Asleep()
 
 // ----------------------------------------------------------------------- //
 
-LTBOOL CAIHumanStateDrowsy::HandleCommand(char** pTokens, int nArgs)
+LTBOOL CAIHumanStateDrowsy::HandleCommand(const char** pTokens, int nArgs)
 {
 	_ASSERT(pTokens && (nArgs >= 1));
 	if (!pTokens || nArgs < 1) return LTFALSE;
@@ -899,7 +899,7 @@ HMODELANIM CAIHumanStateUnconscious::GetDeathAni(LTBOOL bFront)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateUnconscious::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateUnconscious::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -950,7 +950,7 @@ void CAIHumanStateStunned::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateStunned::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateStunned::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -1377,7 +1377,7 @@ void CAIHumanStatePatrol::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStatePatrol::Save(HMESSAGEREAD hWrite)
+void CAIHumanStatePatrol::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -1737,7 +1737,7 @@ void CAIHumanStateGoto::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateGoto::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateGoto::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -1846,7 +1846,7 @@ void CAIHumanStateFlee::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateFlee::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateFlee::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -2242,7 +2242,7 @@ void CAIHumanStateSearch::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateSearch::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateSearch::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -2523,7 +2523,7 @@ void CAIHumanStateUseObject::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateUseObject::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateUseObject::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -2718,7 +2718,7 @@ void CAIHumanStatePickupObject::HandleModelString(ArgList* pArgList)
 
 	if ( !pArgList || !pArgList->argv || pArgList->argc == 0 ) return;
 
-	char* szKey = pArgList->argv[0];
+	const char* szKey = pArgList->argv[0];
 	if ( !szKey ) return;
 
 	if ( !_stricmp(szKey, c_szKeyPickUp) )
@@ -2833,7 +2833,7 @@ void CAIHumanStatePickupObject::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStatePickupObject::Save(HMESSAGEREAD hWrite)
+void CAIHumanStatePickupObject::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -3052,7 +3052,7 @@ void CAIHumanStateTail::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateTail::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateTail::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -3259,7 +3259,7 @@ void CAIHumanStateFollowFootprint::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateFollowFootprint::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateFollowFootprint::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -3551,7 +3551,7 @@ void CAIHumanStateInvestigate::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateInvestigate::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateInvestigate::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -3876,7 +3876,7 @@ void CAIHumanStateCheckBody::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateCheckBody::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateCheckBody::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -4146,7 +4146,7 @@ void CAIHumanStateChase::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateChase::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateChase::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -4248,7 +4248,7 @@ void CAIHumanStateDraw::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateDraw::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateDraw::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -4595,7 +4595,7 @@ void CAIHumanStateAttack::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateAttack::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateAttack::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -4766,7 +4766,7 @@ void CAIHumanStateAttackProp::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateAttackProp::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateAttackProp::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -4877,7 +4877,7 @@ void CAIHumanStateAttackOnSight::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateAttackOnSight::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateAttackOnSight::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -5077,7 +5077,7 @@ void CAIHumanStateAssassinate::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateAssassinate::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateAssassinate::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -5456,7 +5456,7 @@ void CAIHumanStateAttackFromCover::HandleDamage(const DamageStruct& damage)
 
 // ----------------------------------------------------------------------- //
 
-LTBOOL CAIHumanStateAttackFromCover::HandleCommand(char** pTokens, int nArgs)
+LTBOOL CAIHumanStateAttackFromCover::HandleCommand(const char** pTokens, int nArgs)
 {
 	_ASSERT(pTokens && (nArgs >= 1));
 	if (!pTokens || nArgs < 1) return LTFALSE;
@@ -5697,7 +5697,7 @@ void CAIHumanStateAttackFromCover::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateAttackFromCover::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateAttackFromCover::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -5978,7 +5978,7 @@ void CAIHumanStateAttackFromVantage::HandleDamage(const DamageStruct& damage)
 
 // ----------------------------------------------------------------------- //
 
-LTBOOL CAIHumanStateAttackFromVantage::HandleCommand(char** pTokens, int nArgs)
+LTBOOL CAIHumanStateAttackFromVantage::HandleCommand(const char** pTokens, int nArgs)
 {
 	_ASSERT(pTokens && (nArgs >= 1));
 	if (!pTokens || nArgs < 1) return LTFALSE;
@@ -6015,7 +6015,7 @@ void CAIHumanStateAttackFromVantage::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateAttackFromVantage::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateAttackFromVantage::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -6294,7 +6294,7 @@ void CAIHumanStateAttackFromView::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateAttackFromView::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateAttackFromView::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -6476,7 +6476,7 @@ void CAIHumanStateCover::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateCover::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateCover::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -6773,7 +6773,7 @@ void CAIHumanStatePanic::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStatePanic::Save(HMESSAGEREAD hWrite)
+void CAIHumanStatePanic::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -6940,7 +6940,7 @@ void CAIHumanStateDistress::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateDistress::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateDistress::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -7131,7 +7131,7 @@ void CAIHumanStateGetBackup::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateGetBackup::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateGetBackup::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -7270,7 +7270,7 @@ void CAIHumanStateTalk::HandleBrokenLink(HOBJECT hObject)
 
 // ----------------------------------------------------------------------- //
 
-LTBOOL CAIHumanStateTalk::HandleCommand(char** pTokens, int nArgs)
+LTBOOL CAIHumanStateTalk::HandleCommand(const char** pTokens, int nArgs)
 {
 	if (!pTokens || nArgs < 1) return LTFALSE;
 
@@ -7378,7 +7378,7 @@ void CAIHumanStateTalk::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateTalk::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateTalk::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -7564,7 +7564,7 @@ void CAIHumanStateCharge::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateCharge::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateCharge::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -7721,7 +7721,7 @@ void CAIHumanStateAnimate::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateAnimate::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateAnimate::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -7833,7 +7833,7 @@ void CAIHumanStateCome::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateCome::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateCome::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -8057,7 +8057,7 @@ void CAIHumanStateFollow::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateFollow::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateFollow::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -8205,7 +8205,7 @@ void CAIHumanStateParaShoot::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateParaShoot::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateParaShoot::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -8295,7 +8295,7 @@ void CAIHumanStateParaDie::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateParaDie::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateParaDie::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -8383,7 +8383,7 @@ void CAIHumanStateParaEscape::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateParaEscape::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateParaEscape::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -8522,7 +8522,7 @@ void CAIHumanStateHeliAttack::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateHeliAttack::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateHeliAttack::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -8561,7 +8561,7 @@ void CAIHumanStateHeliAttack::HandleBrokenLink(HOBJECT hObject)
 
 // ----------------------------------------------------------------------- //
 
-LTBOOL CAIHumanStateHeliAttack::HandleCommand(char** pTokens, int nArgs)
+LTBOOL CAIHumanStateHeliAttack::HandleCommand(const char** pTokens, int nArgs)
 {
 	_ASSERT(pTokens && (nArgs >= 1));
 	if (!pTokens || nArgs < 1) return LTFALSE;
@@ -8798,7 +8798,7 @@ void CAIHumanStateScotBox::HandleModelString(ArgList* pArgList)
 			if (hClient)
 			{
 				HMESSAGEWRITE hMessage = g_pLTServer->StartMessage(hClient, MID_SHAKE_SCREEN);
-				g_pLTServer->WriteToMessageVector(hMessage, &LTVector(5, 5, 5));
+				g_pLTServer->WriteToMessageVector(hMessage, LT2_TEMP(LTVector(5, 5, 5)));
 				g_pLTServer->EndMessage(hMessage);
 			}
 		}
@@ -9216,7 +9216,7 @@ void CAIHumanStateScotBox::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateScotBox::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateScotBox::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -9347,7 +9347,7 @@ LTBOOL CAIHumanStateIngeSing::Init(CAIHuman* pAIHuman)
 
 // ----------------------------------------------------------------------- //
 
-LTBOOL CAIHumanStateIngeSing::HandleCommand(char** pTokens, int nArgs)
+LTBOOL CAIHumanStateIngeSing::HandleCommand(const char** pTokens, int nArgs)
 {
 	_ASSERT(pTokens && (nArgs >= 1));
 	if (!pTokens || nArgs < 1) return LTFALSE;
@@ -9524,7 +9524,7 @@ void CAIHumanStateIngeSing::HandleModelString(ArgList* pArgList)
 			if (hClient)
 			{
                 HMESSAGEWRITE hMessage = g_pLTServer->StartMessage(hClient, MID_SHAKE_SCREEN);
-                g_pLTServer->WriteToMessageVector(hMessage, &LTVector(1, 1, 1));
+                g_pLTServer->WriteToMessageVector(hMessage, LT2_TEMP(LTVector(1, 1, 1)));
                 g_pLTServer->EndMessage(hMessage);
 			}
 		}
@@ -9838,7 +9838,8 @@ HOBJECT CAIHumanStateIngeSing::FindTeleporter()
 	uint32 cAttempts = 64;
 	while ( cAttempts-- )
 	{
-		uint32 iTeleporter = GetRandom(0, m_cTeleporters-1);
+		// Signed, as MusicMgr.cpp's mood index, so no teleporters reads one element back
+		int32 iTeleporter = GetRandom(0, (int32)m_cTeleporters-1);
 		if ( !abValidTeleporters[iTeleporter] ) continue;
 
 		HOBJECT hTeleporter = m_ahTeleporters[iTeleporter];
@@ -9983,7 +9984,7 @@ void CAIHumanStateIngeSing::Load(HMESSAGEREAD hRead)
 
 // ----------------------------------------------------------------------- //
 
-void CAIHumanStateIngeSing::Save(HMESSAGEREAD hWrite)
+void CAIHumanStateIngeSing::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 

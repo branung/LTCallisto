@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ObjectMsgs.h"
 #include "MsgIDs.h"
 #include "SFXMsgIds.h"
@@ -42,7 +42,7 @@ CAnimatorAIAnimal::~CAnimatorAIAnimal()
 //
 // ----------------------------------------------------------------------- //
 
-void CAnimatorAIAnimal::Init(ILTCSBase *pInterface, HOBJECT hObject)
+void CAnimatorAIAnimal::Init(CLTCSBase *pInterface, HOBJECT hObject)
 {
 	CAnimator::Init(pInterface, hObject);
 

@@ -1,9 +1,9 @@
 
-#include "stdafx.h"
-#include "SprinklesFX.h"
+#include "Stdafx.h"
+#include "sprinklesfx.h"
 #include "FXButeMgr.h"
 #include "ClientServerShared.h"
-#include "commonutilities.h"
+#include "CommonUtilities.h"
 
 
 class ModelObjControl : public FXObjControl
@@ -174,7 +174,7 @@ LTBOOL SprinklesFX::Init(HLOCALOBJ hServObj, HMESSAGEREAD hMessage)
 	SPRINKLESCREATESTRUCT scs;
 
 	scs.hServerObj = hServObj;
-    scs.Read(g_pLTClient, hMessage);
+    scs.Read(LT2Compat_CSBase(g_pLTClient), hMessage);
 
     LTBOOL result = Init(&scs);
     for(uint32 i = 0; i < MAX_SPRINKLE_TYPES; i++)
@@ -236,7 +236,7 @@ LTBOOL SprinklesFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 		ocs.Clear();
 		ocs.m_Flags = FLAG_VISIBLE;
 
-        char *pTemp = g_pLTClient->GetStringData(pConstruct->m_hFilename);
+        const char *pTemp = g_pLTClient->GetStringData(pConstruct->m_hFilename);
 		strncpy(tempFilename,pTemp,ARRAY_LEN(tempFilename));
 
         pTemp = g_pLTClient->GetStringData(pConstruct->m_hSkinName);
@@ -379,10 +379,14 @@ LTBOOL SprinklesFX::Update()
 			pType->m_pControl->SetObjPos(pType, pFXObj, curPos);
 			pType->m_pControl->ShowObj(pFXObj);
 
+			// The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+			const float fRndArg29_2 = (float)(GetRandom(-pType->m_Speed, pType->m_Speed));
+			const float fRndArg29_1 = (float)(GetRandom(-pType->m_Speed, pType->m_Speed));
+			const float fRndArg29_0 = (float)(GetRandom(-pType->m_Speed, pType->m_Speed));
 			pFXObj->m_Velocity.Init(
-				GetRandom(-pType->m_Speed, pType->m_Speed),
-				GetRandom(-pType->m_Speed, pType->m_Speed),
-				GetRandom(-pType->m_Speed, pType->m_Speed));
+				fRndArg29_0,
+				fRndArg29_1,
+				fRndArg29_2);
 
 			// Random starting angles.
 			pFXObj->m_Angles.x = GetRandom(0.0f, MATH_CIRCLE);

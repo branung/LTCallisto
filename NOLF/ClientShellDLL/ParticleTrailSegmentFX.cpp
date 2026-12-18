@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ParticleTrailSegmentFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -78,7 +78,7 @@ LTBOOL CParticleTrailSegmentFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CParticleTrailSegmentFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CParticleTrailSegmentFX::CreateObject(CLTClient *pClientDE)
 {
     if (!pClientDE || !m_hServerObject) return LTFALSE;
 

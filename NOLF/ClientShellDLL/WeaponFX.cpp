@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "WeaponFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -268,7 +268,7 @@ LTBOOL CWeaponFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CWeaponFX::CreateObject(ILTClient* pClientDE)
+LTBOOL CWeaponFX::CreateObject(CLTClient* pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !g_pWeaponMgr) return LTFALSE;
 
@@ -460,7 +460,11 @@ LTBOOL CWeaponFX::CreateObject(ILTClient* pClientDE)
 
 		pls.vStartPos			= m_vFirePos;
 		pls.vEndPos				= m_vPos;
-        pls.vInnerColorStart    = LTVector(GetRandom(127.0f, 255.0f), GetRandom(127.0f, 255.0f), GetRandom(127.0f, 255.0f));
+        // The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+        const float fRndArg28_2 = (float)(GetRandom(127.0f, 255.0f));
+        const float fRndArg28_1 = (float)(GetRandom(127.0f, 255.0f));
+        const float fRndArg28_0 = (float)(GetRandom(127.0f, 255.0f));
+        pls.vInnerColorStart    = LTVector(fRndArg28_0, fRndArg28_1, fRndArg28_2);
 		pls.vInnerColorEnd		= pls.vInnerColorStart;
         pls.vOuterColorStart    = LTVector(0, 0, 0);
         pls.vOuterColorEnd      = LTVector(0, 0, 0);

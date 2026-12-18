@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "GlobalMgr.h"
 
 // ----------------------------------------------------------------------- //
@@ -21,7 +21,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CGlobalMgr::Init(ILTCSBase *pInterface)
+LTBOOL CGlobalMgr::Init(CLTCSBase *pInterface)
 {
     if (!m_DebrisMgr.Init(pInterface))
 	{

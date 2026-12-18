@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Switch.h"
 #include "ServerUtilities.h"
 
@@ -72,7 +72,7 @@ Switch::Switch() : Door()
 
 Switch::~Switch()
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 
 	if (m_hstrOnTriggerTarget)
 	{
@@ -167,7 +167,7 @@ uint32 Switch::EngineMessageFn(uint32 messageID, void *pData, float fData)
 
 LTBOOL Switch::ReadProp(ObjectCreateStruct *)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
     if (!pServerDE) return LTFALSE;
 
 	GenericProp genProp;
@@ -282,7 +282,7 @@ void Switch::SetClosing()
 
 void Switch::InitialUpdate()
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE) return;
 
     uint32 dwUsrFlgs = g_pLTServer->GetObjectUserFlags(m_hObject);
@@ -300,7 +300,7 @@ void Switch::InitialUpdate()
 
 void Switch::Save(HMESSAGEWRITE hWrite, uint8 nType)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	pServerDE->WriteToMessageHString(hWrite, m_hstrOnTriggerTarget);
@@ -320,7 +320,7 @@ void Switch::Save(HMESSAGEWRITE hWrite, uint8 nType)
 
 void Switch::Load(HMESSAGEREAD hRead, uint8 nType)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
 	m_hstrOnTriggerTarget	= pServerDE->ReadFromMessageHString(hRead);

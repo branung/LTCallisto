@@ -14,7 +14,7 @@ enum
 	kMaxViewNodes = 16
 };
 
-class AIVolume : public BaseClass
+class AIVolume : public LT2BaseClass
 {
 	public :
 

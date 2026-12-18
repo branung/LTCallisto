@@ -14,13 +14,13 @@
 #include "ltengineobjects.h"
 #include "ClientServerShared.h"
 
-class NodeLine : public BaseClass
+class NodeLine : public LT2BaseClass
 {
 	public : // Public methods
 
 		// Ctors/dtors/etc
 
-		NodeLine() : BaseClass (OT_NORMAL) {}
+		NodeLine() : LT2BaseClass (OT_NORMAL) {}
 
 		// Simple accessors
 

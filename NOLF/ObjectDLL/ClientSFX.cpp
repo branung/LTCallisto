@@ -8,11 +8,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ClientSFX.h"
 
 BEGIN_CLASS(CClientSFX)
-END_CLASS_DEFAULT_FLAGS(CClientSFX, BaseClass, NULL, NULL, CF_HIDDEN)
+END_CLASS_DEFAULT_FLAGS(CClientSFX, LT2BaseClass, NULL, NULL, CF_HIDDEN)
 
 // ----------------------------------------------------------------------- //
 //
@@ -22,6 +22,6 @@ END_CLASS_DEFAULT_FLAGS(CClientSFX, BaseClass, NULL, NULL, CF_HIDDEN)
 //
 // ----------------------------------------------------------------------- //
 
-CClientSFX::CClientSFX(uint8 nType) : BaseClass(nType)
+CClientSFX::CClientSFX(uint8 nType) : LT2BaseClass(nType)
 {
 }

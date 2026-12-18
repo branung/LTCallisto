@@ -9,7 +9,7 @@
 // ----------------------------------------------------------------------- //
 
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "MultiplayerMenu.h"
 #include "FolderCommands.h"
 #include "InterfaceMgr.h"

@@ -1,7 +1,7 @@
 // FolderHost.cpp: implementation of the CFolderHost class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderHost.h"
 #include "FolderMgr.h"
 #include "FolderCommands.h"
@@ -614,7 +614,7 @@ void CFolderHost::FillGameStruct(NetGame *pNG)
 		pNG->m_byNumOptions = MAX_GAME_OPTIONS;
 
 
-	for (i = 0; i < pNG->m_byNumOptions; i++)
+	for (int i= 0; i < pNG->m_byNumOptions; i++)
 	{
 		OPTION* pOpt = g_pServerOptionMgr->GetOption(i);
 		if (m_nGameType == pOpt->eGameType || pOpt->eGameType == SINGLE)
@@ -704,7 +704,7 @@ LTBOOL CFolderHost::LaunchGame()
 	uint16 nPort = (uint16)atoi(m_szPort);
 
 	req.m_HostInfo.m_Port = nPort;
-    req.m_HostInfo.m_dwMaxPlayers = (uint32)GetConsoleInt("NetMaxPlayers",16)-1;
+    req.m_HostInfo.m_dwMaxConnections = (uint32)GetConsoleInt("NetMaxPlayers",16)-1;
 
 	strcpy(req.m_HostInfo.m_sName,g_vtNetSessionName.GetStr());
 

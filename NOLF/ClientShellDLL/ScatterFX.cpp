@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScatterFX.h"
 #include "iltclient.h"
 #include "GameClientShell.h"
@@ -115,7 +115,7 @@ LTBOOL CScatterFX::Init( SFXCREATESTRUCT* psfxCreateStruct )
 }
 
 
-LTBOOL CScatterFX::CreateObject( ILTClient* pClientDE )
+LTBOOL CScatterFX::CreateObject( CLTClient* pClientDE )
 {
 	if( !CSpecialFX::CreateObject( pClientDE ) )
 		return LTFALSE;

@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "AIRegion.h"
 #include "AIVolumeMgr.h"
 #include "AINodeMgr.h"
@@ -175,7 +175,7 @@ BEGIN_CLASS(AIRegion)
 		ADD_STRINGPROP_FLAG(PostSearchMsg31, "", PF_GROUP2)
 		ADD_STRINGPROP_FLAG(PostSearchMsg32, "", PF_GROUP2)
 
-END_CLASS_DEFAULT(AIRegion, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(AIRegion, LT2BaseClass, NULL, NULL)
 
 // ----------------------------------------------------------------------- //
 //
@@ -185,7 +185,7 @@ END_CLASS_DEFAULT(AIRegion, BaseClass, NULL, NULL)
 //
 // ----------------------------------------------------------------------- //
 
-AIRegion::AIRegion() : BaseClass(OT_NORMAL)
+AIRegion::AIRegion() : LT2BaseClass(OT_NORMAL)
 {
 	for ( uint32 iVolume = 0 ; iVolume < kMaxVolumes ; iVolume++ )
 	{
@@ -275,7 +275,7 @@ uint32 AIRegion::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 	{
 		case MID_PRECREATE:
 		{
-            uint32 dwRet = BaseClass::EngineMessageFn(messageID, pData, fData);
+            uint32 dwRet = LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 
 			int nInfo = (int)fData;
 			if (nInfo == PRECREATE_WORLDFILE || nInfo == PRECREATE_STRINGPROP)
@@ -289,7 +289,7 @@ uint32 AIRegion::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // ----------------------------------------------------------------------- //

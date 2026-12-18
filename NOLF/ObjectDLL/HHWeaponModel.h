@@ -17,7 +17,7 @@
 
 class CWeapon;
 
-class CHHWeaponModel : public BaseClass
+class CHHWeaponModel : public LT2BaseClass
 {
 	public :
 

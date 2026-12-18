@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "LensFlareFX.h"
 #include "GameClientShell.h"
 #include "VarTrack.h"
@@ -121,7 +121,7 @@ LTBOOL CLensFlareFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CLensFlareFX::CreateObject(ILTClient* pClientDE)
+LTBOOL CLensFlareFX::CreateObject(CLTClient* pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !m_hServerObject) return LTFALSE;
 
@@ -136,7 +136,7 @@ LTBOOL CLensFlareFX::CreateObject(ILTClient* pClientDE)
 	m_pClientDE->GetObjectPos(m_hServerObject, &(createStruct.m_Pos));
 	createStruct.m_ObjectType = OT_SPRITE;
 
-	char* pFilename = m_pClientDE->GetStringData(m_cs.hstrSpriteFile);
+	const char* pFilename = m_pClientDE->GetStringData(m_cs.hstrSpriteFile);
     if (!pFilename) return LTFALSE;
 
 	SAFE_STRCPY(createStruct.m_Filename, pFilename);

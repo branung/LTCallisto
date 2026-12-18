@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PropTypeMgr.h"
 #include "CommonUtilities.h"
 #include "DebrisMgr.h"
@@ -84,7 +84,7 @@ CPropTypeMgr::~CPropTypeMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CPropTypeMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CPropTypeMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pPropTypeMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;
@@ -403,7 +403,7 @@ LTRESULT CPropTypeMgrPlugin::PreHook_EditStringList(
 		char szFile[256];
 		sprintf(szFile, "%s\\%s", szRezPath, PTMGR_DEFAULT_FILE);
         sm_PropTypeMgr.SetInRezFile(LTFALSE);
-        sm_PropTypeMgr.Init(g_pLTServer, szFile);
+        sm_PropTypeMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
 	}
 
 	if (!PopulateStringList(aszStrings, pcStrings, cMaxStrings, cMaxStringLength))
@@ -482,7 +482,7 @@ LTRESULT CPropTypeMgrPlugin::PreHook_Dims(
 		char szFile[256];
 		sprintf(szFile, "%s\\%s", szRezPath, PTMGR_DEFAULT_FILE);
         sm_PropTypeMgr.SetInRezFile(LTFALSE);
-        sm_PropTypeMgr.Init(g_pLTServer, szFile);
+        sm_PropTypeMgr.Init(LT2Compat_CSBase(g_pLTServer), szFile);
 	}
 
 	PROPTYPE* pPropType = g_pPropTypeMgr->GetPropType((char*)szPropValue);

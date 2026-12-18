@@ -9,7 +9,7 @@ class CAI;
 class CAISense;
 class CAISenseRecorder;
 
-class AIGroup : public BaseClass
+class AIGroup : public LT2BaseClass
 {
 	public : // Public constants
 

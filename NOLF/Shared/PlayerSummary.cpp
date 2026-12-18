@@ -10,11 +10,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PlayerSummary.h"
 #include "GameButeMgr.h"
 #include "ClientServerShared.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "CommonUtilities.h"
 
 #if defined(_CLIENTBUILD)
@@ -98,7 +98,7 @@ void CPlayerSummaryMgr::Term()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CPlayerSummaryMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CPlayerSummaryMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (!szAttributeFile) return LTFALSE;
     if (!g_pMissionMgr) return LTFALSE;
@@ -176,7 +176,7 @@ LTBOOL CPlayerSummaryMgr::Init(ILTCSBase *pInterface, const char* szAttributeFil
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CPlayerSummaryMgr::Save(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
+LTBOOL CPlayerSummaryMgr::Save(CLTCSBase *pInterface, HMESSAGEWRITE hWrite)
 {
 	// Only save in single player...
 
@@ -236,7 +236,7 @@ LTBOOL CPlayerSummaryMgr::Save(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CPlayerSummaryMgr::Load(ILTCSBase *pInterface, HMESSAGEREAD hRead)
+LTBOOL CPlayerSummaryMgr::Load(CLTCSBase *pInterface, HMESSAGEREAD hRead)
 {
 	// Only save in single player...
 
@@ -270,7 +270,7 @@ LTBOOL CPlayerSummaryMgr::Load(ILTCSBase *pInterface, HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CPlayerSummaryMgr::RefreshData(ILTCSBase *pInterface)
+void CPlayerSummaryMgr::RefreshData(CLTCSBase *pInterface)
 {
 	m_buteMgr.Term();
 	m_buteMgr.Init(GBM_DisplayError);
@@ -324,7 +324,7 @@ void CPlayerSummaryMgr::HandleLevelStart()
 
 	// Save this value out so we won't have to calculate it again...
 
-    Save(g_pLTServer);
+    Save(LT2Compat_CSBase(g_pLTServer));
 }
 
 // ----------------------------------------------------------------------- //
@@ -349,7 +349,7 @@ void CPlayerSummaryMgr::HandleLevelEnd(CPlayerObj* pPlayer)
 		WriteRankData();
 	}
 
-    Save(g_pLTServer);
+    Save(LT2Compat_CSBase(g_pLTServer));
 
 	SendDataToClient(pPlayer->GetClient());
 }
@@ -616,7 +616,7 @@ void CPlayerSummaryMgr::SendDataToClient(HCLIENT hClient)
     HMESSAGEWRITE hWrite = g_pLTServer->StartMessage(hClient, MID_PLAYER_SUMMARY);
 	if (hWrite)
 	{
-        pMissionSummary->WriteClientData(g_pLTServer, hWrite);
+        pMissionSummary->WriteClientData(LT2Compat_CSBase(g_pLTServer), hWrite);
         g_pLTServer->EndMessage(hWrite);
 	}
 }
@@ -710,7 +710,7 @@ void CPlayerSummaryMgr::ReadClientData(HMESSAGEREAD hRead)
 	if (!pMissionSummary) return;
 
 
-    pMissionSummary->ReadClientData(g_pLTClient, hRead);
+    pMissionSummary->ReadClientData(LT2Compat_CSBase(g_pLTClient), hRead);
 }
 
 
@@ -730,7 +730,7 @@ LTBOOL CPlayerSummaryMgr::ReadRankData()
 
 	// Make sure we are up-to-date...
 
-    RefreshData(g_pLTClient);
+    RefreshData(LT2Compat_CSBase(g_pLTClient));
 
 	// Get the player rank data...
 
@@ -950,7 +950,7 @@ void CPlayerSummaryMgr::CompleteMission(int nMissionNum)
 
 	if ((nMissionNum+1) > mis)
 		m_buteMgr.SetInt(PSMGR_STATUS_TAG,PSMGR_MISSION,(nMissionNum+1));
-    Save(g_pLTClient);
+    Save(LT2Compat_CSBase(g_pLTClient));
 }
 
 // ----------------------------------------------------------------------- //
@@ -987,7 +987,7 @@ void CPlayerSummaryMgr::ClearStatus()
 	m_buteMgr.SetString(PSMGR_STATUS_TAG,PSMGR_MODS,CString(""));
 	m_buteMgr.SetString(PSMGR_STATUS_TAG,PSMGR_GEAR,CString(""));
 	m_buteMgr.SetInt(PSMGR_STATUS_TAG,PSMGR_MISSION,0);
-    Save(g_pLTClient);
+    Save(LT2Compat_CSBase(g_pLTClient));
 }
 
 
@@ -1222,7 +1222,7 @@ void CPlayerSummaryMgr::CalcMissionRank(MISSION* pMission, MISSIONSUMMARY* pSumm
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CPlayerSummaryMgr::Parse(ILTCSBase *pInterface, const char* sButeFile)
+LTBOOL CPlayerSummaryMgr::Parse(CLTCSBase *pInterface, const char* sButeFile)
 {
 	// Sanity checks...
 

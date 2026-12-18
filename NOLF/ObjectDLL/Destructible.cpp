@@ -10,11 +10,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include <stdio.h>
 #include "Destructible.h"
 #include "iltserver.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "Projectile.h"
 #include "ServerUtilities.h"
 #include "Character.h"
@@ -98,7 +98,7 @@ LTBOOL DamageStruct::DoDamage(LPBASECLASS pDamager, HOBJECT hVictim, HOBJECT hCo
 //
 // ----------------------------------------------------------------------- //
 
-CDestructible::CDestructible() : IAggregate()
+CDestructible::CDestructible() : LT2Aggregate()
 {
     m_hObject                   = LTNULL;
     m_hLastDamager              = LTNULL;
@@ -261,7 +261,7 @@ uint32 CDestructible::EngineMessageFn(LPBASECLASS pObject, uint32 messageID, voi
 		break;
 	}
 
-    return IAggregate::EngineMessageFn(pObject, messageID, pData, fData);
+    return LT2Aggregate::EngineMessageFn(pObject, messageID, pData, fData);
 }
 
 
@@ -316,7 +316,7 @@ uint32 CDestructible::ObjectMessageFn(LPBASECLASS pObject, HOBJECT hSender, uint
 		default : break;
 	}
 
-    return IAggregate::ObjectMessageFn(pObject, hSender, messageID, hRead);
+    return LT2Aggregate::ObjectMessageFn(pObject, hSender, messageID, hRead);
 }
 
 // ----------------------------------------------------------------------- //
@@ -351,7 +351,7 @@ void CDestructible::HandleLinkBroken(HOBJECT hObj)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CDestructible::ReadProp(BaseClass *pObject, ObjectCreateStruct *pStruct)
+LTBOOL CDestructible::ReadProp(LPBASECLASS pObject, ObjectCreateStruct *pStruct)
 {
     if (!pStruct) return LTFALSE;
 
@@ -1640,7 +1640,7 @@ void CDestructible::HandleTrigger(LPBASECLASS pObject, HOBJECT hSender, HMESSAGE
 {
 	if (m_bDead) return;
 
-	const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+	const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 	// See if we should destroy ourself...
 
@@ -1815,7 +1815,7 @@ LTBOOL CDestructible::DebugDamageOn()
     LTBOOL bRet = LTFALSE;
 
     HCONVAR hVar  = g_pLTServer->GetGameConVar("SetDamage");
-    char* pVal = g_pLTServer->GetVarValueString(hVar);
+    const char* pVal = g_pLTServer->GetVarValueString(hVar);
 
     if (!pVal) return LTFALSE;
 

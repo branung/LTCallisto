@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "LayoutMgr.h"
 
 
@@ -370,7 +370,7 @@ CLayoutMgr::~CLayoutMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CLayoutMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CLayoutMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pLayoutMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;

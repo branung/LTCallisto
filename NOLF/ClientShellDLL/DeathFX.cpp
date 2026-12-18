@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "DeathFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -50,7 +50,7 @@ LTBOOL CDeathFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CDeathFX::CreateObject(ILTClient* pClientDE)
+LTBOOL CDeathFX::CreateObject(CLTClient* pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE) || !g_pGameClientShell) return LTFALSE;
 

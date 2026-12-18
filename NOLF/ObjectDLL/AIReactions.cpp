@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "StdAfx.h"
+#include "Stdafx.h"
 #include "AIUtils.h"
 #include "AI.h"
 
@@ -300,5 +300,5 @@ int g_cAIReactions = sizeof(g_aAIReactions)/sizeof(REACTIONSTRUCT);
 
 void CAI::DoReaction(HSTRING hstrReaction, CAISense* pAISense, LTBOOL bIndividual)
 {
-    char* szReaction = g_pLTServer->GetStringData(hstrReaction);
+    const char* szReaction = g_pLTServer->GetStringData(hstrReaction);
 }

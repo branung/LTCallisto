@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIMovement.h"
 #include "AIHuman.h"
 #include "AIDog.h"
@@ -185,7 +185,7 @@ void CAIMovementHuman::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIMovementHuman::Save(HMESSAGEREAD hWrite)
+void CAIMovementHuman::Save(HMESSAGEWRITE hWrite)
 {
 	m_aniMovement.Save(hWrite);
 
@@ -358,7 +358,7 @@ void CAIMovementDog::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIMovementDog::Save(HMESSAGEREAD hWrite)
+void CAIMovementDog::Save(HMESSAGEWRITE hWrite)
 {
 	SAVE_DWORD(m_eState);
 	SAVE_VECTOR(m_vDest);
@@ -525,7 +525,7 @@ void CAIMovementPoodle::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIMovementPoodle::Save(HMESSAGEREAD hWrite)
+void CAIMovementPoodle::Save(HMESSAGEWRITE hWrite)
 {
 	SAVE_DWORD(m_eState);
 	SAVE_VECTOR(m_vDest);
@@ -695,7 +695,7 @@ void CAIMovementShark::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIMovementShark::Save(HMESSAGEREAD hWrite)
+void CAIMovementShark::Save(HMESSAGEWRITE hWrite)
 {
 	SAVE_DWORD(m_eState);
 	SAVE_VECTOR(m_vDest);
@@ -875,7 +875,7 @@ void CAIMovementHelicopter::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIMovementHelicopter::Save(HMESSAGEREAD hWrite)
+void CAIMovementHelicopter::Save(HMESSAGEWRITE hWrite)
 {
 	SAVE_DWORD(m_eState);
 	SAVE_VECTOR(m_vDest);

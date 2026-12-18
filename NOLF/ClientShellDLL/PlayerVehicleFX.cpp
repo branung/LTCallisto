@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "PlayerVehicleFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -35,7 +35,7 @@ LTBOOL CPlayerVehicleFX::Init(HLOCALOBJ hServObj, HMESSAGEREAD hMessage)
 	PVCREATESTRUCT cs;
 
 	cs.hServerObj = hServObj;
-    cs.Read(g_pLTClient, hMessage);
+    cs.Read(LT2Compat_CSBase(g_pLTClient), hMessage);
 
 	return Init(&cs);
 }

@@ -1,5 +1,5 @@
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "keyframer_light.h"
 
 
@@ -11,7 +11,7 @@ BEGIN_CLASS(KeyframerLight)
 	ADD_COLORPROP(InnerColor, 255.0f, 255.0f, 255.0f)
 	ADD_COLORPROP(OuterColor, 0.0f, 0.0f, 0.0f)
     ADD_BOOLPROP(UseShadowMaps, LTTRUE)
-END_CLASS_DEFAULT_FLAGS(KeyframerLight, BaseClass, NULL, NULL, 0)
+END_CLASS_DEFAULT_FLAGS(KeyframerLight, LT2BaseClass, NULL, NULL, 0)
 
 
 
@@ -60,7 +60,7 @@ void ReadKLProps(ILTPreLight *pInterface, HPREOBJECT hObject, KLProps *pProps)
 }
 
 
-LTBOOL IsKeyframerLight(ILTServer *pServerDE, HOBJECT hObj)
+LTBOOL IsKeyframerLight(CLTServer *pServerDE, HOBJECT hObj)
 {
 	HCLASS hKeylightClass, hObjClass;
 
@@ -76,7 +76,7 @@ void SetupLightAnimPosition(LAInfo &info, uint32 nTotalFrames, float fPercent)
 	float frame0Percent, frame1Percent;
 
 	// Figure out where we are.
-	info.m_iFrames[0] = (DWORD)(fPercent * (nTotalFrames - 1));
+	info.m_iFrames[0] = (uint32)(fPercent * (nTotalFrames - 1));
 	info.m_iFrames[1] = info.m_iFrames[0] + 1;
 	if(info.m_iFrames[0] >= nTotalFrames)
 		info.m_iFrames[0] = nTotalFrames - 1;
@@ -121,7 +121,7 @@ uint32 KeyframerLight::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fD
 		break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 

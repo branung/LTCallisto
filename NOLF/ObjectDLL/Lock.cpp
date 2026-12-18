@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Lock.h"
 #include "SoundMgr.h"
 #include "ServerUtilities.h"
@@ -178,7 +178,7 @@ uint32 Lock::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREAD hRe
             ILTCommon* pCommon = g_pLTServer->Common();
 			if (!pCommon) return 0;
 
-			const char *szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char *szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			// ConParse does not destroy szMsg, so this is safe
 			ConParse parse;
@@ -296,7 +296,7 @@ void Lock::HandleGadgetMsg(HOBJECT hSender, ConParse & parse)
 	if (m_hstrPickSnd)
 	{
  
-        char* pSound = g_pLTServer->GetStringData(m_hstrPickSnd);
+        const char* pSound = g_pLTServer->GetStringData(m_hstrPickSnd);
 		if (pSound)
 		{
 			g_pServerSoundMgr->PlaySoundFromPos(vPos, pSound, m_fSndRadius,
@@ -547,7 +547,7 @@ void Lock::SetupUnlockState()
         LTVector vPos;
         g_pLTServer->GetObjectPos(m_hObject, &vPos);
 
-        char* pSound = g_pLTServer->GetStringData(m_hstrUnlockSnd);
+        const char* pSound = g_pLTServer->GetStringData(m_hstrUnlockSnd);
 		if (pSound)
 		{
 			g_pServerSoundMgr->PlaySoundFromPos(vPos, pSound, m_fSndRadius,
@@ -560,7 +560,7 @@ void Lock::SetupUnlockState()
 
 	if (m_hstrUnlockCmd)
 	{
-        char* pCmd = g_pLTServer->GetStringData(m_hstrUnlockCmd);
+        const char* pCmd = g_pLTServer->GetStringData(m_hstrUnlockCmd);
 
 		if (pCmd && g_pCmdMgr->IsValidCmd(pCmd))
 		{

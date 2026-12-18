@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "SoundFX.h"
 #include "iltclient.h"
 
@@ -39,7 +39,7 @@ LTBOOL CSoundFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CSoundFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CSoundFX::CreateObject(CLTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 
@@ -62,7 +62,8 @@ LTBOOL CSoundFX::CreateObject(ILTClient *pClientDE)
 LTBOOL CSoundFX::Update()
 {
 	// Stay around as long as we have a valid sound...
-	return (LTBOOL) m_hSnd;
+	// A null test, because casting the handle to LTBOOL truncates it on 64 bit builds
+	return m_hSnd ? LTTRUE : LTFALSE;
 }
 
 

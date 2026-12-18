@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIPoodle.h"
 
 BEGIN_CLASS(AI_Poodle)
@@ -122,7 +122,7 @@ LTBOOL AI_Poodle::ReadProp(ObjectCreateStruct *pData)
 
 	if ( m_hstrAttributeTemplate )
 	{
-        char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
+        const char *szAttributeTemplate = g_pLTServer->GetStringData(m_hstrAttributeTemplate);
 		int nTemplateID = g_pAIButeMgr->GetTemplateIDByName(szAttributeTemplate);
 
 		if ( nTemplateID < 0 )
@@ -161,7 +161,7 @@ LTBOOL AI_Poodle::ReadProp(ObjectCreateStruct *pData)
 //
 // --------------------------------------------------------------------------- //
 
-LTBOOL AI_Poodle::HandleCommand(char** pTokens, int nArgs)
+LTBOOL AI_Poodle::HandleCommand(const char** pTokens, int nArgs)
 {
 	// Let base class have a whack at it...
 
@@ -346,7 +346,7 @@ void AI_Poodle::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
     uint32 dwState;
 	LOAD_DWORD(dwState);
 
-	if (dwState != (DWORD)-1)
+	if (dwState != (uint32)-1)
 	{
 		SetState((CAIPoodleState::AIPoodleStateType)dwState);
 

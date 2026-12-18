@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ParticleExplosionFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -82,7 +82,7 @@ LTBOOL CParticleExplosionFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CParticleExplosionFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CParticleExplosionFX::CreateObject(CLTClient *pClientDE)
 {
     LTBOOL bRet = CBaseParticleSystemFX::CreateObject(pClientDE);
 	if (!bRet) return bRet;

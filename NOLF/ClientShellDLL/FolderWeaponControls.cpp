@@ -1,7 +1,7 @@
 // FolderWeaponControls.cpp: implementation of the CFolderWeaponControls class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "FolderWeaponControls.h"
 #include "FolderMgr.h"
 #include "FolderCommands.h"
@@ -144,7 +144,7 @@ void CFolderWeaponControls::WriteBindings()
 		if (i < 9)
 			sprintf(str, "rangebind \"%s\" \"%s\" 0 0 \"%s\"", ptr->strDeviceName, szTriggers[i], action);
 		else
-			sprintf(str, "rangebind \"%s\" \"##11\" 0 0 \"%s\"", ptr->strDeviceName, action);
+			sprintf(str, "rangebind \"%s\" \"11\" 0 0 \"%s\"", ptr->strDeviceName, action);
 			
         g_pLTClient->RunConsoleString(str);
 	}
@@ -434,7 +434,7 @@ void CFolderWeaponControls::CreateModelSFX()
 	VEC_ADD(vModPos,vModPos,m_vOffset);
 
 	VEC_MULSCALAR(vTemp, vF, vModPos.z);
-	VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetXRatio());
+	VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetInterfaceZRatio());
 	VEC_ADD(vPos, vPos, vTemp);
 
 	VEC_MULSCALAR(vTemp, vR, vModPos.x);

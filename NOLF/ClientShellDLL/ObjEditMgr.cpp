@@ -8,11 +8,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ObjEditMgr.h"
 #include "MessageMgr.h"
 #include "GameClientShell.h"
-#include "MsgIds.h"
+#include "MsgIDs.h"
 #include "VKDefs.h"
 
 extern CCheatMgr*		g_pCheatMgr;
@@ -20,7 +20,7 @@ extern CGameClientShell* g_pGameClientShell;
 
 CObjEditMgr* g_pEditMgr = LTNULL;
 
-void ListCommandsFn(int argc, char **argv)
+void ListCommandsFn(int argc, const char **argv)
 {
 	if (g_pEditMgr)
 	{
@@ -28,7 +28,7 @@ void ListCommandsFn(int argc, char **argv)
 	}
 }
 
-void CmdFn(int argc, char **argv)
+void CmdFn(int argc, const char **argv)
 {
 	if (argc < 2)
 	{
@@ -42,7 +42,7 @@ void CmdFn(int argc, char **argv)
 	}
 }
 
-void TriggerFn(int argc, char **argv)
+void TriggerFn(int argc, const char **argv)
 {
 	if (argc < 2)
 	{
@@ -56,7 +56,7 @@ void TriggerFn(int argc, char **argv)
 	}
 }
 
-void EditFn(int argc, char **argv)
+void EditFn(int argc, const char **argv)
 {
 	if (argc < 2)
 	{
@@ -70,7 +70,7 @@ void EditFn(int argc, char **argv)
 	}
 }
 
-void SelectFn(int argc, char **argv)
+void SelectFn(int argc, const char **argv)
 {
 	if (argc < 1)
 	{
@@ -84,7 +84,7 @@ void SelectFn(int argc, char **argv)
 	}
 }
 
-void ListFn(int argc, char **argv)
+void ListFn(int argc, const char **argv)
 {
 	if (argc < 1)
 	{
@@ -161,7 +161,7 @@ LTBOOL CObjEditMgr::Init()
 //
 // ----------------------------------------------------------------------- //
 
-void CObjEditMgr::HandleListCommands(int argc, char **argv)
+void CObjEditMgr::HandleListCommands(int argc, const char **argv)
 {
 	// List out all our commands...
     g_pLTClient->CPrint("Object Edit Commands:");
@@ -172,7 +172,7 @@ void CObjEditMgr::HandleListCommands(int argc, char **argv)
     g_pLTClient->CPrint("  List <classtype> [List all objects of a particular class] (e.g. List Prop)");
 
 	// List the server CommandMgr commands too...
-	char* Argv[1] = { "LISTCOMMANDS" };
+	const char* Argv[1] = { "LISTCOMMANDS" };
 	HandleCommand(1, Argv);
 }
 
@@ -185,7 +185,7 @@ void CObjEditMgr::HandleListCommands(int argc, char **argv)
 //
 // ----------------------------------------------------------------------- //
 
-void CObjEditMgr::HandleCommand(int argc, char **argv)
+void CObjEditMgr::HandleCommand(int argc, const char **argv)
 {
 	if (argc < 1 || !argv) return;
 
@@ -219,7 +219,7 @@ void CObjEditMgr::HandleCommand(int argc, char **argv)
 //
 // ----------------------------------------------------------------------- //
 
-void CObjEditMgr::HandleTrigger(int argc, char **argv)
+void CObjEditMgr::HandleTrigger(int argc, const char **argv)
 {
 	if (argc < 2 || !argv) return;
 
@@ -246,7 +246,7 @@ void CObjEditMgr::HandleTrigger(int argc, char **argv)
 //
 // ----------------------------------------------------------------------- //
 
-void CObjEditMgr::HandleEdit(int argc, char **argv)
+void CObjEditMgr::HandleEdit(int argc, const char **argv)
 {
 	if (!m_bEditMode || argc < 2 || !argv || !m_hstrCurEditObject) return;
 
@@ -280,7 +280,7 @@ void CObjEditMgr::HandleEdit(int argc, char **argv)
 //
 // ----------------------------------------------------------------------- //
 
-void CObjEditMgr::HandleSelect(int argc, char **argv)
+void CObjEditMgr::HandleSelect(int argc, const char **argv)
 {
 	if (!m_bEditMode || argc < 1 || !argv) return;
 
@@ -312,7 +312,7 @@ void CObjEditMgr::HandleSelect(int argc, char **argv)
 //
 // ----------------------------------------------------------------------- //
 
-void CObjEditMgr::HandleList(int argc, char **argv)
+void CObjEditMgr::HandleList(int argc, const char **argv)
 {
 	if (!m_bEditMode || argc < 1 || !argv) return;
 
@@ -410,7 +410,7 @@ void CObjEditMgr::HandleEditObjectInfo(HMESSAGEREAD hMessage)
 //
 // ----------------------------------------------------------------------- //
 
-char* CObjEditMgr::GetCurObjectName() const
+const char* CObjEditMgr::GetCurObjectName() const
 {
 	if (m_hstrCurEditObject)
 	{

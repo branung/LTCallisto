@@ -86,7 +86,7 @@ class CCharacterFX : public CSpecialFX
 
         virtual LTBOOL Init(HLOCALOBJ hServObj, HMESSAGEREAD hMessage);
         virtual LTBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
-        virtual LTBOOL CreateObject(ILTClient* pClientDE);
+        virtual LTBOOL CreateObject(CLTClient* pClientDE);
         virtual LTBOOL Update();
 		virtual void  OnModelKey(HLOCALOBJ hObj, ArgList *pArgs);
         virtual LTBOOL OnServerMessage(HMESSAGEREAD hMessage);

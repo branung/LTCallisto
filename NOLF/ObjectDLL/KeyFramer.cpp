@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "KeyFramer.h"
 #include "iltserver.h"
 #include "ServerUtilities.h"
@@ -64,7 +64,7 @@ LTFLOAT GetKFWaveValue(LTFLOAT fSpeed, LTFLOAT fPercent, KFWaveType eWaveType)
 
 BEGIN_CLASS(KeyFramer)
 	ADD_KEYFRAMER_PROPERTIES(0)
-END_CLASS_DEFAULT_FLAGS_PLUGIN(KeyFramer, BaseClass, LTNULL, LTNULL, 0, KeyframerPlugin)
+END_CLASS_DEFAULT_FLAGS_PLUGIN(KeyFramer, LT2BaseClass, LTNULL, LTNULL, 0, KeyframerPlugin)
 
 
 
@@ -499,7 +499,7 @@ inline void SubtractRotationValues(
 //
 // ----------------------------------------------------------------------- //
 
-KeyFramer::KeyFramer() : BaseClass(OT_NORMAL)
+KeyFramer::KeyFramer() : LT2BaseClass(OT_NORMAL)
 {
 	m_hKeyframerLightClass = LTNULL;
 
@@ -660,7 +660,7 @@ void KeyFramer::GoActive(LTBOOL bReset)
 
 	if (m_hstrActiveSnd && g_pServerSoundMgr)
 	{
-        char* pSound = g_pLTServer->GetStringData(m_hstrActiveSnd);
+        const char* pSound = g_pLTServer->GetStringData(m_hstrActiveSnd);
 		if (!pSound) return;
 
 		if (m_hActiveSnd)
@@ -720,10 +720,10 @@ LTBOOL KeyFramer::CreateKeyList()
 
 	// Make sure our object and base key names are valid...
 
-    char* pNames = g_pLTServer->GetStringData(m_hstrObjectName);
+    const char* pNames = g_pLTServer->GetStringData(m_hstrObjectName);
 	if (!pNames || !pNames[0]) return LTFALSE;
 
-    char* pBaseKeyName = g_pLTServer->GetStringData(m_hstrBaseKeyName);
+    const char* pBaseKeyName = g_pLTServer->GetStringData(m_hstrBaseKeyName);
 	if (!pBaseKeyName || !pBaseKeyName[0]) return LTFALSE;
 
 
@@ -1011,7 +1011,7 @@ void KeyFramer::ProcessCurrentKey()
 
 	if (pOldCurKey->keyData.m_nKeyType & SOUND_KEY)
 	{
-        char* pSound = pOldCurKey->keyData.m_hstrSoundName ? g_pLTServer->GetStringData(pOldCurKey->keyData.m_hstrSoundName) : LTNULL;
+        const char* pSound = pOldCurKey->keyData.m_hstrSoundName ? g_pLTServer->GetStringData(pOldCurKey->keyData.m_hstrSoundName) : LTNULL;
 		if (pSound)
 		{
 			LTVector vPos;
@@ -1062,7 +1062,7 @@ void KeyFramer::ReachedDestination()
 
 	if (m_hstrDestCmd)
 	{
-        char* pCmd = g_pLTServer->GetStringData(m_hstrDestCmd);
+        const char* pCmd = g_pLTServer->GetStringData(m_hstrDestCmd);
 
 		if (pCmd && g_pCmdMgr->IsValidCmd(pCmd))
 		{
@@ -1132,7 +1132,7 @@ uint32 KeyFramer::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 
@@ -1150,7 +1150,7 @@ uint32 KeyFramer::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREA
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMsg);
 		}
 		break;
@@ -1158,7 +1158,7 @@ uint32 KeyFramer::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGEREA
 		default : break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 
@@ -1525,7 +1525,7 @@ void KeyFramer::SetObjectName(char* pName)
 //
 // ----------------------------------------------------------------------- //
 
-void KeyFramer::SetTarget(char* pName)
+void KeyFramer::SetTarget(const char * pName)
 {
 	if (m_hTargetObject)
 	{
@@ -1624,7 +1624,7 @@ void KeyFramer::Update()
 
 		if (m_hstrTargetName)
 		{
-            char* pName = g_pLTServer->GetStringData(m_hstrTargetName);
+            const char* pName = g_pLTServer->GetStringData(m_hstrTargetName);
 			SetTarget(pName);
 		}
 
@@ -1679,7 +1679,7 @@ void KeyFramer::Update()
 	{
 		if (m_bUseVelocity)
 		{
-			if (!m_vCurPos.Equals(m_pCurKey->keyData.m_vPos))
+			if (!LT2Compat_VecEquals(m_vCurPos, m_pCurKey->keyData.m_vPos))
             {
 				break;
 			}
@@ -2188,7 +2188,7 @@ LTBOOL KeyFramer::CalcCurPos(LTBOOL & bAtKey)
 //
 // ----------------------------------------------------------------------- //
 
-void KeyFramer::GoToKey(char* pKeyName)
+void KeyFramer::GoToKey(const char * pKeyName)
 {
 	if (!pKeyName) return;
 
@@ -2257,7 +2257,7 @@ void KeyFramer::MoveToKey(ConParse parse)
 {
 	if (parse.m_nArgs < 1 || !parse.m_Args[1]) return;
 
-	char* pKeyName = parse.m_Args[1];
+	const char* pKeyName = parse.m_Args[1];
 
 	// See if we have a destination command...
 
@@ -2308,7 +2308,7 @@ void KeyFramer::MoveToKey(ConParse parse)
 	{
 		// See if we are actually at the key position...
 
-		if (m_vCurPos.Equals(pCur->keyData.m_vPos))
+		if (LT2Compat_VecEquals(m_vCurPos, pCur->keyData.m_vPos))
 		{
 			// Okay, we just need to process the key...
 
@@ -2359,7 +2359,7 @@ void KeyFramer::MoveToKey(ConParse parse)
 //
 // ----------------------------------------------------------------------- //
 
-KEYNODE* KeyFramer::FindKey(char* pKeyName, KEYNODE* pTest, LTBOOL* pbAtOrBefore)
+KEYNODE* KeyFramer::FindKey(const char * pKeyName, KEYNODE* pTest, LTBOOL* pbAtOrBefore)
 {
 	if (!pKeyName) return LTNULL;
 
@@ -2380,7 +2380,7 @@ KEYNODE* KeyFramer::FindKey(char* pKeyName, KEYNODE* pTest, LTBOOL* pbAtOrBefore
 
 		if (pCurKey->keyData.m_hstrName)
 		{
-            char* pCurKeyName = g_pLTServer->GetStringData(pCurKey->keyData.m_hstrName);
+            const char* pCurKeyName = g_pLTServer->GetStringData(pCurKey->keyData.m_hstrName);
 			if (pCurKeyName && _stricmp(pKeyName, pCurKeyName) == 0)
 			{
 				break;
@@ -2672,7 +2672,7 @@ void KeyFramer::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
     HSTRING hStr = g_pLTServer->ReadFromMessageHString(hRead);
 	if(hStr)
 	{
-        char *pstr = g_pLTServer->GetStringData(hStr);
+        const char *pstr = g_pLTServer->GetStringData(hStr);
 		if(pstr && pstr[0])
 		{
 			if(m_pCommands)

@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Prop.h"
 #include "ServerUtilities.h"
 #include "ClientServerShared.h"
@@ -67,8 +67,8 @@ LTRESULT CPropPlugin::PreHook_EditStringList(
 }
 
 static char s_tokenSpace[PARSE_MAXTOKENS*PARSE_MAXTOKENSIZE];
-static char *s_pTokens[PARSE_MAXTOKENS];
-static char *s_pCommandPos;
+static const char *s_pTokens[PARSE_MAXTOKENS];
+static const char *s_pCommandPos;
 
 // ----------------------------------------------------------------------- //
 //
@@ -218,7 +218,7 @@ uint32 Prop::ObjectMessageFn( HOBJECT hSender, uint32 messageID, HMESSAGEREAD hR
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMsg);
 		}
 		break;
@@ -374,7 +374,7 @@ void Prop::InitialUpdate()
     g_pLTServer->SetObjectFlags(m_hObject, dwFlags | m_dwFlags);
 
     g_pLTServer->Common()->GetObjectFlags(m_hObject, OFT_Flags2, dwFlags);
-    g_pLTServer->Common()->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags | m_dwFlags2);
+    g_pLTServer->SetObjectFlags(m_hObject, OFT_Flags2, dwFlags | m_dwFlags2);
 
 
 	// Set object translucency...
@@ -440,7 +440,7 @@ void Prop::InitialUpdate()
 void Prop::TriggerMsg(HOBJECT hSender, const char* szMsg)
 {
 	// ILTServer::Parse does not destroy pCommand, so this is safe
-	char* pCommand = (char*)szMsg;
+	const char* pCommand = szMsg;
 
     LTBOOL bMore = LTTRUE;
 	while (bMore)
@@ -491,7 +491,7 @@ void Prop::HandleTouch(HOBJECT hObj)
 
 	if (m_hstrTouchSound && !m_hTouchSnd)
 	{
-        char* pSound = g_pLTServer->GetStringData(m_hstrTouchSound);
+        const char* pSound = g_pLTServer->GetStringData(m_hstrTouchSound);
 
 		if (pSound)
 		{
@@ -518,7 +518,7 @@ void Prop::CacheFiles()
 {
 	if (m_hstrTouchSound)
 	{
-        char* pStr = g_pLTServer->GetStringData(m_hstrTouchSound);
+        const char* pStr = g_pLTServer->GetStringData(m_hstrTouchSound);
 		if (pStr && pStr[0])
 		{
             g_pLTServer->CacheFile(FT_SOUND, pStr);

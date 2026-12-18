@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ClientButeMgr.h"
 
 #define CBMGR_CHEATS_TAG				"Cheats"
@@ -70,7 +70,7 @@ CClientButeMgr::~CClientButeMgr()
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CClientButeMgr::Init(ILTCSBase *pInterface, const char* szAttributeFile)
+LTBOOL CClientButeMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
 {
     if (g_pClientButeMgr || !szAttributeFile) return LTFALSE;
     if (!Parse(pInterface, szAttributeFile)) return LTFALSE;

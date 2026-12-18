@@ -1,6 +1,6 @@
 // (c) 1997-2000 Monolith Productions, Inc.  All Rights Reserved
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "AIAnimal.h"
 #include "AIAnimalState.h"
 #include "AIAnimalStrategy.h"
@@ -206,7 +206,7 @@ void CAIDogStateIdle::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIDogStateIdle::Save(HMESSAGEREAD hWrite)
+void CAIDogStateIdle::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -489,7 +489,7 @@ void CAIDogStateBark::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIDogStateBark::Save(HMESSAGEREAD hWrite)
+void CAIDogStateBark::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -800,7 +800,7 @@ void CAIPoodleStateSeduce::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIPoodleStateSeduce::Save(HMESSAGEREAD hWrite)
+void CAIPoodleStateSeduce::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -905,7 +905,7 @@ void CAIPoodleStateDischarge::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAIPoodleStateDischarge::Save(HMESSAGEREAD hWrite)
+void CAIPoodleStateDischarge::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -943,7 +943,7 @@ void CAIPoodleStateShutdown::Update()
 	super::Update();
 
 	char szSpawn[128] = "WeaponItem AmmoAmount 1;WeaponType Poodle,Poodle";
-	BaseClass* pObj = SpawnObject(szSpawn, GetAI()->GetPosition(), GetAI()->GetRotation());
+	LT2BaseClass* pObj = SpawnObject(szSpawn, GetAI()->GetPosition(), GetAI()->GetRotation());
 
 	GetAI()->ChangeState("REMOVE");
 }
@@ -1051,7 +1051,7 @@ void CAISharkStateIdle::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAISharkStateIdle::Save(HMESSAGEREAD hWrite)
+void CAISharkStateIdle::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -1245,7 +1245,7 @@ void CAISharkStateChase::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAISharkStateChase::Save(HMESSAGEREAD hWrite)
+void CAISharkStateChase::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -1482,7 +1482,7 @@ void CAISharkStateGoto::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAISharkStateGoto::Save(HMESSAGEREAD hWrite)
+void CAISharkStateGoto::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -1613,7 +1613,7 @@ void CAISharkStateBite::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAISharkStateBite::Save(HMESSAGEREAD hWrite)
+void CAISharkStateBite::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -1698,7 +1698,7 @@ void CAISharkStateMaul::Update()
 		g_pLTServer->SetModelLooping(m_hTarget, LTTRUE);
 
 		HATTACHMENT hAttachment;
-		LTRESULT dResult = g_pLTServer->CreateAttachment(GetAI()->GetObject(), m_hTarget, "Maul", &LTVector(0,0,0), &LTRotation(0,0,0,1), &hAttachment);
+		LTRESULT dResult = g_pLTServer->CreateAttachment(GetAI()->GetObject(), m_hTarget, "Maul", LT2_TEMP(LTVector(0,0,0)), LT2_TEMP(LTRotation(0,0,0,1)), &hAttachment);
 		_ASSERT(LT_OK == dResult);
 	}
 
@@ -1806,7 +1806,7 @@ void CAISharkStateMaul::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAISharkStateMaul::Save(HMESSAGEREAD hWrite)
+void CAISharkStateMaul::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 
@@ -1976,7 +1976,7 @@ void CAISharkStateWait::Load(HMESSAGEREAD hRead)
 //
 // ----------------------------------------------------------------------- //
 
-void CAISharkStateWait::Save(HMESSAGEREAD hWrite)
+void CAISharkStateWait::Save(HMESSAGEWRITE hWrite)
 {
 	super::Save(hWrite);
 

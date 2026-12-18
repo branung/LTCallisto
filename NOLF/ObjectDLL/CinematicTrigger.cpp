@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include <stdio.h>
 #include "CinematicTrigger.h"
 #include "Camera.h"
@@ -22,17 +22,17 @@
 #include "ObjectMsgs.h"
 
 #define ADD_DIALOGUE_PROP(num, group) \
-	ADD_REALPROP_FLAG(Delay##num##, 0.0f, group)\
-	ADD_STRINGPROP_FLAG(Dialogue##num##, 0, group)\
-	ADD_STRINGPROP_FLAG(WhoPlaysDialogue##num##, "", group)\
-	ADD_STRINGPROP_FLAG(StartDialogueTriggerTarget##num##, "", group)\
-	ADD_STRINGPROP_FLAG(StartDialogueTriggerMsg##num##, "", group)\
-	ADD_STRINGPROP_FLAG(WhoPlaysDecisions##num##, "", group)\
-	ADD_STRINGPROP_FLAG(Decisions##num##, "", group)\
-	ADD_STRINGPROP_FLAG(Replies##num##, "", group)\
-	ADD_STRINGPROP_FLAG(RepliesTriggerTarget##num##, "", group)\
-	ADD_STRINGPROP_FLAG(RepliesTriggerMsg##num##, "", group)\
-    ADD_BOOLPROP_FLAG(Window##num##, LTFALSE, group)
+	ADD_REALPROP_FLAG(Delay##num, 0.0f, group)\
+	ADD_STRINGPROP_FLAG(Dialogue##num, 0, group)\
+	ADD_STRINGPROP_FLAG(WhoPlaysDialogue##num, "", group)\
+	ADD_STRINGPROP_FLAG(StartDialogueTriggerTarget##num, "", group)\
+	ADD_STRINGPROP_FLAG(StartDialogueTriggerMsg##num, "", group)\
+	ADD_STRINGPROP_FLAG(WhoPlaysDecisions##num, "", group)\
+	ADD_STRINGPROP_FLAG(Decisions##num, "", group)\
+	ADD_STRINGPROP_FLAG(Replies##num, "", group)\
+	ADD_STRINGPROP_FLAG(RepliesTriggerTarget##num, "", group)\
+	ADD_STRINGPROP_FLAG(RepliesTriggerMsg##num, "", group)\
+    ADD_BOOLPROP_FLAG(Window##num, LTFALSE, group)
 
 
 BEGIN_CLASS(CinematicTrigger)
@@ -81,7 +81,7 @@ BEGIN_CLASS(CinematicTrigger)
         ADD_BOOLPROP_FLAG(CreateKeyFramer, LTFALSE, PF_GROUP3)
 		ADD_KEYFRAMER_PROPERTIES(PF_GROUP3)
 		ADD_STRINGPROP_FLAG(ObjectName, "", PF_GROUP3 | PF_HIDDEN)
-END_CLASS_DEFAULT(CinematicTrigger, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(CinematicTrigger, LT2BaseClass, NULL, NULL)
 
 extern char g_tokenSpace[];
 
@@ -647,9 +647,9 @@ uint32 CinematicTrigger::EngineMessageFn(uint32 messageID, void *pData, float fD
 
 		case MID_PRECREATE:
 		{
-            uint32 dwRet = BaseClass::EngineMessageFn(messageID, pData, fData);
+            uint32 dwRet = LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 
-			if ((DWORD)fData == PRECREATE_WORLDFILE || (DWORD)fData == PRECREATE_STRINGPROP)
+			if ((uint32)fData == PRECREATE_WORLDFILE || (uint32)fData == PRECREATE_STRINGPROP)
 			{
 				ReadProp((ObjectCreateStruct*)pData);
 			}
@@ -697,7 +697,7 @@ uint32 CinematicTrigger::EngineMessageFn(uint32 messageID, void *pData, float fD
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 
@@ -715,7 +715,7 @@ uint32 CinematicTrigger::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMES
 	{
 		case MID_TRIGGER :
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMsg);
 		}
 		break;
@@ -723,7 +723,7 @@ uint32 CinematicTrigger::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMES
 		default : break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 
@@ -1085,7 +1085,7 @@ void CinematicTrigger::SendReplyMessage(int nReply)
 	CString csMsg;
 	ConParse parse;
 
-    char* pMsg = g_pLTServer->GetStringData(m_hstrRepliesTarget[m_nCurMessage]);
+    const char* pMsg = g_pLTServer->GetStringData(m_hstrRepliesTarget[m_nCurMessage]);
 	if(!pMsg) return;
 
 	parse.Init(pMsg);
@@ -1152,7 +1152,7 @@ LTBOOL CinematicTrigger::StartDialogue(int nDecision)
 
 	if(nDecision)
 	{
-        char* pMsg = g_pLTServer->GetStringData(m_hstrReplies[m_nCurMessage]);
+        const char* pMsg = g_pLTServer->GetStringData(m_hstrReplies[m_nCurMessage]);
 		if(!pMsg) return FALSE;
 
         ILTCommon* pCommon = g_pLTServer->Common();
@@ -1278,7 +1278,7 @@ LTBOOL CinematicTrigger::StartDialogue(int nDecision)
         CCharacter* pChar = (CCharacter*)g_pLTServer->HandleToObject(hObj);
 		if (pChar)
 		{
-			char *szDecisions = NULL;
+			const char *szDecisions = NULL;
 			if (!nDecision && m_hstrDecisions[m_nCurMessage])
             {
 				szDecisions = g_pLTServer->GetStringData(m_hstrDecisions[m_nCurMessage]);
@@ -1290,7 +1290,8 @@ LTBOOL CinematicTrigger::StartDialogue(int nDecision)
 			//BOOL bWindow = m_bWindow[m_nCurMessage];
 
             BOOL bStayOpen = LTFALSE;
-			BOOL bWindow = (BOOL)szDecisions;
+		// A null test, because casting the pointer to BOOL truncates it on 64 bit builds
+		BOOL bWindow = (BOOL)(szDecisions != LTNULL);
 
 			pChar->PlayDialogue((char *)(LPCSTR)csDialogue,this,bWindow,bStayOpen,szCharOverride,szDecisions,byMood);
 
@@ -1428,11 +1429,11 @@ LTBOOL CinematicTrigger::DialogueFinished(uint8 byDecision, uint32 dwDecisionID)
 
 HOBJECT CinematicTrigger::FindWhoPlaysDecision(uint8 byDecision)
 {
-	char* pCharName = DEFAULT_PLAYERNAME;
+	const char* pCharName = DEFAULT_PLAYERNAME;
 
 	if (byDecision > 0)
 	{
-		char* pMsg = g_pLTServer->GetStringData(m_hstrWhoPlaysDecisions[m_nCurMessage]);
+		const char* pMsg = g_pLTServer->GetStringData(m_hstrWhoPlaysDecisions[m_nCurMessage]);
 		if (pMsg)
 		{
 	 		ConParse parse;
@@ -1485,7 +1486,7 @@ HOBJECT CinematicTrigger::FindWhoPlaysDecision(uint8 byDecision)
 
 void CinematicTrigger::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hWrite) return;
 
 	pServerDE->WriteToLoadSaveMessageObject(hWrite, m_hCurSpeaker);
@@ -1543,7 +1544,7 @@ void CinematicTrigger::Save(HMESSAGEWRITE hWrite, uint32 dwSaveFlags)
 
 void CinematicTrigger::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 {
-    ILTServer* pServerDE = GetServerDE();
+    CLTServer* pServerDE = GetServerDE();
 	if (!pServerDE || !hRead) return;
 
 	pServerDE->ReadFromLoadSaveMessageObject(hRead, &m_hCurSpeaker);

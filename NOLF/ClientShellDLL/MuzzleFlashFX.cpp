@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "MuzzleFlashFX.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -77,7 +77,7 @@ LTBOOL CMuzzleFlashFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 //
 // ----------------------------------------------------------------------- //
 
-LTBOOL CMuzzleFlashFX::CreateObject(ILTClient *pClientDE)
+LTBOOL CMuzzleFlashFX::CreateObject(CLTClient *pClientDE)
 {
     if (!pClientDE || !CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
 

@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "Intelligence.h"
 #include "ObjectMsgs.h"
 #include "PlayerObj.h"
@@ -317,7 +317,8 @@ void Intelligence::PostPropRead(ObjectCreateStruct *pStruct)
 
 	pStruct->m_Flags &= ~FLAG_GRAVITY;
 
-	pStruct->m_fDeactivationTime = 0.5f;
+	// Jupiter's ObjectCreateStruct has no m_fDeactivationTime, because the engine has no automatic deactivation
+	// pStruct->m_fDeactivationTime = 0.5f;
 
 	m_dwUsrFlgs |= (USRFLG_GLOW | USRFLG_IGNORE_PROJECTILES);
 
@@ -366,7 +367,7 @@ uint32 Intelligence::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGE
 	{
 		case MID_TRIGGER:
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 
 			// ConParse does not destroy szMsg, so this is safe
 			ConParse parse;
@@ -527,7 +528,7 @@ void Intelligence::DoActivate(HOBJECT hSender)
 
 		if (m_hstrPickedUpCmd)
 		{
-            char* pCmd = g_pLTServer->GetStringData(m_hstrPickedUpCmd);
+            const char* pCmd = g_pLTServer->GetStringData(m_hstrPickedUpCmd);
 
 			if (pCmd && g_pCmdMgr->IsValidCmd(pCmd))
 			{

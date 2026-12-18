@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "DisplayMeter.h"
 #include "ServerUtilities.h"
 #include "ObjectMsgs.h"
@@ -34,7 +34,7 @@ BEGIN_CLASS(DisplayMeter)
 		ADD_LONGINTPROP_FLAG(Phase5Value, -1, PF_GROUP5)
 		ADD_STRINGPROP_FLAG(Phase5Cmd, "", PF_GROUP5)
     ADD_BOOLPROP(RemoveWhenEmpty, LTTRUE)
-END_CLASS_DEFAULT(DisplayMeter, BaseClass, NULL, NULL)
+END_CLASS_DEFAULT(DisplayMeter, LT2BaseClass, NULL, NULL)
 
 // ----------------------------------------------------------------------- //
 //
@@ -44,7 +44,7 @@ END_CLASS_DEFAULT(DisplayMeter, BaseClass, NULL, NULL)
 //
 // ----------------------------------------------------------------------- //
 
-DisplayMeter::DisplayMeter() : BaseClass(OT_NORMAL)
+DisplayMeter::DisplayMeter() : LT2BaseClass(OT_NORMAL)
 {
     m_bRemoveWhenEmpty  = LTTRUE;
 	m_nValue			= 0;
@@ -114,7 +114,7 @@ uint32 DisplayMeter::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fDat
 		default : break;
 	}
 
-	return BaseClass::EngineMessageFn(messageID, pData, fData);
+	return LT2BaseClass::EngineMessageFn(messageID, pData, fData);
 }
 
 // ----------------------------------------------------------------------- //
@@ -131,7 +131,7 @@ uint32 DisplayMeter::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGE
 	{
 		case MID_TRIGGER :
 		{
-			const char* szMsg = (const char*)g_pLTServer->ReadFromMessageDWord(hRead);
+			const char* szMsg = (const char*)LT2Compat_ReadPointer(hRead);
 			TriggerMsg(hSender, szMsg);
 		}
 		break;
@@ -139,7 +139,7 @@ uint32 DisplayMeter::ObjectMessageFn(HOBJECT hSender, uint32 messageID, HMESSAGE
 		default : break;
 	}
 
-	return BaseClass::ObjectMessageFn(hSender, messageID, hRead);
+	return LT2BaseClass::ObjectMessageFn(hSender, messageID, hRead);
 }
 
 // ----------------------------------------------------------------------- //
@@ -388,7 +388,7 @@ void DisplayMeter::HandleMinus(uint8 val)
 	{
 		if (m_PhaseData[newPhase].hstrCmd)
 		{
-			char* pCmd = g_pLTServer->GetStringData(m_PhaseData[newPhase].hstrCmd);
+			const char* pCmd = g_pLTServer->GetStringData(m_PhaseData[newPhase].hstrCmd);
 			if (pCmd && g_pCmdMgr->IsValidCmd(pCmd))
 			{
 				g_pCmdMgr->Process(pCmd);
