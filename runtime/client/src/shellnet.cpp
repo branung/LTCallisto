@@ -501,7 +501,7 @@ static LTRESULT UnpackObjectChange( CClientShell *pShell,
 	{
         // Read in the flags but keep anything that wasn't in the client flag mask.
         pObject->m_Flags = cPacket.Readuint32() | (pObject->m_Flags & ~ClientFlagMask());	// 32 bits, see clientflagmask.h
-        pObject->m_Flags2 = cPacket.Readuint16();
+        pObject->m_Flags2 = cPacket.Readuint32();	// 32 bits, because the port's own FLAG2 bits sit above 15
         pObject->m_UserFlags = cPacket.Readuint32();
     }
 

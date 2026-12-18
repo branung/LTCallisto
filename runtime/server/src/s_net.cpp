@@ -712,7 +712,7 @@ bool FillPacketFromInfo(Client *pClient, LTObject *pObj, ObjInfo *pInfo, CPacket
     if (changeFlags & CF_FLAGS)
     {
 		cPacket.Writeuint32(pObj->m_Flags & ClientFlagMask());	// 32 bits (see clientflagmask.h)
-		cPacket.Writeuint16((uint16)pObj->m_Flags2);
+		cPacket.Writeuint32(pObj->m_Flags2);	// 32 bits, because the port's own FLAG2 bits sit above 15
 		cPacket.Writeuint32(pObj->m_UserFlags);
     }
 
