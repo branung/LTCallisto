@@ -70,6 +70,17 @@ public:
 //instantiate our implementation class
 instantiate_interface(CLTCommonServer, ILTCommon, Server);
 
+// ILTLT2World over the server's world: LT 2.5's polygon queries, for LT2Compat
+#include "lt2world_impl.h"
+class CLTLT2WorldServer : public CLTLT2WorldImpl
+{
+public:
+    declare_interface(CLTLT2WorldServer);
+protected:
+    virtual WorldPoly *PolyFromHPoly(HPOLY hPoly) { return world_bsp_server->GetPolyFromHPoly(hPoly); }
+};
+instantiate_interface(CLTLT2WorldServer, ILTLT2World, Server);
+
 
 ILTModel *CLTCommonServer::GetILTModel() {
     return ilt_model_server;

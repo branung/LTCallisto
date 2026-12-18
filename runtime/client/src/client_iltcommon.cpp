@@ -61,6 +61,21 @@ public:
 //instantiate our implemenation class with the name 'Client'
 instantiate_interface(CLTCommonClient, ILTCommon, Client);
 
+// ILTLT2World over the client's world. No answer before a client shell is running, as for GetPolyPlane
+#include "lt2world_impl.h"
+class CLTLT2WorldClient : public CLTLT2WorldImpl
+{
+public:
+    declare_interface(CLTLT2WorldClient);
+protected:
+    virtual WorldPoly *PolyFromHPoly(HPOLY hPoly)
+    {
+        if (!g_pClientMgr->m_pCurShell) return NULL;
+        return world_bsp_client->GetPolyFromHPoly(hPoly);
+    }
+};
+instantiate_interface(CLTLT2WorldClient, ILTLT2World, Client);
+
 ILTModel *CLTCommonClient::GetILTModel() {
     return ilt_model_client;
 }
