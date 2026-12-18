@@ -106,6 +106,18 @@ void CD3DSkelMesh::CalcUsedNodes( Model *pModel )
 }
 
 
+// The highest D3DTS_WORLDMATRIX slot a hardware draw may address. dxvk reports 8 on a hardware device but uploads
+// only slots 0 to 7, so a vertex naming slot 8 is blended with a matrix nobody wrote. Native D3D9 drivers address slot 8
+static inline uint32 UsableBlendMatrixIndex()
+{
+	uint32 nCap = (uint32)g_Device.GetDeviceCaps()->MaxVertexBlendMatrixIndex;
+#ifdef USE_DXVK
+	if (nCap > 0)
+		--nCap;
+#endif
+	return nCap;
+}
+
 // Splits a mesh across several palette-sized draws so it stays on hardware vertex processing.
 // D3D9's indexed vertex blending addresses D3DTS_WORLDMATRIX(i) with a per-vertex byte, and
 // MaxVertexBlendMatrixIndex bounds i. A piece naming a node past it falls to software vertex
@@ -131,7 +143,7 @@ bool CD3DSkelMesh::PartitionBonePalette()
 	if (m_VertStreamFlags[1] || m_VertStreamFlags[2] || m_VertStreamFlags[3])
 		return false;
 
-	const uint32 nCap = (uint32)g_Device.GetDeviceCaps()->MaxVertexBlendMatrixIndex;
+	const uint32 nCap = UsableBlendMatrixIndex();
 
 	// Already inside the cap, BeginRender's own test. m_iMaxBone is the highest slot addressed
 	// whether or not the file re-indexed its bones, so shipped re-indexed meshes are left alone
@@ -1088,7 +1100,7 @@ void CD3DSkelMesh::BeginRender(DDMatrix* pD3DTransforms, CD3DRenderStyle* pRende
 		// The spec's halving for normals isn't applied: index 8 against a cap of 8 draws.
 		// Only converted ABC models take this path. A partitioned mesh addresses only its group slots.
 		if (!m_nPaletteGroups &&
-		    m_iMaxBone > (uint32)g_Device.GetDeviceCaps()->MaxVertexBlendMatrixIndex)
+		    m_iMaxBone > UsableBlendMatrixIndex())
 		{
 			bSoftwareProcessing = true;
 		}
