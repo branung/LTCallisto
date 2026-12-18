@@ -569,6 +569,7 @@ Model::Model(LAlloc *pAlloc, LAlloc *pDefAlloc) :
 
 	m_VisRadius = DEFAULT_MODEL_VIS_RADIUS;
 	m_fLT2VisRadius = -1.0f;
+	m_fLT2GlobalRadius = -1.0f;
 
 	m_bShadowEnable = false;
 	m_bNormalRef = false;

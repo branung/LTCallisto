@@ -51,10 +51,23 @@ LTVector d3d_GetDims_Generic(LTObject *pObject)
 	return pObject->m_Dims;
 }
 
+extern int32 g_bLT2ModelGlobalRadius;
+
 LTVector d3d_GetDims_Model(LTObject *pObject)
 {
 	ModelInstance *pModel = (ModelInstance*)pObject;
-	return pModel->GetModelDB()->m_VisRadius * pModel->m_Scale;
+	Model *pDB = pModel->GetModelDB();
+
+	// LT2ModelGlobalRadius: LT 2.5 culls a model by the file's radius times its largest scale
+	if (g_bLT2ModelGlobalRadius && pDB->m_fLT2GlobalRadius >= 0.0f)
+	{
+		const LTVector &s = pModel->m_Scale;
+		const float fScale = LTMAX(s.x, LTMAX(s.y, s.z));
+		const float r = pDB->m_fLT2GlobalRadius * fScale;
+		return LTVector(r, r, r);
+	}
+
+	return pDB->m_VisRadius * pModel->m_Scale;
 }
 
 LTVector d3d_GetDims_ParticleSystem(LTObject *pObject)

@@ -28,6 +28,9 @@
 extern int32 g_bLT2_5PolyTest;
 extern int32 g_bLT2_5StairPass;
 extern int32 g_bLT2_5PushbackStale;
+extern int32 g_bLT2TalonStairImpulse;
+extern int32 g_bLT2CylinderSide2;
+extern float g_fLT2StairGap;
 #include "era/era.h"
 
 // Diagnostic: the next N hits of the LT1 stair step
@@ -1692,7 +1695,8 @@ void CMovingCylinder::HandleCollision
 	if (!m_vClosestDir.y)
 	{
 		LTVector vRight = m_vMovementDir.Cross(LTVector(0.0f, 1.0f, 0.0f));
-		vMoveAway += vRight * (vRight.Dot(m_vClosestDir) * -1.0f);
+		// LT2CylinderSide2: LT 2.x reflects at -2
+		vMoveAway += vRight * (vRight.Dot(m_vClosestDir) * (g_bLT2CylinderSide2 ? -2.0f : -1.0f));
 	}
 	m_vEnd = m_vClosestPt + vMoveAway;
 
@@ -2339,7 +2343,7 @@ static bool StairStep_Segment
 						if( maxPushAmt > 0.0f )
 						{
 							// Add a little fudge
-							maxPushAmt += 0.01f;
+							maxPushAmt += g_fLT2StairGap;
 
 							// Figure out how much we would need to move
 							LTVector toAdd(0.0f, maxPushAmt, 0.0f);
@@ -2382,7 +2386,9 @@ static bool StairStep_Segment
 									//NOTE:  this function overwrites the plane
 									DoObjectCollisionResponse(	request, pInfo, pRoot );
 
-									pInfo->m_VelOffset = vSaveVel;
+									// LT2TalonStairImpulse keeps it, as LT 2.x's stair pass does
+									if (!g_bLT2TalonStairImpulse)
+										pInfo->m_VelOffset = vSaveVel;
 								}
 
 								// Add to P0 and P1 so we don't hit any more polies on
@@ -3180,7 +3186,12 @@ static bool CalculateCollisionResponse
 	LTVector frictionZone;
 
 	// *pVelAdd = -N * (V * N)
-	vDotN = pStopPlane->Dot(*pObjectVel);
+	// Die Hard sums the dot product z, y, x
+	extern int32 g_bLT2_5MoverX87;
+	if (g_bLT2_5MoverX87)
+		vDotN = (pObjectVel->z * pStopPlane->z + pObjectVel->y * pStopPlane->y) + pObjectVel->x * pStopPlane->x;
+	else
+		vDotN = pStopPlane->Dot(*pObjectVel);
 
 	if( vDotN < 0.0f )
 	{

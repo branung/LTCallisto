@@ -152,6 +152,7 @@ extern float g_CV_MaxFPS;
 extern int32 g_CV_ForceConsole;
 extern int32 g_CV_RenderEnable;
 extern int32 g_CV_ForceSoundDisable;
+extern int32 g_bLT2_5CommandSend;
 extern int32 g_CV_DrawDebugGeometry;
 
 #ifdef LITHTECH_ESD
@@ -278,6 +279,9 @@ LTRESULT CClientMgr::Init(const char **resTrees, uint32 nResTrees, uint32 nNumCo
     m_AxisOffsets[0] = m_AxisOffsets[1] = m_AxisOffsets[2] = 0.0f;
     memset((void*)m_Commands, 0, sizeof(m_Commands));
     m_iCurInputSlot = 0;
+    memset(m_aLT2_5LastCommands, 0, sizeof(m_aLT2_5LastCommands));
+    m_nLT2_5LastCommands = 0;
+    m_fLT2_5TimeSinceUpdate = 0.0f;
 
 
     // Add files to the file manager.
@@ -1422,7 +1426,24 @@ void CClientMgr::ProcessAllInput(bool bForceClear) {
 		SendUpdate(&m_NetMgr, m_pCurShell->m_HostID);
 
 		// LT1ServerCommands: this frame's command states, ahead of the shell's Update and so of the server's tick, as LT1's update packet carried them
-		if (g_bLT1ServerCommands)
+		bool bSendCommands = true;
+		if (g_bLT1ServerCommands && g_bLT2_5CommandSend)
+		{
+			// Die Hard sends when the list of commands on differs from the last one sent, or 0.2 s after the last send.
+			// Its test compares as many bytes of the int32 list as it has commands, so a change that keeps the count and those bytes waits
+			m_fLT2_5TimeSinceUpdate += m_FrameTime;
+			const uint32 nToSave = (nCommandsOn < 64) ? (uint32)nCommandsOn : 64;
+			bSendCommands = nCommandsOn > 64 || nToSave != m_nLT2_5LastCommands
+				|| memcmp(m_aLT2_5LastCommands, commandsOn, nToSave) != 0
+				|| m_fLT2_5TimeSinceUpdate > 0.2f;
+			if (bSendCommands)
+			{
+				memcpy(m_aLT2_5LastCommands, commandsOn, nToSave);
+				m_nLT2_5LastCommands = nToSave;
+				m_fLT2_5TimeSinceUpdate = 0.0f;
+			}
+		}
+		if (g_bLT1ServerCommands && bSendCommands)
 		{
 			uint32 aWords[LT1_COMMAND_WORDS];
 			memset(aWords, 0, sizeof(aWords));
@@ -1476,7 +1497,11 @@ void CClientMgr::ShowDrawSurface(uint flags)
     graph_mgr->Mgr()->Draw();
 
     if (r_GetRenderStruct()->m_bInitted) {
-        r_GetRenderStruct()->SwapBuffers(flags); }
+        r_GetRenderStruct()->SwapBuffers(flags);
+        // Die Hard is at 24 bits from a world's first rendered frame on, and its load screen's frames leave it at 53
+        extern int32 g_nLT2_5Fpu53;
+        if (!g_bLT2_5LoadScreenFrame)
+            g_nLT2_5Fpu53 = 0; }
 }
 
 
@@ -2064,6 +2089,8 @@ void CClientMgr::OnEnterServer() {
     m_ServerConsoleMirror.Alloc = dalloc;
     m_ServerConsoleMirror.Free = dfree;
     cc_InitState(&m_ServerConsoleMirror);
+
+    m_nLT2_5LastCommands = 0;
 }
 
 

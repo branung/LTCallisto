@@ -5,6 +5,27 @@
 #include "transformmaker.h"
 #include "de_objects.h"
 
+// LT2_5NodeEval: Die Hard's slerp and matrix product, and no move hint case
+extern int32 g_bLT2_5NodeEval;
+void MatMulLT2_5(LTMatrix *pOut, const LTMatrix *pA, const LTMatrix *pB);
+void quat_SlerpLT2_5(float *pDest, const float *pQ1, const float *pQ2, float t);
+
+static inline void TMSlerp(LTRotation &out, const LTRotation &q1, const LTRotation &q2, float t)
+{
+	if (g_bLT2_5NodeEval)
+		quat_SlerpLT2_5(out.m_Quat, q1.m_Quat, q2.m_Quat, t);
+	else
+		out.Slerp(q1, q2, t);
+}
+
+static inline void TMMatMul(LTMatrix *pOut, LTMatrix *pA, LTMatrix *pB)
+{
+	if (g_bLT2_5NodeEval)
+		MatMulLT2_5(pOut, pA, pB);
+	else
+		MatMul(pOut, pA, pB);
+}
+
 #define MAX_MODELPATH_LEN	64
 
 
@@ -161,7 +182,7 @@ void TransformMaker::InitTransform(	uint32 iAnim,
 	// we don't want to interpolate the movement node between two different
 	// anims. When the two anims are different, use the next anim's first 
 	// frame during the interpolation time.
-	if( iNode == m_iMoveHintNode )
+	if( iNode == m_iMoveHintNode && !g_bLT2_5NodeEval )
 	{
 		if( pTimeRef->m_Prev.m_iAnim != pTimeRef->m_Cur.m_iAnim )
 		{
@@ -172,7 +193,7 @@ void TransformMaker::InitTransform(	uint32 iAnim,
 	m_pAnimPrev[iAnim]->GetAnimNode(iNode)->GetData(pTimeRef->m_Prev.m_iFrame, p1, q1);;
 	m_pAnimCur[iAnim]->GetAnimNode(iNode)->GetData(pTimeRef->m_Cur.m_iFrame, p2, q2);;
 	
-	outQuat.Slerp( q1, q2, inter_frame_param);
+	TMSlerp(outQuat, q1, q2, inter_frame_param);
 	outVec = p1 + (p2 - p1) * inter_frame_param ;
 
 	// Apply the per-animation translation.
@@ -205,7 +226,7 @@ void TransformMaker::InitTransformAdditive(
 	m_pAnimPrev[iAnim]->GetAnimNode(iNode)->GetData(0,basepos,basequat);
 	m_pAnimCur [iAnim]->GetAnimNode(iNode)->GetData(pTimeRef->m_Cur.m_iFrame, p2, q2);
 
-	outQuat.Slerp(q1, q2, pTimeRef->m_Percent );
+	TMSlerp(outQuat, q1, q2, pTimeRef->m_Percent);
 	outVec = p1 + ( p2 - p1 ) * pTimeRef->m_Percent;
 
 	//frame = base + offset
@@ -243,7 +264,7 @@ void TransformMaker::BlendTransform(uint32 iAnim, uint32 iNode)
 		{
 			InitTransform(iAnim, iNode, qTransform, vTransform);
 			qTemp = m_Quat;
-			m_Quat.Slerp(qTemp, qTransform, fPercent);
+			TMSlerp(m_Quat, qTemp, qTransform, fPercent);
 			m_vTrans = m_vTrans + (vTransform - m_vTrans) * fPercent;
 		}
 	}
@@ -285,7 +306,7 @@ void TransformMaker::Recurse(uint32 iNode, LTMatrix *pParentT)
 			m_mTemp.SetTranslation(m_vTrans);
 		}
 
-		MatMul(pMyGlobal, pParentT, &m_mTemp);
+		TMMatMul(pMyGlobal, pParentT, &m_mTemp);
 
 		if(m_pInstance && m_pInstance->HasNodeControlFn(iNode))
 		{
@@ -382,7 +403,7 @@ void TransformMaker::RecurseWithPath(uint32 iNode, LTMatrix *pParentT)
 		}
 
 		// final global pos = parent transform * local-evaluated-animation
-		MatMul(pMyGlobal, pParentT, &m_mTemp);
+		TMMatMul(pMyGlobal, pParentT, &m_mTemp);
 
 		// tell node we've evaluated it.  Mark it done before the nodecontrolfn
 		// since it could end up calling back into this model to update it's transforms

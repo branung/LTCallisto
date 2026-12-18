@@ -138,6 +138,8 @@ LTObject::~LTObject()
     RemoveFromWorldTree();
 }
 
+int32 g_bLT2_5SetPosRadius = 0;
+
 void LTObject::Init(ObjectMgr *pMgr, ObjectCreateStruct *pStruct)
 {
 	//sanity checks
@@ -225,9 +227,13 @@ void LTObject::SetupTransform(LTMatrix &mat) {
     gr_SetupTransformation(&m_Pos, &m_Rotation, &m_Scale, &mat);
 }
 
+extern int32 g_bLT2_5VisOff;
+
 bool LTObject::InsertSpecial(WorldTree *pTree) {
     // Objects which are camera-relative don't get inserted into the world tree
-    if ((m_Flags & FLAG_REALLYCLOSE) != 0) {
+    // LT2_5VisOff: neither do objects with the "visoff" flag
+    const bool bVisOff = g_bLT2_5VisOff && (m_Flags2 & FLAG2_LT2_5VISOFF) != 0;
+    if ((m_Flags & FLAG_REALLYCLOSE) != 0 || bVisOff) {
         // Insert them into the constant visibility list
         pTree->InsertAlwaysVisObject(this);
         return LTTRUE;
@@ -633,6 +639,9 @@ bool ModelInstance::GetNodeTransform( uint32 iNode, LTMatrix &mat , bool bInWorl
 }
 
 
+// LT2_5SocketMatrix: a socket's world transform as Die Hard's server builds it
+int32 g_bLT2_5SocketMatrix = 0;
+
 bool ModelInstance::GetSocketTransform( uint32 iSock, LTransform &tf, bool bInWorldSpace )
 {
 	if( iSock >= GetModelDB()->NumSockets() )
@@ -645,7 +654,29 @@ bool ModelInstance::GetSocketTransform( uint32 iSock, LTransform &tf, bool bInWo
 	// GetSocket transform
 	ModelSocket *pSocket = GetModelDB()->GetSocket(iSock);
 	LTransform tfNode;
-	
+
+	// Die Hard stays in matrices: the node's world matrix times the socket's, then one conversion to a quaternion.
+	// The basis is normalized only for a scaled object, and the socket position is not scaled
+	if (g_bLT2_5SocketMatrix && bInWorldSpace)
+	{
+		LTMatrix mNode, mSock, mOut;
+		if (pSocket->m_iNode > GetModelDB()->NumNodes() || !GetCachedTransform(pSocket->m_iNode, mNode))
+			return false;
+		quat_ConvertToMatrix((float*)&pSocket->m_Rot.m_Quat, mSock.m);
+		mSock.SetTranslation(pSocket->m_Pos);
+		MatMulLT2_5(&mOut, &mNode, &mSock);
+		if (m_Scale.x != 1.0f || m_Scale.y != 1.0f || m_Scale.z != 1.0f)
+		{
+			LTVector r0, r1, r2;
+			mOut.GetBasisVectors(&r0, &r1, &r2);
+			mOut.SetBasisVectors2(&r0.Normalize(), &r1.Normalize(), &r2.Normalize());
+		}
+		Mat_GetTranslation(mOut, tf.m_Pos);
+		MatrixToRotation(&mOut, &tf.m_Rot);
+		tf.m_Scale = pSocket->m_Scale;
+		return true;
+	}
+
 	// Get socket's node transform (checking that the node is valid)
 	if(!GetNodeTransform( pSocket->m_iNode, tfNode, bInWorldSpace ))
 		return false ;

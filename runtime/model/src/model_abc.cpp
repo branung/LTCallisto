@@ -3625,10 +3625,13 @@ bool abc_IsSectionedLTB(ILTStream *pStream)
 
 
 LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize,
-                           bool *pbLT2, ABCPieceMaterial **ppMaterials, uint32 *pnMaterials)
+                           bool *pbLT2, float *pfGlobalRadius,
+                           ABCPieceMaterial **ppMaterials, uint32 *pnMaterials)
 {
 	*ppImage = LTNULL;
 	*pImageSize = 0;
+	if (pfGlobalRadius)
+		*pfGlobalRadius = -1.0f;
 	if (ppMaterials)
 		*ppMaterials = LTNULL;
 	if (pnMaterials)
@@ -3677,6 +3680,8 @@ LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSi
 			{
 				*ppImage = w.Detach(pImageSize);
 				dResult = LT_OK;
+				if (pfGlobalRadius)
+					*pfGlobalRadius = model.fInternalRadius;
 
 				// The pieces' own materials in the image's piece order, when the file carries them
 				uint32 nEmit = 0;

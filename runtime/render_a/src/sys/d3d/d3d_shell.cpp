@@ -369,6 +369,12 @@ void CD3D_Shell::GetSupportedModes(RMode*& pGlobalModeList)
 				{
 				case D3DFMT_R8G8B8	 : iBitDepth = 24; break;
 				case D3DFMT_X8R8G8B8 :
+					// LT2_5ModeDepth24: LT 2.5 reports X8R8G8B8 as 24 bits, and PickDefaultMode already takes 24 as it
+					{
+						extern int32 g_bLT2_5ModeDepth24;
+						iBitDepth = g_bLT2_5ModeDepth24 ? 24 : 32;
+					}
+					break;
 				case D3DFMT_A8R8G8B8 : iBitDepth = 32; break;
 				case D3DFMT_R5G6B5   : iBitDepth = 16; break;
 				default				 : assert(0);

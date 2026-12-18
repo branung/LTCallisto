@@ -1075,6 +1075,17 @@ void CServerMgr::RemoveSounds()
 	}
 }
 
+extern int32 g_nLT2_5Fpu53;
+extern int32 g_nLT2_5InServer;
+static void sm_SyncFpu53(bool bForce);
+
+// Marks server code for LT2_5LoadPrecision
+struct LT2_5ServerScope
+{
+	LT2_5ServerScope() { ++g_nLT2_5InServer; }
+	~LT2_5ServerScope() { --g_nLT2_5InServer; }
+};
+
 bool CServerMgr::Update(int32 updateFlags, uint32 nCurTimeMS)
 {
 	#ifdef DE_SERVER_COMPILE
@@ -1084,6 +1095,9 @@ bool CServerMgr::Update(int32 updateFlags, uint32 nCurTimeMS)
 	int32 nOffsetTimeMS = (int32)nCurTimeMS + m_nTimeOffsetMS;
 
 	float curTime = nOffsetTimeMS / 1000.0f;
+
+	LT2_5ServerScope cServerScope;
+	sm_SyncFpu53(false);
 
 	// Figure out the actual true frame time.
 	m_nTrueFrameTimeMS = nOffsetTimeMS - m_nTrueLastTimeMS;
@@ -1775,6 +1789,8 @@ LTRESULT sm_CreateServerData(ObjectCreateStruct *pStruct,
 	pRet->m_pClass = pClass;
 	pRet->m_pClient = LTNULL;
 	pRet->m_NextUpdate = pStruct->m_NextUpdate;
+	pRet->m_fUpdateInterval = pStruct->m_NextUpdate;
+	pRet->m_fUpdateElapsed = 0.0f;
 	pRet->m_fLT1DeactivateTime = 0.0f;
 	pRet->m_fLT1DeactivateLeft = 0.0f;
 	pRet->m_fLT25DeactivationTime = 0.0f;
@@ -2573,8 +2589,23 @@ LTRESULT sm_RemoveObjectFromWorld( LPBASECLASS pBaseClass )
 	return om_DestroyObject(&g_pServerMgr->m_ObjectMgr, pObject);
 }
 
+// LT2_5LoadPrecision: tells game code whether Die Hard would be at 53 bits now, through the game console variable LT2_5Fpu53
+static void sm_SyncFpu53(bool bForce)
+{
+	static int32 s_nSynced = -1;
+	if (!g_bLT2_5LoadPrecision || (!bForce && s_nSynced == g_nLT2_5Fpu53))
+		return;
+	s_nSynced = g_nLT2_5Fpu53;
+	cc_SetConsoleVariable(console_state->State(), "LT2_5Fpu53", g_nLT2_5Fpu53 ? "1" : "0");
+}
+
 LTRESULT CServerMgr::DoStartWorld(const char *pWorldName, uint32 flags, uint32 nCurTimeMS)
 {
+	// The 53 bit window opens with the world file's load, so close one an earlier world left open with no frame drawn since
+	g_nLT2_5Fpu53 = 0;
+	sm_SyncFpu53(true);
+	LT2_5ServerScope cServerScope;
+
 	// Grab the starting time
 	clock_t StartTime = clock();
    
@@ -2690,6 +2721,9 @@ LTRESULT CServerMgr::DoStartWorld(const char *pWorldName, uint32 flags, uint32 n
 		extern char g_szLT2ServerWorldName[];
 		LTStrCpy(g_szLT2ServerWorldName, pWorldName ? pWorldName : "", _MAX_PATH);
 	}
+
+	g_nLT2_5Fpu53 = 1;
+	sm_SyncFpu53(false);
 
 	// Load everything up.
 	if (bSameWorld && m_pWorldFile)

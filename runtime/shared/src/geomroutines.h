@@ -92,6 +92,18 @@ void gr_FindClosestPointOnVector( LTVector *pvA, LTVector *pvB, LTVector *pvPt, 
 // Setup a rotation matrix that goes around the specified vector with the specified angle.
 void gr_SetupRotationAroundVector(LTMatrix *pMat, LTVector v, float angle);
 
+// LT2_5RotationX87: Die Hard's MatMul, its products summed in Die Hard's order
+extern int32 g_bLT2_5RotationX87;
+void MatMulLT2_5(LTMatrix *pOut, const LTMatrix *pA, const LTMatrix *pB);
+
+// LT2_5LoadPrecision: Die Hard's SetupEuler and GetRotationVectors at 53 bits
+extern int32 g_bLT2_5LoadPrecision;
+void gr_EulerToRotationLT2_5Load(const LTVector &vAngles, LTRotation *pRot);
+void gr_GetRotationVectorsLT2_5Load(const LTRotation *pRot, LTVector *pRight, LTVector *pUp, LTVector *pForward);
+
+// LT2_5NodeEval: Die Hard's quat_Slerp
+void quat_SlerpLT2_5(float *pDest, const float *pQ1, const float *pQ2, float t);
+
 // Setup a world model transform.  Since WorldModel transforms need to take the
 // world's translation into account, this routine simplifies building its
 // transformation matrix.

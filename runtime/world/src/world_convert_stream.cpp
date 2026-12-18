@@ -16,6 +16,7 @@
 
 // LT2_5ObjectLights (engine_vars.cpp), read when a v66 world is converted
 extern int32 g_bLT2_5ObjectLights;
+extern int32 g_bLT2_5NoLightGrid;
 // LT2AutoDeactivate, likewise: the VisBSP model keeps its PVS for the server's auto deactivation
 extern int32 g_bLT2AutoDeactivate;
 
@@ -292,7 +293,7 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen)
 	LTRESULT nResult = bV56
 		? world_v56_BuildV85Image(pRaw, nLen, &pImage, &nImageSize, pOpen ? V56TexDims : LTNULL, (void *)pOpen, V56Warn, LTNULL)
 		: world_v66_BuildV85Image(pRaw, nLen, &pImage, &nImageSize, pOpen ? V56TexDims : LTNULL, (void *)pOpen, V56Warn, LTNULL,
-			kWorldV56MaxBlockVerts, g_bLT2_5ObjectLights != 0, g_bLT2AutoDeactivate != 0);
+			kWorldV56MaxBlockVerts, g_bLT2_5ObjectLights != 0, g_bLT2AutoDeactivate != 0, g_bLT2_5NoLightGrid != 0);
 	delete[] pRaw;
 
 	if (nResult != LT_OK || !pImage)
@@ -303,8 +304,9 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen)
 
 	// The knob is read only here, so the log says whether it was set before the world loaded
 	if (bV66)
-		dsi_ConsolePrint("world_v56: converted a v%u world (%u -> %u bytes, LT2_5ObjectLights %d, LT2AutoDeactivate %d)", (unsigned)nVersion,
-			(unsigned)nLen, (unsigned)nImageSize, (int)(g_bLT2_5ObjectLights != 0), (int)(g_bLT2AutoDeactivate != 0));
+		dsi_ConsolePrint("world_v56: converted a v%u world (%u -> %u bytes, LT2_5ObjectLights %d, LT2AutoDeactivate %d, LT2_5NoLightGrid %d)",
+			(unsigned)nVersion, (unsigned)nLen, (unsigned)nImageSize, (int)(g_bLT2_5ObjectLights != 0), (int)(g_bLT2AutoDeactivate != 0),
+			(int)(g_bLT2_5NoLightGrid != 0));
 	else
 		dsi_ConsolePrint("world_v56: converted a v%u world (%u -> %u bytes)", (unsigned)nVersion, (unsigned)nLen, (unsigned)nImageSize);
 

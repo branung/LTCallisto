@@ -22,7 +22,7 @@ static IWorldSharedBSP *world_bsp_shared;
 define_holder(IWorldSharedBSP, world_bsp_shared);
 
 #include "compress.h"
-#include "world_convert.h"  // LT1CompPos
+#include "world_convert.h"  // LT1CompPos, LT2CompPos16
 static ICompress* compress;
 define_holder(ICompress, compress);
 
@@ -30,6 +30,7 @@ define_holder(ICompress, compress);
 #include "collision_mgr.h"
 #include "lt_collision_mgr.h"
 #include "lt1_vars.h"
+extern int32 g_bLT2CompPos16;
 static ILTCollisionMgr* server_collision_mgr;
 define_holder_to_instance(ILTCollisionMgr, server_collision_mgr, Server);
 
@@ -265,12 +266,20 @@ void CWorldServerBSP::EncodeCompressWorldPosition(CompWorldPos *pPos, const LTVe
 		pPos->m_Extra = 0;
 		return;
 	}
+	// LT2CompPos16: LT2's, the same encoding over the v66 world's header extents
+	if (g_bLT2CompPos16 && pPos && pVal && world_v56_LT2EncodePosition(pPos->m_Pos, *pVal))
+	{
+		pPos->m_Extra = 0;
+		return;
+	}
 	compress->EncodeCompressWorldPosition(pPos, pVal, world_bsp_shared->ExtentsMin(), world_bsp_shared->ExtentsDiffInv());
 }
 
 void CWorldServerBSP::DecodeCompressWorldPosition(LTVector *pVal, const CompWorldPos *pPos)
 {
 	if (g_bLT1CompPos && pPos && pVal && world_v56_LT1DecodePosition(*pVal, pPos->m_Pos))
+		return;
+	if (g_bLT2CompPos16 && pPos && pVal && world_v56_LT2DecodePosition(*pVal, pPos->m_Pos))
 		return;
 	compress->DecodeCompressWorldPosition(pVal, pPos, world_bsp_shared->ExtentsMin(), world_bsp_shared->ExtentsMax());
 }

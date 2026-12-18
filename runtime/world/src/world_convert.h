@@ -41,9 +41,10 @@ bool world_v66_IsV66(const uint8 *pData, uint32 nSize);
 
 // As world_v56_BuildV85Image, for a v66 or v70 source
 // bLT25Lights is the LT2_5ObjectLights var, LT 2.5's BrightScale and LightGroup rules for the object light grid.
+// bNoGridLights is the LT2_5NoLightGrid var: no light reaches the object light grid, which keeps the world's ambient.
 LTRESULT world_v66_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims,
     void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts = kWorldV56MaxBlockVerts, bool bLT25Lights = false,
-    bool bLT25Vis = false);
+    bool bLT25Vis = false, bool bNoGridLights = false);
 
 // One of a v66 world's light animations: its name, frame count and shadow map flag.
 // They are kept in file order, so an index is LT2's HLIGHTANIM.
@@ -93,6 +94,11 @@ void world_v56_FreeImage(uint8 *pImage);
 // Both answer false when no box is known
 bool world_v56_LT1EncodePosition(uint16 nOut[3], const LTVector &vPos);
 bool world_v56_LT1DecodePosition(LTVector &vOut, const uint16 nIn[3]);
+
+// LT2CompPos16: LT2's compressed world position, the same encoding over the header extents of the last v66 world converted.
+// Both answer false when no box is known.
+bool world_v56_LT2EncodePosition(uint16 nOut[3], const LTVector &vPos);
+bool world_v56_LT2DecodePosition(LTVector &vOut, const uint16 nIn[3]);
 
 class ILTStream;
 

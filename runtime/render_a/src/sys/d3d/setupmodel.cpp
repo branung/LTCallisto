@@ -67,6 +67,8 @@ struct SStaticLightCallbackData
 };
 
 extern int32 g_bLT2ModelLights;
+extern int32 g_bLT2_5ModelLightLaw;
+extern int32 g_bLT2_5ModelLightSlots;
 
 // The model radius LT2's lighting reads: LT2's own VisRadius for a model read from an LT2 ABC, and the LTB's VisRadius
 // for any other model or with LT2ModelLights off. LT2 reads it unscaled for the light acceptance and the static-light
@@ -256,6 +258,48 @@ void ModelDraw::StaticLightCB(WorldTreeObj *pObj, void *pUser)
 		return;
 	}
 
+	// LT2_5ModelLightLaw: a light is kept when |model - light| - VisRadius < radius, a cone's color is LT2's lerp
+	// from the inner to the outer color, and every light is a D3D point light with attenuation 0.7 + (2 / r^2) d^2
+	// and range r^2. The world's own coefficients aren't read.
+	if (g_bLT2_5ModelLightLaw)
+	{
+		ModelInstance *pInst = pData->m_pInstance;
+		LTVector vDiff = pData->m_vModelPos - pStaticLight->m_Pos;
+		const float fDist = vDiff.Mag();
+		if (fDist - LT2ModelLightRadius(pInst->GetModelDB()) >= pStaticLight->m_Radius)
+			return;
+
+		const float fFov = pStaticLight->m_FOV;
+		if (fFov > -1.0f && fFov < 1.0f && fDist != 0.0f)
+		{
+			const float fCos = vDiff.Dot(pStaticLight->m_Dir) / fDist;
+			if (fCos < fFov)
+				return;
+			LTVector vOuter(pStaticLight->m_OuterColor);
+			if (pStaticLight->m_pLightGroupColor)
+			{
+				vOuter.x *= pStaticLight->m_pLightGroupColor->x;
+				vOuter.y *= pStaticLight->m_pLightGroupColor->y;
+				vOuter.z *= pStaticLight->m_pLightGroupColor->z;
+			}
+			const float t = (1.0f - (fCos + 1.0f) * 0.5f) / (1.0f - (fFov + 1.0f) * 0.5f);
+			vColor = vOuter * t + vColor * (1.0f - t);
+		}
+
+		LTVector vPos = pStaticLight->m_Pos;
+		if (pInst->m_Flags & FLAG_REALLYCLOSE)
+			vPos = g_ViewParams.m_mView * vPos;
+
+		const float fRadiusSqr = pStaticLight->m_Radius * pStaticLight->m_Radius;
+		if (fRadiusSqr <= 0.0f)
+			return;
+		CRenderLight RenderLight;
+		RenderLight.SetupPointLight(vPos, vColor, LTVector(0.7f, 0.0f, 2.0f / fRadiusSqr),
+									fRadiusSqr, eAttenuation_D3D, pStaticLight->m_Flags);
+		pData->m_pLightList->InsertLight(RenderLight, 0.0f);
+		return;
+	}
+
 	//early out if the light isn't going to contribute anything of value (fairly common when
 	//lightgroups are turned off)
 	if((vColor.x < 1.0f) && (vColor.y < 1.0f) && (vColor.z < 1.0f))
@@ -435,6 +479,11 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 	LightList.SetObjectPos(vInstancePosition);
 	LightList.SetObjectDims(pInstance->GetDims());
 
+	// LT2_5ModelLightSlots: LT 2.5 keeps the first min(MaxModelLights, 16) lights to arrive, dynamic ones first,
+	// and drops the rest, so the ambient is the light table's sample alone
+	if (g_bLT2_5ModelLightSlots)
+		LightList.SetArrivalOrder(true, LTMIN((uint32)g_CV_MaxModelLights, (uint32)16));
+
 	// The vertex shader's record (LT2ModelLights): what LT2's SetupModelLight computes for this model, in world space
 	SLT2ModelLighting* pLT2 = NULL;
 	const uint32 nLT2Max = LTMIN((uint32)g_CV_MaxModelLights, (uint32)LT2MODELLIGHT_NUM_LIGHTS);
@@ -531,8 +580,12 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 		}
 		else
 		{
-			RenderLight.SetupDirLight(vDirLightDir, vScaledLightColor, FLAG_CASTSHADOWS);
-			LightList.InsertLight(RenderLight, g_pStruct->m_GlobalLightConvertToAmbient);
+			// LT2_5ModelLightSlots: LT 2.5 installs the sun only when its amount isn't zero
+			if (!g_bLT2_5ModelLightSlots || fDirLightAmount != 0.0f)
+			{
+				RenderLight.SetupDirLight(vDirLightDir, vScaledLightColor, FLAG_CASTSHADOWS);
+				LightList.InsertLight(RenderLight, g_pStruct->m_GlobalLightConvertToAmbient);
+			}
 		}
 	}
 
@@ -599,6 +652,7 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 	
 	// Dynamic lights: under LT1ModelDynLight they're already in this model's light
 	const uint32 nDynamicLights = (g_bLT1ModelDynLight && !bReallyClose) ? 0 : g_nNumObjectDynamicLights;
+	const uint32 nLightsBeforeDynamic = LightList.GetNumLights();
 	for(uint32 i=0; i < nDynamicLights; i++)
 	{
 		DynamicLight* pSrcLight = g_ObjectDynamicLights[i];
@@ -623,10 +677,25 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 							  LTVector(0.0f, 0.0f, 0.0f), -1.0f, pLT2, nLT2Max);
 			continue;
 		}
+		if (g_bLT2_5ModelLightLaw)
+		{
+			// The same law as a static light, with no cone
+			const float fRadiusSqr = pSrcLight->m_LightRadius * pSrcLight->m_LightRadius;
+			if (fRadiusSqr <= 0.0f ||
+				(vInstancePosition - pSrcLight->GetPos()).Mag() -
+					LT2ModelLightRadius(pInstance->GetModelDB()) >= pSrcLight->m_LightRadius)
+				continue;
+			RenderLight.SetupPointLight(vPos, vColor, LTVector(0.7f, 0.0f, 2.0f / fRadiusSqr),
+										fRadiusSqr, eAttenuation_D3D, 0);
+			LightList.InsertLight(RenderLight, 0.0f);
+			continue;
+		}
 		LTVector vAttCoeff(1.0f, 0.0f, 19.0f/(pSrcLight->m_LightRadius*pSrcLight->m_LightRadius));
 		RenderLight.SetupPointLight(vPos, vColor, vAttCoeff, pSrcLight->m_LightRadius, eAttenuation_D3D, 0);
 		LightList.InsertLight(RenderLight, 0.0f);
 	}
+
+	const bool bDynamicKept = (LightList.GetNumLights() > nLightsBeforeDynamic);
 
 	// Static lights..
 	if(g_have_world)
@@ -651,6 +720,10 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 
 		world_bsp_client->ClientTree()->FindObjectsInBox2(&foInfo);
 	}
+
+	// LT 2.5's device takes 4 lights, the sun included, or 5 once a dynamic light was kept
+	if (g_bLT2_5ModelLightSlots)
+		LightList.LimitLights(bDynamicKept ? 5 : 4);
 }
 
 //determines if the current model should have shadows rendered for it

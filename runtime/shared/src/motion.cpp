@@ -368,3 +368,189 @@ void CalcMotion
 	return;
 }
 
+// ----------------------------------------------------------------------- //
+// Die Hard's client CalcMotion in its own order of operations, reached through the LT2.5 era set under LT2_5CalcMotionX87.
+// Die Hard's FPU runs at 24 bits, so each operation rounds to a float as this file's float arithmetic does,
+// and what has to match is the order: the dot products, the cross products' squared lengths and the multiplies by 1/k
+// ----------------------------------------------------------------------- //
+namespace
+{
+	// A.Cross(B) in Die Hard's order
+	inline LTVector DHX87Cross(const LTVector &A, const LTVector &B)
+	{
+		return LTVector(B.y * A.z - B.z * A.y, B.z * A.x - A.z * B.x, B.x * A.y - B.y * A.x);
+	}
+
+	// x*x + y*y + z*z
+	inline float DHX87SumXYZ(const LTVector &p) { return (p.x * p.x + p.y * p.y) + p.z * p.z; }
+
+	// A cross product's squared length, summed x, z, y
+	inline float DHX87SqrXZY(const LTVector &c) { return (c.x * c.x + c.z * c.z) + c.y * c.y; }
+
+	// p.x*n.x + n.z*p.z + n.y*p.y, the order every dot product here takes
+	inline float DHX87DotXZY(const LTVector &p, const LTVector &n) { return (p.x * n.x + n.z * p.z) + n.y * p.y; }
+
+	// Norm(1.0f), as a multiply by 1/|p|
+	inline void DHX87Norm1(LTVector &p)
+	{
+		const float m = sqrtf(DHX87SumXYZ(p));
+		if (m != 0.0f)
+		{
+			const float inv = 1.0f / m;
+			p.x = inv * p.x; p.y = inv * p.y; p.z = inv * p.z;
+		}
+	}
+
+	inline LTVector DHX87Scale(const LTVector &p, float s) { return LTVector(s * p.x, s * p.y, s * p.z); }
+}
+
+void CalcMotionLT2_5X87
+(
+	MotionInfo* pInfo,
+	LTObject*   pObj,
+	LTVector&   dr,
+	LTVector&   v,
+	LTVector&   a,
+	const bool  bApplyGravity,
+	const float dt
+)
+{
+	const float fEps = 0.1f, fSmall = 0.001f;
+	LTVector force(0.0f, 0.0f, 0.0f);
+	bool bFriction = false;
+
+	float velMagSqr = DHX87SumXYZ(v);
+	float accMagSqr = DHX87SumXYZ(a);
+	if (!(velMagSqr >= fEps)) { v.Init(); velMagSqr = 0.0f; }
+	if (!(accMagSqr >= fEps)) { a.Init(); accMagSqr = 0.0f; }
+	dr.Init();
+
+	if (!bApplyGravity)
+	{
+		if (!(velMagSqr >= fEps) && !(accMagSqr >= fEps))
+		{
+			pObj->m_Velocity.Init();
+			pObj->m_Acceleration.Init();
+			pObj->m_InternalFlags &= ~IFLAG_APPLYPHYSICS;
+			return;
+		}
+	}
+	else if (!pObj->m_pStandingOn)
+	{
+		force = pInfo->m_Force;
+	}
+	else
+	{
+		if (!(velMagSqr >= fEps) && !(accMagSqr >= fEps))
+		{
+			pObj->m_Velocity.Init();
+			pObj->m_Acceleration.Init();
+			pObj->m_InternalFlags &= ~IFLAG_APPLYPHYSICS;
+			return;
+		}
+
+		LTVector objectNormal;
+		const LTVector *n;
+		if (pObj->m_pNodeStandingOn)
+			n = &pObj->m_pNodeStandingOn->GetPlane()->m_Normal;
+		else
+		{
+			objectNormal = LTVector(-pInfo->m_UnitForce.x, -pInfo->m_UnitForce.y, -pInfo->m_UnitForce.z);
+			n = &objectNormal;
+		}
+
+		// Slide the acceleration along the plane, keeping its size
+		if (accMagSqr > fSmall)
+		{
+			LTVector c = DHX87Cross(*n, a);
+			if (DHX87SqrXZY(c) > fEps)
+			{
+				DHX87Norm1(c);
+				a = DHX87Scale(DHX87Cross(c, *n), sqrtf(accMagSqr));
+			}
+		}
+
+		if (velMagSqr > fSmall)
+		{
+			LTVector t(0.0f, 0.0f, 0.0f);
+			LTVector c = DHX87Cross(*n, v);
+			if (DHX87SqrXZY(c) > fSmall)
+			{
+				DHX87Norm1(c);
+				t = DHX87Cross(c, *n);
+			}
+
+			const float d = DHX87DotXZY(v, *n);
+			bool bSkipForce = false;
+			if (d < fSmall)
+			{
+				if ((double)DHX87SqrXZY(t) < 0.001)	// a double constant
+				{
+					v.Init();					// velMagSqr is left as it was
+					bSkipForce = true;
+				}
+				else
+				{
+					if (d <= -10.0f)			// keep 10 units/s of it
+					{
+						const LTVector tmp = DHX87Scale(*n, d + 10.0f);
+						v.x = v.x - tmp.x; v.y = v.y - tmp.y; v.z = v.z - tmp.z;
+						velMagSqr = (v.z * v.z + v.y * v.y) + v.x * v.x;
+					}
+
+					// The speed in the plane
+					const float tf = (t.x * v.x + t.z * v.z) + t.y * v.y;
+					const LTVector p = DHX87Scale(t, tf);
+					if ((p.z * p.z + p.y * p.y) + p.x * p.x > 1.0f)
+						bFriction = true;
+					else
+					{
+						v.Init();
+						velMagSqr = 0.0f;
+					}
+				}
+			}
+
+			// The force: the whole of it on a steep plane, its normal component on a shallow one
+			if (!bSkipForce && !(velMagSqr < fEps) && pInfo->m_ForceMag > fSmall)
+			{
+				const float fd = DHX87DotXZY(pInfo->m_Force, *n);
+				if (fd >= pInfo->m_SlideRatio * pInfo->m_ForceMag)
+					force = pInfo->m_Force;
+				else
+					force = DHX87Scale(*n, fd);
+			}
+		}
+	}
+
+	a.x = force.x + a.x; a.y = force.y + a.y; a.z = force.z + a.z;
+
+	const float k = pObj->m_FrictionCoefficient;
+	if (bFriction && k > 0.0f)
+	{
+		const float fExp = (float)exp(-(k * dt));
+		const float inv = 1.0f / k;
+		const LTVector ak = DHX87Scale(a, inv);
+		const LTVector t2 = DHX87Scale(LTVector(v.x - ak.x, v.y - ak.y, v.z - ak.z), fExp);
+		pObj->m_Velocity = LTVector(t2.x + ak.x, t2.y + ak.y, t2.z + ak.z);
+
+		// dr from *v, which is the new velocity when v is the object's own
+		const float kk = k * k;
+		const float om = 1.0f - fExp;
+		const LTVector t3 = DHX87Scale(v, k);
+		const LTVector t5 = DHX87Scale(LTVector(t3.x - a.x, t3.y - a.y, t3.z - a.z), om);
+		const LTVector t6 = DHX87Scale(t5, 1.0f / kk);
+		const LTVector t8 = DHX87Scale(ak, dt);
+		dr = LTVector(t6.x + t8.x, t6.y + t8.y, t6.z + t8.z);
+	}
+	else
+	{
+		const float s = dt * dt * 0.25f;
+		const LTVector t1 = DHX87Scale(a, s), t2 = DHX87Scale(v, dt);
+		dr = LTVector(t1.x + t2.x, t1.y + t2.y, t1.z + t2.z);
+		const LTVector t3 = DHX87Scale(a, dt);
+		pObj->m_Velocity = LTVector(t3.x + pObj->m_Velocity.x, t3.y + pObj->m_Velocity.y, t3.z + pObj->m_Velocity.z);
+		v = pObj->m_Velocity;
+	}
+}
+

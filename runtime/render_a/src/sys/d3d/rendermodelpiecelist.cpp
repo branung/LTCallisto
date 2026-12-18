@@ -25,6 +25,7 @@ define_holder(IClientShell, i_client_shell);
 #include "lt1_vars.h"
 
 extern int32 g_bLT2ModelBlend;
+extern int32 g_bLT2_5ModelBlend;
 extern int32 g_bLT2ModelEnvMap;
 
 
@@ -569,7 +570,14 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 		bool bOverrodeBlend = false;
 		bool bOverrodeFogColor = false;
 		uint32 nOldFogColor = 0;
-		if ((g_bLT1ObjectColor || g_bLT2ModelBlend) && fAlpha < 0.99f &&
+		// LT2_5ModelBlend: LT 2.5 blends an additive or multiply model at full alpha too, and below full alpha or with
+		// its blend or fade flag it draws SRCALPHA/INVSRCALPHA, additive or not. A fading corpse keeps writing z.
+		const uint32 nPieceFlags2 = m_cPieceList[nStartPiece].m_pInstance->m_Flags2;
+		const bool bLT2_5SrcAlpha = g_bLT2_5ModelBlend &&
+			(fAlpha < 0.99f || (nPieceFlags2 & (FLAG2_LT2_5BLEND | FLAG2_LT2_5FADE)));
+		const bool bLT2_5Blend = bLT2_5SrcAlpha || (g_bLT2_5ModelBlend &&
+			(nPieceFlags2 & (FLAG2_ADDITIVE | FLAG2_MULTIPLY)));
+		if ((((g_bLT1ObjectColor || g_bLT2ModelBlend) && fAlpha < 0.99f) || bLT2_5Blend) &&
 			pCurrRenderStyle->GetRenderPassCount() == 1 &&
 			pCurrRenderStyle->GetRenderPass(0, &OriginalRenderPass) &&
 			OriginalRenderPass.BlendMode == RENDERSTYLE_NOBLEND)
@@ -578,19 +586,34 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 			const uint32 nFlags2 = m_cPieceList[nStartPiece].m_pInstance->m_Flags2;
 			RenderPassOp OverrideRenderPass = OriginalRenderPass;
 
-			if (nFlags2 & FLAG2_ADDITIVE)
+			if (bLT2_5SrcAlpha)
+				OverrideRenderPass.BlendMode = RENDERSTYLE_BLEND_MOD_SRCALPHA;
+			else if (nFlags2 & FLAG2_ADDITIVE)
 				OverrideRenderPass.BlendMode = RENDERSTYLE_BLEND_ADD;
 			else if (nFlags2 & FLAG2_MULTIPLY)
 				OverrideRenderPass.BlendMode = RENDERSTYLE_BLEND_MUL_DSTCOL_ZERO;
 			else
 				OverrideRenderPass.BlendMode = RENDERSTYLE_BLEND_MOD_SRCALPHA;
 
-			OverrideRenderPass.ZBufferMode = RENDERSTYLE_ZRO;
+			OverrideRenderPass.ZBufferMode = (g_bLT2_5ModelBlend && (nFlags2 & FLAG2_LT2_5FADE))
+				? RENDERSTYLE_ZRW : RENDERSTYLE_ZRO;
+
+			// LT 2.5 sends the object's alpha as the texture factor, never through a piece's own material. A fading
+			// corpse takes the factor alone, anything else the texture's alpha times it.
+			if (bLT2_5SrcAlpha && m_cPieceList[nStartPiece].m_pLT2_5Material)
+			{
+				const uint32 nAlpha = m_cPieceList[nStartPiece].m_pInstance->m_ColorA;
+				OverrideRenderPass.TextureFactor = (nAlpha << 24) | 0x00FFFFFF;
+				OverrideRenderPass.TextureStages[0].AlphaOp = (nFlags2 & FLAG2_LT2_5FADE)
+					? RENDERSTYLE_ALPHAOP_SELECTARG2 : RENDERSTYLE_ALPHAOP_MODULATE;
+				OverrideRenderPass.TextureStages[0].AlphaArg1 = RENDERSTYLE_ALPHAARG_TEXTURE;
+				OverrideRenderPass.TextureStages[0].AlphaArg2 = RENDERSTYLE_ALPHAARG_TFACTOR;
+			}
 			bOverrodeBlend = pCurrRenderStyle->SetRenderPass(0, OverrideRenderPass);
 
 			// LT2 also forces the fog color, black for an additive object and white for a multiply one,
 			// so a distant additive beam does not brighten. It is put back after this object's pieces.
-			if (bOverrodeBlend && g_bLT2ModelBlend &&
+			if (bOverrodeBlend && g_bLT2ModelBlend && !bLT2_5SrcAlpha &&
 				(nFlags2 & (FLAG2_ADDITIVE | FLAG2_MULTIPLY)))
 			{
 				PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, (DWORD *)&nOldFogColor);

@@ -737,7 +737,9 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
 				light_attcoefs.y = light_attcoefs.y * powf(light_radius, light_exp.y);
 				light_attcoefs.z = light_attcoefs.z * powf(light_radius, light_exp.z);
 
-                if (!do_fast_light_objects) 
+                // LT2_5NoLightGrid: Die Hard makes every such light a StaticLight, fast or not
+                extern int32 g_bLT2_5NoLightGrid;
+                if (!do_fast_light_objects || g_bLT2_5NoLightGrid)
 				{               
                     //create a static light object.
 					StaticLightListElement *element;

@@ -110,9 +110,11 @@ struct ABCPieceMaterial
 
 // Reads an ABC v6 or v9-v13 model, or a sectioned LT 2.5 .ltb, and produces the equivalent LTB image.
 // *pbLT2, when given, says whether the source was the LT2 family (v12 and on) rather than LT1's v6.
+// *pfGlobalRadius, when given, gets an LT2 model's own radius from its header, or -1.
 // *ppMaterials, when given, gets one material per image piece in image order, for a compiled LT 2.5 .ltb only.
 // Every other model leaves it NULL. The caller delete[]s it.
 LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize,
-                           bool *pbLT2 = LTNULL, ABCPieceMaterial **ppMaterials = LTNULL, uint32 *pnMaterials = LTNULL);
+                           bool *pbLT2 = LTNULL, float *pfGlobalRadius = LTNULL,
+                           ABCPieceMaterial **ppMaterials = LTNULL, uint32 *pnMaterials = LTNULL);
 
 #endif  // __MODEL_ABC_H__

@@ -137,7 +137,10 @@ LTRESULT CLTMath::RotateAroundAxis(LTRotation &rRot, LTVector &vAxis, float amou
 
     // Setup a rotation matrix and apply it.
     gr_SetupRotationAroundVector(&rotation, vAxis, amount);
-    mat = rotation * mat;
+    if (g_bLT2_5RotationX87)
+        MatMulLT2_5(&mat, &rotation, &mat);
+    else
+        mat = rotation * mat;
     
     MatrixToRotation(&mat, &rRot);
     return LT_OK;

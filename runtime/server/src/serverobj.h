@@ -46,7 +46,7 @@ class SObjData
 {
 public:
 
-					SObjData() {
+					SObjData() : m_fUpdateInterval(0.0f), m_fUpdateElapsed(0.0f) {
 						uint32 i;
 						for (i=0; i < MAX_MODEL_TEXTURES; i++)		m_pSkins[i] = NULL;
 						for (i=0; i < MAX_MODEL_RENDERSTYLES; i++)	m_pRenderStyles[i] = NULL; }
@@ -57,6 +57,10 @@ public:
 
 	float			m_NextUpdate;	// If this is <= 0, then it never updates the object.
 										// If it's > 0 and goes to <= 0, then it updates the object.
+
+	// UpdateElapsedTime: the interval SetNextUpdate last gave, and the frame time counted against it since
+	float			m_fUpdateInterval;
+	float			m_fUpdateElapsed;
 
 	// LT1AutoDeactivate: SetDeactivationTime's interval (0 = never), and the countdown since the last ping
 	float			m_fLT1DeactivateTime;

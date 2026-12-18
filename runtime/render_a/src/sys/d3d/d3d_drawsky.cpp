@@ -72,13 +72,39 @@ void d3d_DrawSkyObjects(const ViewParams& SkyParams)
 		{
 			if ((pSkyObject->m_ObjectType == OT_WORLDMODEL) && g_CV_DrawWorldModels.m_Val) 
 			{
+				// LT2SkyObjectAlpha: LT2 picks a sky WorldModel's blend from polygon 0's surface flags, not the object,
+				// and a transparent dome at alpha 0 leaves the frame unchanged, so it is skipped
+				extern int32 g_bLT2SkyObjectAlpha;
+				uint32 nSkyPoly0Flags = 0;
+				if (g_bLT2SkyObjectAlpha)
+				{
+					const WorldBsp *pSkyBsp = ((WorldModelInstance*)pSkyObject)->GetOriginalBsp();
+					if (pSkyBsp && pSkyBsp->m_nPolies && pSkyBsp->m_Polies && pSkyBsp->m_Polies[0] &&
+						pSkyBsp->m_Polies[0]->GetSurface())
+					{
+						nSkyPoly0Flags = pSkyBsp->m_Polies[0]->GetSurface()->GetFlags();
+					}
+					if ((nSkyPoly0Flags & SURF_TRANSPARENT) && !(nSkyPoly0Flags & SURF_ADDITIVE) &&
+						pSkyObject->m_ColorA == 0)
+					{
+						continue;
+					}
+				}
+
 				if ((pSkyObject->m_Flags & FLAG_FOGDISABLE) && oldFogEnable) 
 				{
 					D3D_CALL(PD3DDEVICE->SetRenderState(D3DRS_FOGENABLE, 0));
 				}
 				
 				// Setup translucency states for it.
-				if (pSkyObject->IsTranslucent()) 
+				if (g_bLT2SkyObjectAlpha)
+				{
+					if (nSkyPoly0Flags & SURF_TRANSPARENT)
+						d3d_SetTranslucentObjectStates(!!(nSkyPoly0Flags & SURF_ADDITIVE));
+					else
+						d3d_UnsetTranslucentObjectStates(0);
+				}
+				else if (pSkyObject->IsTranslucent()) 
 				{
 					d3d_SetTranslucentObjectStates(!!(pSkyObject->m_Flags2 & FLAG2_ADDITIVE)); 
 				}

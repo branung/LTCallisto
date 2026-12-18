@@ -54,6 +54,14 @@ static inline bool d3d_SpriteWantsBias(const SpriteInstance *pInstance)
 	return g_bLT2SpriteBias || !(pInstance->m_Flags & FLAG_REALLYCLOSE);
 }
 
+// LT2_5SpriteBiasNear: LT 2.5's bias is -2.0, not -20.0
+extern int32 g_bLT2_5SpriteBiasNear;
+
+static inline float d3d_SpritePositionZBias()
+{
+	return g_bLT2_5SpriteBiasNear ? -2.0f : SPRITE_POSITION_ZBIAS;
+}
+
 #define SPRITE_MINFACTORDIST	10.0f
 #define SPRITE_MAXFACTORDIST	500.0f
 #define SPRITE_MINFACTOR		0.1f
@@ -350,7 +358,7 @@ static void d3d_DrawRotatableSprite(const ViewParams& Params, SpriteInstance *pI
 				continue;
 
 			//find the bias, up to, but not including the near plane
-			float fBiasDist = SPRITE_POSITION_ZBIAS;
+			float fBiasDist = d3d_SpritePositionZBias();
 			if((fZ + fBiasDist) < NEARZ)
 				fBiasDist = NEARZ - fZ;
 			
@@ -478,7 +486,7 @@ static void d3d_DrawSprite(const ViewParams& Params, SpriteInstance *pInstance, 
 	if(d3d_SpriteWantsBias(pInstance) && fZ > 0.001f)
 	{
 		//find the bias, up to, but not including the near plane
-		float fBiasDist = SPRITE_POSITION_ZBIAS;
+		float fBiasDist = d3d_SpritePositionZBias();
 		if((fZ + fBiasDist) < NEARZ)
 			fBiasDist = NEARZ - fZ;
 		

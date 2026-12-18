@@ -254,6 +254,11 @@ class CClientMgr {
         uint8                   m_Commands[2][MAX_CLIENT_COMMANDS];
         uint32                  m_iCurInputSlot; // Alternates between the two slots.
 
+        // LT2_5CommandSend: what Die Hard's SendUpdate keeps of the last command list it sent
+        uint8                   m_aLT2_5LastCommands[64];
+        uint32                  m_nLT2_5LastCommands;
+        float                   m_fLT2_5TimeSinceUpdate;
+
     //-------------------------------------------------------------------------
     //Above here is stuff will eventually be split out of this class and put
     //in their own standalone modules.

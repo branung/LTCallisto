@@ -5,6 +5,8 @@
 #include "intersect_line.h"
 #include "lt1_vars.h"
 
+extern int32 g_bLT2_5IntersectLine;
+
 
 #define INTERSECT_EPSILON	0.01f
 
@@ -161,10 +163,88 @@ LTBOOL InternalIntersectLineNode(
 }
 
 
+// LT2_5IntersectLine: AVP2's walker. A start within INTERSECT_EPSILON of a plane is neither tested against its polygon nor walked on its own side,
+// so a ray that restarts on a surface it just hit passes it.
+// The crossing is lerped at the exact t, and a segment that ends before the plane returns at once
+static LTBOOL InternalIntersectLineNodeLT2_5(
+	const Node *pRoot,
+	IntersectRequest *pRequest,
+	LTVector point1,
+	const LTVector& point2)
+{
+	LTVector iPoint;
+	float intersection_t;
+	float dot1, dot2;
+	int side1;
+
+	while((pRoot->m_Flags & (NF_IN|NF_OUT)) == 0)
+	{
+		dot1 = pRoot->GetPlane()->DistTo(point1);
+		dot2 = pRoot->GetPlane()->DistTo(point2);
+
+		if(dot1 > INTERSECT_EPSILON && dot2 > INTERSECT_EPSILON)
+		{
+			pRoot = pRoot->m_Sides[FrontSide];
+		}
+		else if(dot1 < -INTERSECT_EPSILON && dot2 < -INTERSECT_EPSILON)
+		{
+			pRoot = pRoot->m_Sides[BackSide];
+		}
+		else
+		{
+			if((dot1 < -INTERSECT_EPSILON) || (dot1 > INTERSECT_EPSILON))
+				side1 = (int)(dot1 > 0.0f);
+			else
+				side1 = (int)(dot2 < 0.0f);
+
+			intersection_t = dot2 - dot1;
+			if(intersection_t != 0.0f)
+			{
+				if((dot1 < -INTERSECT_EPSILON) || (dot1 > INTERSECT_EPSILON))
+				{
+					intersection_t = -dot1 / intersection_t;
+					VEC_LERP(iPoint, point1, point2, intersection_t);
+
+					if(InternalIntersectLineNodeLT2_5(pRoot->m_Sides[side1], pRequest, point1, iPoint))
+						return LTTRUE;
+
+					if((side1 == FrontSide) && pRoot->m_pPoly)
+					{
+						if((pRoot->m_pPoly->GetSurface()->m_Flags & SURF_SOLID) && InsideConvex(pRoot->m_pPoly, &iPoint))
+						{
+							IntersectQuery *pQuery = pRequest->m_pQuery;
+							if(!(pQuery && pQuery->m_PolyFilterFn && pRequest->m_pWorldBsp) ||
+								pQuery->m_PolyFilterFn(pRequest->m_pWorldBsp->MakeHPoly(pRoot), pQuery->m_pUserData))
+							{
+								pRequest->m_pNodeHit = pRoot;
+								*pRequest->m_pIPos = iPoint;
+								return LTTRUE;
+							}
+						}
+					}
+					else if(intersection_t > (1.0f - INTERSECT_EPSILON))
+					{
+						return LTFALSE;
+					}
+
+					point1 = iPoint;
+				}
+			}
+
+			pRoot = pRoot->m_Sides[!side1];
+		}
+	}
+
+	return LTFALSE;
+}
+
+
 LTBOOL IntersectLineNode(
 	const Node *pRoot,
 	IntersectRequest *pRequest)
 {
+	if (g_bLT2_5IntersectLine)
+		return InternalIntersectLineNodeLT2_5(pRoot, pRequest, *pRequest->m_pPoints[0], *pRequest->m_pPoints[1]);
 	return InternalIntersectLineNode(
 		pRoot,
 		pRequest,

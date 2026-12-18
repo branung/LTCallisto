@@ -1099,6 +1099,9 @@ public:
 	// vertex-extent radius. LT2's model lighting reads it, and the culling keeps the LTB's.
 	float			m_fLT2VisRadius;
 
+	// The LT2 file's own radius from its header, -1 for any other model. LT2ModelGlobalRadius culls by it.
+	float			m_fLT2GlobalRadius;
+
 // Sockets.
 public:
 

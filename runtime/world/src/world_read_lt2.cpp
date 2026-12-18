@@ -896,7 +896,9 @@ bool ReadV66(const uint8 *pData, uint32 nSize, SourceWorld &out)
 	out.m_sWorldInfo.assign((const char *)pInfo, nInfoLen);
 
 	float fLMGrid = r.F32(); // Lightmap grid size
-	r.Skip(12 + 12); // World extents
+	out.m_HeaderBox.resize(6); // World extents
+	r.V3(&out.m_HeaderBox[0]);
+	r.V3(&out.m_HeaderBox[3]);
 	r.Skip(12 + 12); // The world tree's own box
 	uint32 nNodes = r.U32();
 	r.U32(); // Dummy terrain depth
@@ -971,7 +973,53 @@ void ClearV66LightAnims()
 }
 
 
-LTRESULT world_v66_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims, void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts, bool bLT25Lights, bool bLT25Vis)
+// LT2's network position box from the last v66 world converted (world_convert.h): the header extents as they are
+static bool  s_bLT2PosBox = false;
+static float s_LT2PosMin[3], s_LT2PosMax[3];
+
+static void SetLT2PositionBox(const std::vector<float> &box)
+{
+	s_bLT2PosBox = false;
+	if (box.size() != 6) return;
+	for (int i = 0; i < 3; ++i)
+	{
+		s_LT2PosMin[i] = box[i];
+		s_LT2PosMax[i] = box[3 + i];
+		if (!(s_LT2PosMax[i] > s_LT2PosMin[i])) return;
+	}
+	s_bLT2PosBox = true;
+}
+
+bool world_v56_LT2EncodePosition(uint16 nOut[3], const LTVector &vPos)
+{
+	if (!s_bLT2PosBox) return false;
+	const float v[3] = { vPos.x, vPos.y, vPos.z };
+	for (int i = 0; i < 3; ++i)
+	{
+		// LT1's arithmetic, with the reciprocal stored as a float. The conversion goes through 64 bits, so a position below the box wraps.
+		const float fInv = 1.0f / (s_LT2PosMax[i] - s_LT2PosMin[i]);
+		const float fPercent = (v[i] - s_LT2PosMin[i]) * fInv;
+		nOut[i] = (uint16)(int64)(fPercent * 65536.0f);
+	}
+	return true;
+}
+
+bool world_v56_LT2DecodePosition(LTVector &vOut, const uint16 nIn[3])
+{
+	if (!s_bLT2PosBox) return false;
+	float v[3];
+	for (int i = 0; i < 3; ++i)
+	{
+		// min + (max - min) * (v * (1/65536)), each step a float
+		const float fPercent = (float)nIn[i] * (1.0f / 65536.0f);
+		v[i] = s_LT2PosMin[i] + (s_LT2PosMax[i] - s_LT2PosMin[i]) * fPercent;
+	}
+	vOut.Init(v[0], v[1], v[2]);
+	return true;
+}
+
+
+LTRESULT world_v66_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims, void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts, bool bLT25Lights, bool bLT25Vis, bool bNoGridLights)
 {
 	if (!pSrc || !ppImage || !pImageSize) return LT_INVALIDPARAMS;
 
@@ -986,6 +1034,8 @@ LTRESULT world_v66_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppI
 	if (!ReadV66(pSrc, nSrcSize, src)) return LT_INVALIDFILE;
 	src.m_bSourceWorldInfoFlags = true;
 	src.m_bLT25Lights = bLT25Lights;
+	src.m_bNoGridLights = bNoGridLights;
+	SetLT2PositionBox(src.m_HeaderBox);
 
 	// LT2's PVS rides on the one VisBSP model
 	for (size_t i = 0; i < src.m_Models.size(); ++i)

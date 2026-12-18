@@ -1008,6 +1008,10 @@ LTFLOAT CLTServer::GetTime()
 
 LTFLOAT CLTServer::GetFrameTime()
 {
+	// UpdateElapsedTime: inside an object's own update, the time since its last one when that is longer than the frame
+	extern float g_fObjectUpdateTime;
+	if (g_fObjectUpdateTime > g_pServerMgr->m_FrameTime)
+		return g_fObjectUpdateTime;
 	return g_pServerMgr->m_FrameTime;
 }
 
@@ -2631,6 +2635,8 @@ void si_SetNextUpdate(HOBJECT hObj, LTFLOAT nextUpdate)
 		return;
 
 	HandleToServerObj(hObj)->sd->m_NextUpdate = nextUpdate;
+	HandleToServerObj(hObj)->sd->m_fUpdateInterval = nextUpdate;
+	HandleToServerObj(hObj)->sd->m_fUpdateElapsed = 0.0f;
 }
 
 void si_SetObjectState(HOBJECT hObj, int state)
@@ -2743,6 +2749,11 @@ LTRESULT si_DoObjectRotation(HOBJECT hObj, const LTRotation *pRotation, bool bSn
 	{
 		pObj->m_Rotation = *pRotation;
 	}
+
+	// The node cache was filled at the old rotation
+	extern int32 g_bLT2_5MoveResetsNodes;
+	if (g_bLT2_5MoveResetsNodes && pObj->m_ObjectType == OT_MODEL)
+		pObj->ToModel()->ResetCachedTransformNodeStates();
 
 	SetObjectChangeFlags(pObj, CF_ROTATION | ((bSnap) ? CF_SNAPROTATION : 0));
 

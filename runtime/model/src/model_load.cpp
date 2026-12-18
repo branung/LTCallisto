@@ -776,6 +776,7 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 	// The stream owns and frees the image
 	CModelABCStream abcStream;
 	bool bLT2ABC = false;
+	float fLT2GlobalRadius = -1.0f;
 
 	// A compiled LT 2.5 .ltb's piece materials, freed on every way out
 	struct SPieceMaterials
@@ -797,7 +798,8 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 		uint8 *pImage = LTNULL;
 		uint32 nImageSize = 0;
 
-		if (abc_BuildLTBImage(pRequest->m_pFile, &pImage, &nImageSize, &bLT2ABC, &PieceMaterials.m_p, &PieceMaterials.m_n) != LT_OK)
+		if (abc_BuildLTBImage(pRequest->m_pFile, &pImage, &nImageSize, &bLT2ABC, &fLT2GlobalRadius,
+		                      &PieceMaterials.m_p, &PieceMaterials.m_n) != LT_OK)
 		{
 			setLoadErrorMsg(bSectionedLTB ? " unable to read sectioned (LT 2.5) .ltb model.\n"
 			                              : " unable to read LithTech 1.0 .abc model.\n");
@@ -1123,6 +1125,7 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 
 	// LT2's VisRadius default, which the command string can then override
 	m_fLT2VisRadius = bLT2ABC ? 50.0f : -1.0f;
+	m_fLT2GlobalRadius = fLT2GlobalRadius;
 
 	// Each piece's own material. The table is in the image's piece order, so a count that disagrees applies none.
 	if (PieceMaterials.m_p)

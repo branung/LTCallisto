@@ -2153,6 +2153,19 @@ DECompat maps LT1's FLAG_ENVIRONMENTMAP onto this bit.
     //! is alpha-tested, GREATER against its skin's AlphaRef or 0. Only read under LT2ModelChromaKey.
    FLAG2_LT2CHROMAKEY		=		(1<<13),
 
+    //! Die Hard's Flags2 bit 10, whose bit is Jupiter's FLAG2_USEMODELOBBS. The model is translucent at any alpha
+    //! and is drawn SRCALPHA/INVSRCALPHA by its skin's alpha, even when additive. Only read under LT2_5ModelBlend.
+   FLAG2_LT2_5BLEND			=		(1<<14),
+
+    //! Die Hard's Flags2 bit 13, whose bit is Jupiter's FLAG2_MIRRORVISIBLE: a fading corpse. Blended like
+    //! FLAG2_LT2_5BLEND, but it keeps writing z and is translucent only while its alpha is below full.
+   FLAG2_LT2_5FADE			=		(1<<15),
+
+    //! Die Hard's Flags2 bit 12, its scripts' "visoff", whose bit is Jupiter's FLAG2_MIRRORBRUSH. The object skips
+    //! every visibility test: it is kept on the world tree's always visible list, the gather takes it, and a model
+    //! isn't culled by its radius. Only read under LT2_5VisOff.
+   FLAG2_LT2_5VISOFF		=		(1<<16),
+
 };
 
 /*!

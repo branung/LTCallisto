@@ -2255,6 +2255,8 @@ LTRESULT worldconv::BuildV85ImageFromSource(const SourceWorld &src, uint8 **ppIm
 		ParseLT1AmbientLight(sInfo, ambient);
 		std::vector<LT1Light> lights;
 		ParseLT1Lights(src.m_ObjectBlock, lights, src.m_bSourceWorldInfoFlags, src.m_bLT25Lights);
+		if (src.m_bNoGridLights)
+			lights.clear();
 
 		// The cell size is the world's own LightTableRes, or its era's default.
 		// LT2 also pads the box by nothing where LT1 pads it by 300, and its falloff is quadratic.

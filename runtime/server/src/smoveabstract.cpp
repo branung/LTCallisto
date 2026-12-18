@@ -26,6 +26,19 @@ define_holder(ILTServer, ilt_server);
 
 
 extern float g_DebugMaxPos;
+extern int32 g_bLT2_5AttachRotate;
+extern int32 g_bLT2_5MoveResetsNodes;
+
+// LTRotation::Equals(r, 0.00001f) in AVP2's engine: each component within the tolerance
+static bool RotationsNearlyEqual(const LTRotation &a, const LTRotation &b)
+{
+    for (int i = 0; i < 4; i++)
+    {
+        float d = a.m_Quat[i] - b.m_Quat[i];
+        if (d > 0.00001f || d < -0.00001f) return false;
+    }
+    return true;
+}
 
 void SMoveAbstract::SetObjectChangeFlags(LTObject *pObj, uint32 flags)
 {
@@ -110,7 +123,19 @@ void SMoveAbstract::MoveAttachments(MoveState *pState)
 			MoveObject(&moveState, attachPos, dwFlags);
 
             // Update its rotation..
-            pAttachedObj->m_Rotation = pState->m_pObj->m_Rotation * pAttachment->m_Offset.m_Rot;
+            LTRotation newRot = pState->m_pObj->m_Rotation * pAttachment->m_Offset.m_Rot;
+            if (g_bLT2_5AttachRotate && pAttachedObj->HasWorldModel() &&
+                (pAttachedObj->m_Flags & (FLAG_SOLID | FLAG_TOUCH_NOTIFY | FLAG_CONTAINER)) &&
+                !RotationsNearlyEqual(newRot, pAttachedObj->m_Rotation))
+            {
+                // Turn it as a world model, which rebuilds its transform
+                moveState.Setup(pState->m_pWorldTree, pState->m_pAbstract, pAttachedObj, pAttachedObj->m_BPriority);
+                RotateWorldModel(&moveState, newRot, LTTRUE);
+            }
+            else
+            {
+                pAttachedObj->m_Rotation = newRot;
+            }
         }
 
         pAttachment = pAttachment->m_pNext;
@@ -158,6 +183,10 @@ void FullMoveObject(LTObject *pObj, const LTVector *pP1, const uint32 flags) {
     moveState.Setup(world_bsp_server->ServerTree(), g_pServerMgr->m_MoveAbstract, pObj, pObj->m_BPriority);
 
     MoveObject(&moveState, *pP1, flags);
+
+    // The node cache was filled where the model stood before this move
+    if (g_bLT2_5MoveResetsNodes && pObj->m_ObjectType == OT_MODEL)
+        pObj->ToModel()->ResetCachedTransformNodeStates();
 }
 
 ILTPhysics *SMoveAbstract::GetPhysics() { 

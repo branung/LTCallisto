@@ -125,6 +125,9 @@ struct ClientData
 };
 
 
+// LT2_5SetPosRadius: SetPos rebuilds the bounding radius from the dims, as Die Hard's and AVP2's do
+extern int32 g_bLT2_5SetPosRadius;
+
 // All objects sitting in the BSP are LTObjects.
 class LTObject : public WorldTreeObj
 {
@@ -194,7 +197,8 @@ public:
 	bool IsTranslucent() const
 	{
 		return	(m_ColorA < 255) ||										//our alpha isn't completely solid
-				(m_Flags2 & (FLAG2_ADDITIVE | FLAG2_FORCETRANSLUCENT));	// or they have a flag set forcing translucency
+				(m_Flags2 & (FLAG2_ADDITIVE | FLAG2_FORCETRANSLUCENT |
+				             FLAG2_LT2_5BLEND));						// or they have a flag set forcing translucency
 	}
 
 	// Determines if this object is paused or not
@@ -205,7 +209,8 @@ public:
 
     // Get/Set position and dims.  These automatically update m_MinBox and m_MaxBox.
     const LTVector &GetPos() const					{ return m_Pos; }
-    void			SetPos(const LTVector &pos)		{ m_Pos = pos; m_MinBox = m_Pos - m_Dims; m_MaxBox = m_Pos + m_Dims; }
+    void			SetPos(const LTVector &pos)		{ m_Pos = pos; m_MinBox = m_Pos - m_Dims; m_MaxBox = m_Pos + m_Dims;
+												  if (g_bLT2_5SetPosRadius) m_Radius = m_Dims.Mag() + 0.1f; }
 
 	void			SetDims(const LTVector &dims)	{ m_Dims = dims; UpdateBBox(GetPos(), m_Dims); m_Radius = m_Dims.Mag() + 0.1f; }
 	const LTVector& GetDims() const					{ return m_Dims; }

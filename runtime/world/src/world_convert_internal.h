@@ -270,11 +270,17 @@ struct SourceWorld
 	// LT2_5ObjectLights: LT 2.5's BrightScale and LightGroup rules for the object light grid
 	bool m_bLT25Lights;
 
+	// LT2_5NoLightGrid: no light reaches the object light grid
+	bool m_bNoGridLights;
+
+	// A v66 world's header extents, min then max, which LT2 compresses object positions over. Empty for v56.
+	std::vector<float> m_HeaderBox;
+
 	// A v66 world's light animations in file order, so an index is LT2's HLIGHTANIM.
 	// Empty for anything else.
 	std::vector<WorldV66LightAnim> m_LightAnims;
 
-	SourceWorld() : m_bSourceWorldInfoFlags(false), m_bLT25Lights(false) {}
+	SourceWorld() : m_bSourceWorldInfoFlags(false), m_bLT25Lights(false), m_bNoGridLights(false) {}
 };
 
 
