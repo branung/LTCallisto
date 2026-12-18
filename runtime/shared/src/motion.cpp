@@ -86,13 +86,32 @@ static void LT1StandingMotion(MotionInfo *pInfo, LTObject *pObj, const LTVector 
 	}
 	a += vAppliedForce;
 
+	// LT2_5CalcMotionInPlace: Die Hard's v is the object's own velocity, so the clip and zeroing stay in it,
+	// and the friction branch computes the move from the velocity it has just stored
+	extern int32 g_bLT2_5CalcMotionInPlace;
+	const bool bInPlace = g_bLT2_5CalcMotionInPlace && &v == &pObj->m_Velocity;
+
 	if (bFriction && pObj->m_FrictionCoefficient > 0.0f)
 	{
 		const float fFriction = pObj->m_FrictionCoefficient;
 		const float fDecay = (float)exp(-fFriction * dt);
 		const LTVector vTerminalVel = a / fFriction; // The velocity friction settles at
-		dr = vTerminalVel * dt + (vStepVel * fFriction - a) * ((1.0f - fDecay) / fFriction / fFriction);
-		pObj->m_Velocity = (vStepVel - vTerminalVel) * fDecay + vTerminalVel;
+		if (bInPlace)
+		{
+			pObj->m_Velocity = (vStepVel - vTerminalVel) * fDecay + vTerminalVel;
+			dr = vTerminalVel * dt + (pObj->m_Velocity * fFriction - a) * ((1.0f - fDecay) / fFriction / fFriction);
+		}
+		else
+		{
+			dr = vTerminalVel * dt + (vStepVel * fFriction - a) * ((1.0f - fDecay) / fFriction / fFriction);
+			pObj->m_Velocity = (vStepVel - vTerminalVel) * fDecay + vTerminalVel;
+		}
+		v = pObj->m_Velocity;
+	}
+	else if (bInPlace)
+	{
+		dr = vStepVel * dt + a * (dt * dt * 0.5f * 0.5f);
+		pObj->m_Velocity = vStepVel + a * dt;
 		v = pObj->m_Velocity;
 	}
 	else

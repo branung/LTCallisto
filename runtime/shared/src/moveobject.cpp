@@ -672,6 +672,18 @@ static LTBOOL DoSolidWMCollision
 }
 
 
+// Die Hard's box test: the boxes overlap by more than t on every axis.
+// A negative t is its test with no tolerance, which counts touching as overlapping
+static inline bool DHBoxesOverlap(const LTVector &min1, const LTVector &max1,
+	const LTVector &min2, const LTVector &max2, float t)
+{
+	if (t < 0.0f)
+		return !(min2.x > max1.x) && !(min1.x > max2.x) && !(min2.y > max1.y) &&
+			!(min1.y > max2.y) && !(min2.z > max1.z) && !(min1.z > max2.z);
+	return !(max1.x - t < min2.x) && !(max2.x - t < min1.x) && !(max1.y - t < min2.y) &&
+		!(max2.y - t < min1.y) && !(max1.z - t < min2.z) && !(max2.z - t < min1.z);
+}
+
 inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 	LTVector &startPos, LTVector &destPos)
 {
@@ -690,9 +702,14 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 		vDeltaPos = destPos - startPos;
 	}
 
+	// LT2_5CollideAll: Die Hard's MaybeCollide has no overlap test, so this function has its own.
+	// The client never pushes the blocker, and the mover is pushed back only through an overlap of more than 0.0001
+	extern int32 g_bLT2_5CollideAll;
+	const bool bDHBoxTest = g_bLT2_5CollideAll != 0;
+
 	// Special case if the pusher's blocking priority is greater than the object
 	// it hit.  Then it physically moves the blocker.
-	if(pState->m_pAbstract->ShouldPushObject(pState, pState->m_pObj, pTestObj))
+	if((!bDHBoxTest || pState->m_bServer) && pState->m_pAbstract->ShouldPushObject(pState, pState->m_pObj, pTestObj))
 	{
 		GetSmallestPushaway(pTestObj->m_MinBox, pTestObj->m_MaxBox, 
 			pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox, pushAmount, pushPlane);
@@ -756,7 +773,10 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 		// If they're still intersecting, go to the below area where the pusher is stopped
 		// by the blocker.  Only consider it crushing if there is significant penetration, otherwise
 		// it's just date-crushing.
-		if(DoBoxesIntersect( pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox, 
+		// Die Hard tests again with no tolerance
+		if(bDHBoxTest ? DHBoxesOverlap(pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox,
+				pTestObj->m_MinBox, pTestObj->m_MaxBox, -1.0f) :
+			DoBoxesIntersect( pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox, 
 			pTestObj->m_MinBox, pTestObj->m_MaxBox, 0.1f ))
 		{
 			// Still intersecting.. send a crush message to pTestObj.
@@ -768,6 +788,10 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 		}
 	}
 				
+	if(bDHBoxTest && !DHBoxesOverlap(pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox,
+		pTestObj->m_MinBox, pTestObj->m_MaxBox, 0.0001f))
+		return LTFALSE;
+
 	// Find the smallest dimension we can move pInputObj back on.
 	GetSmallestPushaway(pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox, 
 		pTestObj->m_MinBox, pTestObj->m_MaxBox, pushAmount, pushPlane);
@@ -825,6 +849,15 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 	// Do a collision response.
 	DoInterObjectCollisionResponse(pState->m_pAbstract, pState->m_pObj, 
 		pTestObj, &g_PushPlanes[pushPlane], fPlaneDist, INVALID_HPOLY);
+
+	// Die Hard sends a crush message while the boxes still overlap by more than 0.0001, and answers true only then
+	if(bDHBoxTest)
+	{
+		if(!DHBoxesOverlap(pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox,
+			pTestObj->m_MinBox, pTestObj->m_MaxBox, 0.0001f))
+			return LTFALSE;
+		pState->m_pAbstract->DoCrush(pTestObj, pState->m_pObj);
+	}
 	
 	return LTTRUE;
 }
@@ -1123,10 +1156,21 @@ inline LTBOOL MaybeCollide(MoveState *pState, LTObject *pTestObj)
 		const bool bDestGate = g_bLT1MoverBoxGate && !pTestObj->IsMainWorldModel();
 		LTVector *pMoverMin = bDestGate ? &pState->m_pObj->m_MinBox : &pState->m_vMoveMin;
 		LTVector *pMoverMax = bDestGate ? &pState->m_pObj->m_MaxBox : &pState->m_vMoveMax;
-		if( DoObjectsIntersect( pState->m_pObj, pTestObj, pMoverMin,
+		// LT2_5CollideAll: Die Hard collides every candidate, asking only whether either is a world model
+		extern int32 g_bLT2_5CollideAll;
+		LTBOOL bCandidate;
+		if (g_bLT2_5CollideAll)
+		{
+			bWorldModel = (HasWorldModel(pState->m_pObj) && !(pState->m_pObj->m_Flags & FLAG_BOXPHYSICS)) ||
+			              (HasWorldModel(pTestObj) && !(pTestObj->m_Flags & FLAG_BOXPHYSICS));
+			bCandidate = LTTRUE;
+		}
+		else
+			bCandidate = DoObjectsIntersect( pState->m_pObj, pTestObj, pMoverMin,
 			pMoverMax, &pTestObj->m_MinBox, &pTestObj->m_MaxBox,
 			pState->m_vStartPos, pState->m_vDestPos,
-			0.0f, &bWorldModel))
+			0.0f, &bWorldModel);
+		if( bCandidate )
 		{
 			//Special case for main world... objects collide with it unless they have
 			//FLAG_GOTHRUWORLD set.

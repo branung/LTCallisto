@@ -210,6 +210,27 @@ int32	g_bLT2_5KeepAcceleration = 0;
 // An object then sleeps only on OBJSTATE_AUTODEACTIVATE_NOW, so a door stays awake past its deactivation time. Server only
 int32	g_bLT2_5DeactivateMarkOnly = 0;
 
+// Die Hard's CalcMotion works through the velocity it is given, which on the client is the object's own.
+// Its friction branch stores the new velocity first and computes the move from it. Both sides.
+int32	g_bLT2_5CalcMotionInPlace = 0;
+
+// Three rules of Die Hard's mover, each set on both sides. LT2_5StairBand: the stair pass's band is a fixed
+// (16 + 0.5) * 0.5. LT2_5CylinderOnce: a FLAG2_PLAYERCOLLIDE mover gets one cylinder pass, whatever it hits.
+// LT2_5NoWorldBlockers: no world blocker calls, before the walk or after a cylinder hit.
+int32	g_bLT2_5StairBand = 0;
+int32	g_bLT2_5CylinderOnce = 0;
+int32	g_bLT2_5NoWorldBlockers = 0;
+
+// Four more rules of Die Hard's mover, each set on both sides.
+// LT2_5CollideAll: every candidate the movement box finds is collided, with no overlap test before the move.
+// LT2_5PolyTest: a polygon is tested as a fan of triangles. LT2_5StairPass: a stair pass can climb two steps,
+// keeps both ends raised and counts its lift only on a move's first try. LT2_5PushbackStale: a box that starts
+// inside a polygon ends its walk 50 steps back along its move, because the loop never rebuilds the box
+int32	g_bLT2_5CollideAll = 0;
+int32	g_bLT2_5PolyTest = 0;
+int32	g_bLT2_5StairPass = 0;
+int32	g_bLT2_5PushbackStale = 0;
+
 // A model piece with its own D3D material, from a compiled LT 2.5 .ltb, is lit with it when it draws with the backup render style,
 // rather than with the style's ambient 1, diffuse 0.8 and no emissive.
 int32	g_bLT2_5PieceMaterial = 0;
@@ -620,6 +641,14 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2_5SelfAffectPhysics", &g_bLT2_5SelfAffectPhysics),
 	EV_LONG("LT2_5KeepAcceleration", &g_bLT2_5KeepAcceleration),
 	EV_LONG("LT2_5DeactivateMarkOnly", &g_bLT2_5DeactivateMarkOnly),
+	EV_LONG("LT2_5CalcMotionInPlace", &g_bLT2_5CalcMotionInPlace),
+	EV_LONG("LT2_5StairBand", &g_bLT2_5StairBand),
+	EV_LONG("LT2_5CylinderOnce", &g_bLT2_5CylinderOnce),
+	EV_LONG("LT2_5NoWorldBlockers", &g_bLT2_5NoWorldBlockers),
+	EV_LONG("LT2_5CollideAll", &g_bLT2_5CollideAll),
+	EV_LONG("LT2_5PolyTest", &g_bLT2_5PolyTest),
+	EV_LONG("LT2_5StairPass", &g_bLT2_5StairPass),
+	EV_LONG("LT2_5PushbackStale", &g_bLT2_5PushbackStale),
 	EV_LONG("LT2_5PieceMaterial", &g_bLT2_5PieceMaterial),
 	EV_LONG("LT2SurfaceSprite", &g_bLT2SurfaceSprite),
 	EV_LONG("LT2ModelAlphaRef", &g_bLT2ModelAlphaRef),

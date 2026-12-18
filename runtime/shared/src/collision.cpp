@@ -23,6 +23,11 @@
 #include "world_blocker_math.h"
 #include "iltphysics.h"
 #include "lt1_vars.h"
+
+// Die Hard's mover (engine_vars.cpp)
+extern int32 g_bLT2_5PolyTest;
+extern int32 g_bLT2_5StairPass;
+extern int32 g_bLT2_5PushbackStale;
 #include "era/era.h"
 
 // Diagnostic: the next N hits of the LT1 stair step
@@ -381,6 +386,164 @@ inline bool AABBIntersectsLineSegment
 	return true;
 }
 
+
+//--------------------------------------------------------------------------//
+// LT2_5PolyTest: Die Hard's polygon test. The client and the server test a triangle differently:
+// the client with a separating axis test, the server with a plane test, then the triangle's vertices and edges
+// and the box's twelve edges. The side is the last walk's
+static bool s_bDHPolyServer = false;
+
+static int DHPlaneBoxOverlap(const LTVector &normal, float d, const LTVector &maxbox)
+{
+	LTVector vmin, vmax;
+	if (normal.x > 0.0f) { vmin.x = -maxbox.x; vmax.x = maxbox.x; } else { vmin.x = maxbox.x; vmax.x = -maxbox.x; }
+	if (normal.y > 0.0f) { vmin.y = -maxbox.y; vmax.y = maxbox.y; } else { vmin.y = maxbox.y; vmax.y = -maxbox.y; }
+	if (normal.z > 0.0f) { vmin.z = -maxbox.z; vmax.z = maxbox.z; } else { vmin.z = maxbox.z; vmax.z = -maxbox.z; }
+	if (normal.Dot(vmin) + d > 0.0f)
+		return 0;
+	if (normal.Dot(vmax) + d >= 0.0f)
+		return 1;
+	return 0;
+}
+
+#define DH_AXISTEST_X01(a, b, fa, fb) \
+	p0 = a*v0.y - b*v0.z; p2 = a*v2.y - b*v2.z; \
+	if(p0<p2) {fmin=p0; fmax=p2;} else {fmin=p2; fmax=p0;} \
+	rad = fa * half.y + fb * half.z; if(fmin>rad || fmax<-rad) return false;
+#define DH_AXISTEST_X2(a, b, fa, fb) \
+	p0 = a*v0.y - b*v0.z; p1 = a*v1.y - b*v1.z; \
+	if(p0<p1) {fmin=p0; fmax=p1;} else {fmin=p1; fmax=p0;} \
+	rad = fa * half.y + fb * half.z; if(fmin>rad || fmax<-rad) return false;
+#define DH_AXISTEST_Y02(a, b, fa, fb) \
+	p0 = -a*v0.x + b*v0.z; p2 = -a*v2.x + b*v2.z; \
+	if(p0<p2) {fmin=p0; fmax=p2;} else {fmin=p2; fmax=p0;} \
+	rad = fa * half.x + fb * half.z; if(fmin>rad || fmax<-rad) return false;
+#define DH_AXISTEST_Y1(a, b, fa, fb) \
+	p0 = -a*v0.x + b*v0.z; p1 = -a*v1.x + b*v1.z; \
+	if(p0<p1) {fmin=p0; fmax=p1;} else {fmin=p1; fmax=p0;} \
+	rad = fa * half.x + fb * half.z; if(fmin>rad || fmax<-rad) return false;
+#define DH_AXISTEST_Z12(a, b, fa, fb) \
+	p1 = a*v1.x - b*v1.y; p2 = a*v2.x - b*v2.y; \
+	if(p2<p1) {fmin=p2; fmax=p1;} else {fmin=p1; fmax=p2;} \
+	rad = fa * half.x + fb * half.y; if(fmin>rad || fmax<-rad) return false;
+#define DH_AXISTEST_Z0(a, b, fa, fb) \
+	p0 = a*v0.x - b*v0.y; p1 = a*v1.x - b*v1.y; \
+	if(p0<p1) {fmin=p0; fmax=p1;} else {fmin=p1; fmax=p0;} \
+	rad = fa * half.x + fb * half.y; if(fmin>rad || fmax<-rad) return false;
+#define DH_FINDMINMAX(x0, x1, x2) \
+	fmin = fmax = x0; if(x1<fmin) fmin=x1; if(x1>fmax) fmax=x1; if(x2<fmin) fmin=x2; if(x2>fmax) fmax=x2;
+
+// The client's triangle box test
+static bool DHClientTriBox(const LTVector &tv0, const LTVector &tv1, const LTVector &tv2, const LTVector &normal,
+	const LTVector &boxMin, const LTVector &boxMax)
+{
+	float fmin, fmax, d, p0, p1, p2, rad, fex, fey, fez;
+	const LTVector half = (boxMax - boxMin) * 0.5f;
+	const LTVector center = (boxMin + boxMax) * 0.5f;
+	const LTVector v0 = tv0 - center, v1 = tv1 - center, v2 = tv2 - center;
+	const LTVector e0 = v1 - v0, e1 = v2 - v1, e2 = v0 - v2;
+
+	fex = fabsf(e0.x); fey = fabsf(e0.y); fez = fabsf(e0.z);
+	DH_AXISTEST_X01(e0.z, e0.y, fez, fey);
+	DH_AXISTEST_Y02(e0.z, e0.x, fez, fex);
+	DH_AXISTEST_Z12(e0.y, e0.x, fey, fex);
+
+	fex = fabsf(e1.x); fey = fabsf(e1.y); fez = fabsf(e1.z);
+	DH_AXISTEST_X01(e1.z, e1.y, fez, fey);
+	DH_AXISTEST_Y02(e1.z, e1.x, fez, fex);
+	DH_AXISTEST_Z0(e1.y, e1.x, fey, fex);
+
+	fex = fabsf(e2.x); fey = fabsf(e2.y); fez = fabsf(e2.z);
+	DH_AXISTEST_X2(e2.z, e2.y, fez, fey);
+	DH_AXISTEST_Y1(e2.z, e2.x, fez, fex);
+	DH_AXISTEST_Z12(e2.y, e2.x, fey, fex);
+
+	DH_FINDMINMAX(v0.x, v1.x, v2.x); if(fmin>half.x || fmax<-half.x) return false;
+	DH_FINDMINMAX(v0.y, v1.y, v2.y); if(fmin>half.y || fmax<-half.y) return false;
+	DH_FINDMINMAX(v0.z, v1.z, v2.z); if(fmin>half.z || fmax<-half.z) return false;
+
+	d = -normal.Dot(v0);
+	return DHPlaneBoxOverlap(normal, d, half) != 0;
+}
+#undef DH_AXISTEST_X01
+#undef DH_AXISTEST_X2
+#undef DH_AXISTEST_Y02
+#undef DH_AXISTEST_Y1
+#undef DH_AXISTEST_Z12
+#undef DH_AXISTEST_Z0
+#undef DH_FINDMINMAX
+
+// p, on the triangle's plane, is inside the triangle
+static bool DHPointInTriangle(const LTVector &a, const LTVector &b, const LTVector &c, const LTVector &p)
+{
+	const LTVector n0 = (p - a).Cross(b - a);
+	const LTVector n1 = (p - b).Cross(c - b);
+	const LTVector n2 = (p - c).Cross(a - c);
+	return !(n0.Dot(n1) < 0.0f) && !(n1.Dot(n2) < 0.0f) && !(n2.Dot(n0) < 0.0f);
+}
+
+// The segment from p0 to p1 crosses the triangle
+static bool DHSegmentCrossesTriangle(const LTVector &p0, const LTVector &p1, const LTVector &v0,
+	const LTVector &v1, const LTVector &v2, const LTVector &n)
+{
+	const float d = -v0.Dot(n);
+	const float d0 = p0.Dot(n) + d;
+	const float d1 = p1.Dot(n) + d;
+	if (d0 * d1 < 0.0f)
+		return DHPointInTriangle(v0, v1, v2, (p1 * d0 - p0 * d1) * (1.0f / (d0 - d1)));
+	return false;
+}
+
+// The server's triangle box test
+static bool DHServerTriBox(const LTVector &v0, const LTVector &v1, const LTVector &v2, const LTVector &normal,
+	const LTVector &boxMin, const LTVector &boxMax)
+{
+	const AABB box(boxMin, boxMax);
+	{
+		const LTVector vHalf = box.half_dimensions();
+		const LTVector vCenter = box.center();
+		const float d = fabsf(normal.Dot(vCenter - v0));
+		const float r = vHalf.x * fabsf(normal.x) + vHalf.y * fabsf(normal.y) + vHalf.z * fabsf(normal.z);
+		if (r < d)
+			return false;
+	}
+	if (box.intersects(v0) || box.intersects(v1) || box.intersects(v2))
+		return true;
+	if (box.intersects_line_segment(v0, v1) || box.intersects_line_segment(v1, v2) || box.intersects_line_segment(v2, v0))
+		return true;
+
+	const LTVector &a = boxMin, &b = boxMax;
+	const LTVector vEdge[12][2] =
+	{
+		{ LTVector(b.x, b.y, b.z), LTVector(a.x, b.y, b.z) }, { LTVector(b.x, a.y, b.z), LTVector(a.x, a.y, b.z) },
+		{ LTVector(b.x, b.y, a.z), LTVector(a.x, b.y, a.z) }, { LTVector(b.x, a.y, a.z), LTVector(a.x, a.y, a.z) },
+		{ LTVector(b.x, b.y, b.z), LTVector(b.x, a.y, b.z) }, { LTVector(a.x, b.y, b.z), LTVector(a.x, a.y, b.z) },
+		{ LTVector(b.x, b.y, a.z), LTVector(b.x, a.y, a.z) }, { LTVector(a.x, b.y, a.z), LTVector(a.x, a.y, a.z) },
+		{ LTVector(b.x, b.y, b.z), LTVector(b.x, b.y, a.z) }, { LTVector(a.x, b.y, b.z), LTVector(a.x, b.y, a.z) },
+		{ LTVector(b.x, a.y, b.z), LTVector(b.x, a.y, a.z) }, { LTVector(a.x, a.y, b.z), LTVector(a.x, a.y, a.z) },
+	};
+	for (int i = 0; i < 12; ++i)
+		if (DHSegmentCrossesTriangle(vEdge[i][0], vEdge[i][1], v0, v1, v2, normal))
+			return true;
+	return false;
+}
+
+// A fan of triangles from vertex 0, each tested against the first triangle's normal
+static bool DHPolyIntersectsAABB(const WorldPoly &poly, const AABB &box)
+{
+	const LTVector &v0 = poly.GetVertex(0);
+	const LTVector normal = (poly.GetVertex(1) - v0).Cross(poly.GetVertex(2) - v0);
+	for (uint32 i = 2; i < (uint16)poly.GetNumVertices(); ++i)
+	{
+		const LTVector &v1 = poly.GetVertex(i - 1);
+		const LTVector &v2 = poly.GetVertex(i);
+		if (s_bDHPolyServer ? DHServerTriBox(v0, v1, v2, normal, box.Min, box.Max)
+		                    : DHClientTriBox(v0, v1, v2, normal, box.Min, box.Max))
+			return true;
+	}
+	return false;
+}
+
 //--------------------------------------------------------------------------//
 bool WorldPolyIntersectsAABB
 (
@@ -453,6 +616,8 @@ bool WorldPolyIntersectsAABB
 
 		return true; // Survived all six half spaces
 	}
+	if (g_bLT2_5PolyTest)
+		return DHPolyIntersectsAABB( poly, box );
 
 	//NOTE:  Building an AABB from the poly and doing a
 	//box-box check actually slows the algorithm down.
@@ -869,6 +1034,22 @@ static bool ClipBoxIntoTree2
 
 						DoObjectCollisionResponse( request, pInfo, pRoot );
 						++pInfo->m_nHits;
+
+						// LT2_5PushbackStale: Die Hard tests the box SetupBox wrote once, so an embedded box stays embedded.
+						// Both ends step back together and P0 isn't restored, so the walk ends 50 steps back with P1 = P0
+						if (g_bLT2_5PushbackStale)
+						{
+							for (count = 0; count < MAX_INTERSECT_PUSHBACK_ITERATIONS; count++)
+							{
+								P0 += moveDir;
+								P1 += moveDir;
+								const LTVector v = P1 - P0;
+								if (v.Dot(v) < 0.0001f)
+									return false;
+							}
+							P1 = P0;
+							return false;
+						}
 						
 						// We have to change P0 while moving back so we can actually
 						// get into a nonintersecting position.
@@ -2332,6 +2513,160 @@ static bool StairStep
 	return bResult;
 }
 
+// LT2_5StairPass: Die Hard's stair box and stair pass. The box encloses P0 and P1 and the pass reads its four bottom corners.
+// After a lift the walk goes on from the lifted ends, so one pass can climb two steps, and both ends stay raised.
+// The push is the deepest bottom corner's, and the velocity offset isn't saved around the response
+static void DH_StairBox
+(
+	const LTVector&	P0,
+	const LTVector&	P1,
+	const LTVector&	dims,
+	const LTVector&	offset,
+	PhysicsSphere&	whole_sphere,
+	AABB&			box,
+	LTVector		vBottom[4]
+)
+{
+	box.Min.Init(LTMIN(P0.x, P1.x), LTMIN(P0.y, P1.y), LTMIN(P0.z, P1.z));
+	box.Max.Init(LTMAX(P0.x, P1.x), LTMAX(P0.y, P1.y), LTMAX(P0.z, P1.z));
+	box.Min += offset - dims;
+	box.Max += offset + dims;
+
+	const LTVector vHalf = (box.Max - box.Min) * 0.5f;
+	whole_sphere.m_Center = box.Min + vHalf;
+	whole_sphere.m_Radius = vHalf.Mag() + 1.0f;
+
+	vBottom[0].Init(box.Min.x, box.Min.y, box.Min.z);
+	vBottom[1].Init(box.Min.x, box.Min.y, box.Max.z);
+	vBottom[2].Init(box.Max.x, box.Min.y, box.Max.z);
+	vBottom[3].Init(box.Max.x, box.Min.y, box.Min.z);
+}
+
+static bool DH_StairStep
+(
+	const LTVector&	offset,
+	CollideInfo*	pInfo,
+	CollideRequest&	request,
+	LTVector&		P0,
+	LTVector&		P1
+)
+{
+	const Node *stack[1024];
+	const Node **stackPos = stack;
+	const Node *pRoot = request.m_pWorld->GetRootNode();
+	bool bResult = false;
+	PhysicsSphere whole_sphere;
+	AABB box;
+	LTVector vBottom[4];
+
+	DH_StairBox(P0, P1, request.m_Dims, offset, whole_sphere, box, vBottom);
+
+	float fDownRemaining = (P0.y > P1.y) ? (P0.y - P1.y) : 0.0f;
+
+	while (true)
+	{
+		if ((pRoot == NODE_IN) || (pRoot == NODE_OUT))
+		{
+			if (stackPos == stack)
+				return bResult;
+
+			--stackPos;
+			pRoot = *stackPos;
+		}
+
+		const LTPlane *pPlane = pRoot->GetPlane();
+		const float dist = pPlane->DistTo(whole_sphere.m_Center);
+
+		if (dist > whole_sphere.m_Radius)
+		{
+			pRoot = pRoot->m_Sides[FrontSide];
+			continue;
+		}
+		if (dist < -whole_sphere.m_Radius)
+		{
+			pRoot = pRoot->m_Sides[BackSide];
+			continue;
+		}
+
+		if (pRoot->m_pPoly && (pPlane->m_Normal.y > 0.1f))
+		{
+			const LTVector fullVel = request.m_pObject->m_Velocity + pInfo->m_VelOffset;
+
+			if ((fullVel.Dot(pPlane->m_Normal) <= 0.0f) &&
+				WorldPolyIntersectsAABB(whole_sphere, *pRoot->m_pPoly, box))
+			{
+				float fMinDist = 5000.0f;
+				LTPlane &push_plane = request.m_pCollisionInfo->m_Plane;
+
+				push_plane = *pPlane;
+				if (pPlane->m_Normal.y < 0.7071f)
+				{
+					// Push it straight out horizontally.
+					push_plane.m_Normal.y = 0.0f;
+					push_plane.m_Normal.Norm();
+					for (int iPt = 0; iPt < 4; iPt++)
+					{
+						const float fDist = (push_plane.m_Dist - pPlane->m_Normal.Dot(vBottom[iPt])) *
+							(-1.0f / (push_plane.m_Normal.x * pPlane->m_Normal.x +
+							          (push_plane.m_Normal.y * pPlane->m_Normal.y + push_plane.m_Normal.z * pPlane->m_Normal.z)));
+						if (fDist < fMinDist)
+							fMinDist = fDist;
+					}
+				}
+				else
+				{
+					// Push it straight up.
+					for (int iPt = 0; iPt < 4; iPt++)
+					{
+						const float fDist = push_plane.m_Normal.Dot(vBottom[iPt]) - push_plane.m_Dist;
+						if (fDist < fMinDist)
+							fMinDist = fDist;
+					}
+				}
+
+				request.m_pCollisionInfo->m_hObject = request.m_pWorldObj;
+				request.m_pCollisionInfo->m_hPoly = request.m_pWorld->MakeHPoly(pRoot);
+
+				if (fMinDist < 0.0f)
+				{
+					const LTVector toAdd = -push_plane.m_Normal * fMinDist;
+
+					if ((pRoot->m_pPoly->GetSurface()->GetFlags() & SURF_NOTASTEP) && (fDownRemaining < toAdd.y))
+					{
+						// Remember that we hit a non-step
+						bResult = true;
+					}
+					else
+					{
+						++pInfo->m_nHits;
+						DoObjectCollisionResponse(request, pInfo, pRoot);
+
+						P0 += toAdd;
+						P1 += toAdd;
+
+						const LTVector new_offset(offset.x, offset.y - toAdd.y * 0.5f, offset.z);
+						LTVector dims = request.m_Dims;
+						dims.y -= toAdd.y * 0.5f;
+
+						DH_StairBox(P0, P1, dims, new_offset, whole_sphere, box, vBottom);
+
+						fDownRemaining -= toAdd.y;
+						pInfo->m_pStandingOn = pRoot;
+					}
+				}
+
+				pRoot = pRoot->m_Sides[FrontSide];
+				continue;
+			}
+		}
+
+		if ((pRoot->m_Sides[BackSide] != NODE_IN) && (pRoot->m_Sides[BackSide] != NODE_OUT))
+			*(stackPos++) = pRoot->m_Sides[BackSide];
+
+		pRoot = pRoot->m_Sides[FrontSide];
+	}
+}
+
 
 // Goes thru a solid BSP and tests if the box touches an outside node
 static bool SolidBoxBSPIntersect
@@ -2611,6 +2946,7 @@ void CollideWithWorld
 	uint32 curHits;
 
 	pInfo->m_pStandingOn = LTNULL;
+	s_bDHPolyServer = request.m_pAbstract->IsServer() != 0;
 
 	pInfo->m_vForce.Init();
 	pInfo->m_VelOffset.Init();
@@ -2659,7 +2995,10 @@ void CollideWithWorld
 	// Note : But only if this isn't a re-try..  This code will never allow the player
 	// to penetrate a blocker, but the collision code requires leaving the player 
 	// someplace where they might be touching a blocker.
-	if (((request.m_pObject->m_Flags2 & FLAG2_PLAYERCOLLIDE) != 0) && (request.m_nRestart == 0))
+	// LT2_5NoWorldBlockers: Die Hard's mover has none
+	extern int32 g_bLT2_5NoWorldBlockers;
+	extern int32 g_bLT2_5CylinderOnce;
+	if (((request.m_pObject->m_Flags2 & FLAG2_PLAYERCOLLIDE) != 0) && (request.m_nRestart == 0) && !g_bLT2_5NoWorldBlockers)
 	{
 		LTVector vNewEndPos;
 		bool bHitBlocker = g_iWorldBlockerData->CollidePlayer(
@@ -2690,6 +3029,11 @@ void CollideWithWorld
 
 		// Use half the stair height since that's the amount the adjustments are made by
 		fStairHeight *= 0.5f;
+
+		// LT2_5StairBand: Die Hard's fixed band, which asks no stepper
+		extern int32 g_bLT2_5StairBand;
+		if (g_bLT2_5StairBand)
+			fStairHeight = (16.0f + 0.5f) * 0.5f;
 		
 		// Adjust the bounding box..
 		offset.y = -(request.m_Dims.y - fStairHeight);
@@ -2703,7 +3047,9 @@ void CollideWithWorld
 		const LTVector vStairSaveP0 = P0;
 
 		//check for stair step
-		const bool bHitNonStep = StairStep( offset, pInfo, request, P0, P1 );
+		const bool bHitNonStep = g_bLT2_5StairPass
+			? DH_StairStep( offset, pInfo, request, P0, P1 )
+			: StairStep( offset, pInfo, request, P0, P1 );
 
 		if( g_bLT1StairStep )
 			P0 = vStairSaveP0;
@@ -2723,7 +3069,8 @@ void CollideWithWorld
 		}
 
 		// Remember that we hit the stairs, but don't count it as a collision
-		bHitStairStep = (pInfo->m_nHits != nPreStepHits);
+		// Die Hard remembers it only on a move's first try
+		bHitStairStep = (pInfo->m_nHits != nPreStepHits) && !(g_bLT2_5StairPass && request.m_nRestart);
 		pInfo->m_nHits = nPreStepHits;
 	}
 
@@ -2745,8 +3092,12 @@ void CollideWithWorld
 			bool bCylinderCollide;
 			bCylinderCollide = CollideCylinderWithTree( P0, offset, request, pInfo, P1, &vCollideNormal );
 
+			// LT2_5CylinderOnce: Die Hard takes one pass and ends the loop, whatever it hit, with no blocker check
+			if (g_bLT2_5CylinderOnce)
+				break;
+
 			// If we collided with something, re-check the blocker polys
-			if (bCylinderCollide || bHitStairStep)
+			if ((bCylinderCollide || bHitStairStep) && !g_bLT2_5NoWorldBlockers)
 			{
 				static IWorldBlockerData::TNormalList aRestrictNormals;
 				aRestrictNormals.clear();
