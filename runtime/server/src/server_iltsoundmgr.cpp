@@ -242,6 +242,26 @@ LTRESULT CLTSoundMgrServer::KillSound(HLTSOUND hSound) {
     return LT_OK;
 }
 
+// LT 2.5's KillSoundFade, which the LT 2.5 games reach through ILTLT2_5Server
+LTRESULT sm_KillSoundFade(HLTSOUND hSound, float fFadeTime) {
+    // See sound_IsLiveTrack.
+    if (!sound_IsLiveTrack(hSound)) {
+        RETURN_ERROR(1, sm_KillSoundFade, LT_INVALIDPARAMS);
+    }
+
+    CSoundTrack *pSoundTrack = (CSoundTrack *)hSound;
+    if (!(pSoundTrack->m_dwFlags & PLAYSOUND_GETHANDLE)) {
+        RETURN_ERROR(1, sm_KillSoundFade, LT_ERROR);
+    }
+
+    SetSoundTrackChangeFlags(pSoundTrack, CF_SOUNDINFO | CF_SOUNDFADE);
+    pSoundTrack->m_fTimeLeft = 0.0f;
+    pSoundTrack->m_fFadeTime = fFadeTime;
+    pSoundTrack->SetRemove(LTTRUE);
+
+    return LT_OK;
+}
+
 LTRESULT CLTSoundMgrServer::KillSoundLoop(HLTSOUND hSound) {
     CSoundTrack *pSoundTrack;
 

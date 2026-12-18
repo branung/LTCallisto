@@ -119,6 +119,8 @@ LTRESULT	CSoundInstance::Init( CSoundBuffer &soundBuffer, PlaySoundInfo &playSou
 
 	// store sound type information
 	m_nSoundClass = playSoundInfo.m_nSoundVolumeClass;
+	m_dwFadeTime = 0;
+	m_fFadeVolume = 1.0f;
 
 	m_dwOffsetTime = dwOffsetTime;
 	m_nNumCollisions = 0;
@@ -399,6 +401,20 @@ LTBOOL CSoundInstance::UpdateTimer( uint32 dwFrameTime )
 		}
 	}
 
+	// Fade out, as LT 2.5 does
+	if( m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_FADE )
+	{
+		m_fFadeVolume -= m_dwFadeTime ? ( float )dwFrameTime / ( float )m_dwFadeTime : 1.0f;
+		if( m_fFadeVolume <= 0.0f )
+		{
+			m_fFadeVolume = 0.0f;
+			m_dwTimer = 0;
+			return LTFALSE;
+		}
+		if( m_hSample || m_h3DSample || m_hStream )
+			SetVolume( m_nCurRawVolume );
+	}
+
 	// Check if our timer ran out.
 	if( m_dwTimer == 0 )
 	{
@@ -465,6 +481,8 @@ LTRESULT CSoundInstance::SetVolume(uint16 nOrigVolume)
 	GetClientILTSoundMgrImpl()->GetSoundClassUseGlobalVolume( m_nSoundClass, &bUseGlobalMultiplier );
 
 	nVolume = (uint16)((float) nOrigVolume * fVolumeClassMultiplier * (bUseGlobalMultiplier ? fVolumeGlobalMultiplier : 1.0));
+	if( m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_FADE )
+		nVolume = (uint16)((float) nVolume * m_fFadeVolume);
 	nVolume *= 127;
 	nVolume /= 100;
 
@@ -916,6 +934,15 @@ LTRESULT CSoundInstance::EndLoop( )
 	return LT_OK;
 }
 
+
+LTRESULT CSoundInstance::FadeOut( float fFadeOutTime )
+{
+	m_dwFadeTime = ( uint32 )( fFadeOutTime * 1000.0f + 0.5f );
+	m_fFadeVolume = 1.0f;
+	m_dwSoundInstanceFlags |= SOUNDINSTANCEFLAG_FADE;
+
+	return LT_OK;
+}
 
 LTRESULT CSoundInstance::Unload( )
 {

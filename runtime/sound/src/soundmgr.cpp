@@ -1517,7 +1517,7 @@ LTRESULT CSoundMgr::Update()
 
             // If the sound doesn't have a handle, or isn't being controlled by the server, then we can remove it.
             // Otherwise, the user will remove it, or the server will.
-            if ((pSoundInstance->GetSoundInstanceFlags() & SOUNDINSTANCEFLAG_ENDLOOP) || 
+            if ((pSoundInstance->GetSoundInstanceFlags() & (SOUNDINSTANCEFLAG_ENDLOOP | SOUNDINSTANCEFLAG_FADE)) || 
                 !(pSoundInstance->GetPlaySoundFlags() & (PLAYSOUND_GETHANDLE | PLAYSOUND_TIME | PLAYSOUND_TIMESYNC | PLAYSOUND_ATTACHED)))
             {
                 RemoveInstance(*pSoundInstance);

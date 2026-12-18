@@ -97,6 +97,8 @@ LTBOOL CSoundTrack::Init(PlaySoundInfo *pPlaySoundInfo, float fStartTime,
 
     // Remember the user data
     m_UserData = pPlaySoundInfo->m_UserData;
+    m_nSoundVolumeClass = pPlaySoundInfo->m_nSoundVolumeClass;
+    m_fFadeTime = 0.0f;
 
     m_bRemove = LTFALSE;
 

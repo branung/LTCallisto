@@ -1099,6 +1099,10 @@ void FillInPlaysoundMessage(CServerEvent *pEvent, Client *pClient, CPacket_Write
 		CLTMessage_Write_Server::WriteCompPos(cPacket, pPlaySoundInfo->m_vPosition);
     }
 
+    // LT 2.5's sound class
+    if (wFlags & PLAYSOUND_CTRL_TYPE)
+		cPacket.Writeuint8(pPlaySoundInfo->m_nSoundVolumeClass);
+
 	cPacket.Writeuint32(pPlaySoundInfo->m_UserData);
 }
 
@@ -1223,6 +1227,9 @@ void FillSoundTrackPacketFromInfo_Internal(CSoundTrack *pSoundTrack, ObjInfo *pI
             }
         }
 
+        if (wFlags & PLAYSOUND_CTRL_TYPE)
+			cPacket.Writeuint8(pSoundTrack->m_nSoundVolumeClass);
+
         // Send the user data
 		cPacket.Writeuint32(pSoundTrack->m_UserData);
     }
@@ -1232,6 +1239,10 @@ void FillSoundTrackPacketFromInfo_Internal(CSoundTrack *pSoundTrack, ObjInfo *pI
 	{
 		CLTMessage_Write_Server::WriteCompPos(cPacket, pSoundTrack->m_vPosition);
     }
+
+    // KillSoundFade's time, in tenths of a second as LT 2.5 sends it
+    if (pInfo->m_ChangeFlags & CF_SOUNDFADE)
+		cPacket.Writeuint8((uint8)LTCLAMP(pSoundTrack->m_fFadeTime * 10.0f, 0.0f, 255.0f));
 }
 
 void FillSoundTrackPacketFromInfo(CSoundTrack *pSoundTrack, ObjInfo *pInfo, Client *pClient, CPacket_Write &cPacket)

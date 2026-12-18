@@ -1018,7 +1018,9 @@ void sm_SendSoundTracks(UpdateInfo *pInfo, CPacket_Write &cPacket)
 			continue;
 
 		// Check if the sound is done...
-		if ((pSoundTrack->IsTrackTime() && pSoundTrack->GetTimeLeft() <= 0.0f))
+		// KillSoundFade zeroes the time of a sound that is still to be told to fade
+		if ((pSoundTrack->IsTrackTime() && pSoundTrack->GetTimeLeft() <= 0.0f) &&
+			!(pObjInfo->m_ChangeFlags & CF_SOUNDFADE))
 			continue;
  
 		// [RP] 1/11/02 - This range check introduces a bug where upon leaving the range

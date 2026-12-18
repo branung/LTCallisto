@@ -26,6 +26,9 @@ public:
 	// and the tracker is left out of every update
 	virtual LTRESULT SetTrackerSendWord(HOBJECT hObj, uint32 nTrackerID, uint32 dwWord) = 0;
 	virtual LTRESULT GetTrackerSendWord(HOBJECT hObj, uint32 nTrackerID, uint32 *pWord) = 0;
+
+	// LT 2.5's ILTSoundMgr::KillSoundFade: the server lets go of the sound and each client fades it out over fFadeTime seconds
+	virtual LTRESULT KillSoundFade(HLTSOUND hSound, float fFadeTime) = 0;
 };
 
 #endif

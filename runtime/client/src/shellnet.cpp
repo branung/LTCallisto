@@ -800,6 +800,9 @@ static LTRESULT ReadPlaySound(CClientShell *pShell, CPacket_Read &cPacket)
         }
     }
 
+    if (playSoundInfo.m_dwFlags & PLAYSOUND_CTRL_TYPE)
+        playSoundInfo.m_nSoundVolumeClass = cPacket.Readuint8();
+
     playSoundInfo.m_UserData = cPacket.Readuint32();
 
     g_pClientMgr->PlaySound(&playSoundInfo, &playSoundFileRef, 0.0f);
@@ -998,6 +1001,9 @@ static LTRESULT ReadNewSoundInfo(CClientShell *pShell, CPacket_Read &cPacket, Pl
         *pfOffsetTime = 0;
     }
 
+    if (pPlaySoundInfo->m_dwFlags & PLAYSOUND_CTRL_TYPE)
+        pPlaySoundInfo->m_nSoundVolumeClass = cPacket.Readuint8();
+
     pPlaySoundInfo->m_UserData = cPacket.Readuint32();
 
     if (bLocalOverride) 
@@ -1073,8 +1079,20 @@ inline LTRESULT ReadSoundSubPacket(CClientShell *pShell, CPacket_Read &cPacket, 
         }
     }
 
+    // Server is fading the sound out (LT 2.5's KillSoundFade).
+    if (flags & CF_SOUNDFADE)
+	{
+        const uint8 nFadeTime = cPacket.Readuint8();
+        if (pSoundInst)
+		{
+            if (nFadeTime)
+                pSoundInst->FadeOut((float)nFadeTime * 0.1f);
+            else
+                pSoundInst->EndLoop();
+        }
+    }
     // Server is killing the loop.
-    if (flags & CF_SOUNDINFO) 
+    else if (flags & CF_SOUNDINFO) 
 	{
         if (pSoundInst) 
 		{
@@ -1118,7 +1136,7 @@ static LTRESULT ReadObjectRemoves(CClientShell *pShell, CPacket_Read &cPacket)
                 pSoundInstance = (CSoundInstance *)pRecord->m_pRecordData;
 
                 // If sound is ending a loop, then just flag it for removal.
-                if (pSoundInstance->GetSoundInstanceFlags() & SOUNDINSTANCEFLAG_ENDLOOP) 
+                if (pSoundInstance->GetSoundInstanceFlags() & (SOUNDINSTANCEFLAG_ENDLOOP | SOUNDINSTANCEFLAG_FADE)) 
 				{
                     pSoundInstance->DisconnectFromServer();
                 }

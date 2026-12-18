@@ -85,6 +85,8 @@ class CSoundTrack
 		LTVector		m_vPosition;
 
 		uint32			m_UserData;
+		uint8			m_nSoundVolumeClass;	// sent under PLAYSOUND_CTRL_TYPE
+		float			m_fFadeTime;			// KillSoundFade's seconds
 
 };
 
@@ -95,5 +97,8 @@ void AddSoundTrackToChangeList(CSoundTrack *pSoundTrack);
 // ORs the object's flags with the flags you specify and adds
 // the object to the 'changed object' list.
 LTRESULT SetSoundTrackChangeFlags(CSoundTrack *pSoundTrack, uint32 flags);
+
+// Ends a sound and has each client fade it out (server_iltsoundmgr.cpp)
+LTRESULT sm_KillSoundFade(HLTSOUND hSound, float fFadeTime);
 
 #endif  // __SOUNDTRACK_H__

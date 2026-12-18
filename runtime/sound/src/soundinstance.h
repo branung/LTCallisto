@@ -27,6 +27,7 @@ enum SoundType
 #define SOUNDINSTANCEFLAG_EARSHOT		(1<<4)
 #define SOUNDINSTANCEFLAG_PAUSED		(1<<5)
 #define SOUNDINSTANCEFLAG_ENDLOOP		(1<<6)
+#define SOUNDINSTANCEFLAG_FADE			(1<<7)	// fading out, LT 2.5's KillSoundFade
 
 //class CStreamingSoundBuffer;
 
@@ -136,6 +137,10 @@ public:
 	;
 
 	LTRESULT			EndLoop( )
+	;
+
+	// Fade to silence over this many seconds, then end.
+	LTRESULT			FadeOut( float fFadeOutTime )
 	;
 
 	LTRESULT			DisconnectFromServer( )
@@ -255,6 +260,10 @@ protected:
 
 	// for sound type support
 	uint8			m_nSoundClass;
+
+	// FadeOut's length in ms, and the volume it has reached
+	uint32			m_dwFadeTime;
+	float			m_fFadeVolume;
 };
 
 class CLocalSoundInstance : public CSoundInstance

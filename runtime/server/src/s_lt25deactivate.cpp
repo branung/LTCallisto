@@ -25,6 +25,7 @@
 #include "servermgr.h"
 #include "s_client.h"
 #include "s_object.h"
+#include "soundtrack.h"
 #include "serverobj.h"
 #include "concommand.h"
 #include "server_consolestate.h"
@@ -458,6 +459,11 @@ public:
 		if (pWord)
 			*pWord = pTracker->m_nLT2_5Send;
 		return LT_OK;
+	}
+
+	virtual LTRESULT KillSoundFade(HLTSOUND hSound, float fFadeTime)
+	{
+		return sm_KillSoundFade(hSound, fFadeTime);
 	}
 };
 

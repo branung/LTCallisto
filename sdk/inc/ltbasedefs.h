@@ -1329,6 +1329,14 @@ This sound will only be played once (reduces memory overhead). Used with the \b 
 structure's \b m_dwFlags member variable.
 */
     PLAYSOUND_ONCE        =  0x1000,
+
+/*!
+The sound has a class (the \b PlaySoundInfo structure's \b m_nSoundVolumeClass member
+variable), which the server sends to the client. LithTech 2.5's flag, at its value.
+Without it a server sound is class 0 on the client. Used with the \b PlaySoundInfo
+structure's \b m_dwFlags member variable.
+*/
+    PLAYSOUND_CTRL_TYPE   =  0x2000,
 };
 
 
