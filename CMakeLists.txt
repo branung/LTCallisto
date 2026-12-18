@@ -109,9 +109,15 @@ if(LINUX)
     add_subdirectory(json)
 endif(LINUX)
 
+# Movies: Smacker through libsmacker, and Bink 1 through a FFmpeg cut down to its Bink decoder, both under LGPL 2.1.
+# Both play in SmackerVideoMgr, and any other file goes to DirectShow
 option(ENABLE_SMACKER "Play Smacker (.smk) movies with libsmacker" ON)
+option(ENABLE_BINK_FFMPEG "Play Bink 1 (.bik) movies with a Bink-only FFmpeg" ON)
 if (ENABLE_SMACKER)
 	add_subdirectory(libs/libsmacker)						# LIB_Smacker
+	if (ENABLE_BINK_FFMPEG)
+		add_subdirectory(libs/ffmpeg)						# LIB_FFmpegBink
+	endif()
 endif()
 
 # dmusic is static, as Windows ships its own dmusic.dll which a shared build would collide with

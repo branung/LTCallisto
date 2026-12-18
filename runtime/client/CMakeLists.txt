@@ -270,6 +270,12 @@ if (WIN32 AND ENABLE_SMACKER)
 		../kernel/src/sys/win/smackervideomgrimpl.cpp)
 	add_definitions(-DENABLE_SMACKER)
 	set(libs ${libs} LIB_Smacker)
+	if (ENABLE_BINK_FFMPEG)
+		set(exec_src ${exec_src}
+			../kernel/src/sys/win/binkffmpegvideoinst.cpp)
+		add_definitions(-DENABLE_BINK_FFMPEG)
+		set(libs ${libs} LIB_FFmpegBink)
+	endif()
 endif()
 
 if (ENABLE_LT1_MUSIC)

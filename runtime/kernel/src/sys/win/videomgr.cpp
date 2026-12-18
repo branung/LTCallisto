@@ -61,7 +61,7 @@ void VideoMgr::OnRenderTerm()
 VideoMgr* CreateVideoMgr( const char *pszName )
 {
 #ifdef ENABLE_SMACKER
-	// DirectShow, which also plays .smk files
+	// Smacker and Bink here, and anything else through DirectShow
 	if( stricmp( pszName, "SMACKER" ) == 0 )
 	{
 		SmackerVideoMgr* pSmkMgr;

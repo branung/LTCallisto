@@ -1,4 +1,5 @@
 // Smacker (.smk) video, the LT1 games' movie format, decoded by libsmacker and drawn through the D3D9 device as DShowVideoInst draws.
+// The manager also plays Bink 1 (.bik) through BinkFFmpegVideoInst when ENABLE_BINK_FFMPEG is on.
 
 #ifndef __SMACKERVIDEOMGRIMPL_H__
 #define __SMACKERVIDEOMGRIMPL_H__
@@ -14,7 +15,7 @@ struct smk_t;
 class SmackerVideoMgr : public DShowVideoMgr
 {
 public:
-	// A .smk is played here, and anything else goes to DirectShow
+	// A .smk, and with ENABLE_BINK_FFMPEG a .bik, is played here, and anything else goes to DirectShow
 	virtual LTRESULT	CreateScreenVideo(const char *pFilename, uint32 flags, VideoInst* &pVideo);
 };
 
