@@ -10,6 +10,7 @@
 #include "renderstylelookuptables.h"
 
 extern int32 g_bLT2ModelAlphaRef;
+extern int32 g_bLT2_5ModelChromaKeyBlend;
 
 // EXTERNS
 //extern uint32 g_CurFrameCode;				// Current Frame Code (Frame Number)...
@@ -188,6 +189,14 @@ bool CD3DRenderStateMgr::SetRenderStyleTextures(CD3DRenderStyle* pRenderStyle, u
 			nAlphaRef = (nTexAlphaRef != ALPHAREF_NONE) ? nTexAlphaRef : 0;
 			PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
 			PD3DDEVICE->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
+
+			// Die Hard's bracket blends as well as testing, even for an opaque model
+			if (g_bLT2_5ModelChromaKeyBlend)
+			{
+				PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+				PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+				PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+			}
 		}
 		else if (nTexAlphaRef != ALPHAREF_NONE)
 		{

@@ -14,6 +14,7 @@
 #include <algorithm>
 
 extern int32 g_bLT2ModelChromaKey;
+extern int32 g_bLT2_5ModelChromaKeyBlend;
 
 // ---------------------------------------------------------------- //
 // External functions.
@@ -117,6 +118,8 @@ void d3d_DrawSolidModels(const ViewParams& Params)
 		d3d_DrawSolidModelSet(Params, pSet);
 		g_RenderStateMgr.SetLT2ChromaKeyPass(false);
 		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+		if (g_bLT2_5ModelChromaKeyBlend)
+			PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
 	}
 
 	pSet->m_nObjects = nAll;

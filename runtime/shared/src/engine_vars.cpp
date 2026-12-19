@@ -313,6 +313,10 @@ int32	g_bLT2ModelAlphaRef = 0;
 // against its skin's AlphaRef or 0, as LT2 draws AVP2's aliens
 int32	g_bLT2ModelChromaKey = 0;
 
+// The chroma-key model pass also blends SRCALPHA / INVSRCALPHA, as Die Hard's engine does, so a keyed skin's
+// soft edges blend instead of drawing solid. Needs LT2ModelChromaKey.
+int32	g_bLT2_5ModelChromaKeyBlend = 0;
+
 // An opaque WorldModel carrying FLAG2_LT2CHROMAKEY is drawn after the chroma-key models, alpha-tested and
 // blended, a lightmapped face as texture times lightmap.
 int32	g_bLT2WorldModelChromaKey = 0;
@@ -769,6 +773,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2SurfaceSprite", &g_bLT2SurfaceSprite),
 	EV_LONG("LT2ModelAlphaRef", &g_bLT2ModelAlphaRef),
 	EV_LONG("LT2ModelChromaKey", &g_bLT2ModelChromaKey),
+	EV_LONG("LT2_5ModelChromaKeyBlend", &g_bLT2_5ModelChromaKeyBlend),
 	EV_LONG("LT2WorldModelChromaKey", &g_bLT2WorldModelChromaKey),
 	EV_LONG("LT2ModelBlend", &g_bLT2ModelBlend),
 	EV_LONG("LT2WorldModelAdditive", &g_bLT2WorldModelAdditive),

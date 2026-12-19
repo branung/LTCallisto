@@ -94,6 +94,9 @@ static const LT2Knob g_aDieHardLT2Knobs[] =
     // A FLAG2_CHROMAKEY model at full alpha is alpha tested against its texture's AlphaRef
     { "LT2ModelChromaKey",         "1", LT2_CLIENT },
 
+    // ...and blended, so the soft edges of a keyed skin keep their alpha
+    { "LT2_5ModelChromaKeyBlend",  "1", LT2_CLIENT },
+
     // A FLAG2_CHROMAKEY WorldModel too, drawn after the solid models and blended
     { "LT2WorldModelChromaKey",    "1", LT2_CLIENT },
 
