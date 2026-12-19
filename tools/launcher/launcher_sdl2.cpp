@@ -765,7 +765,8 @@ struct App
 
     bool HasData(const std::string &sRez) const
     {
-        return ltlaunch::FileExists(ltlaunch::JoinPath(ltlaunch::DataDir(spec), sRez));
+        const std::string sPath = ltlaunch::JoinPath(ltlaunch::DataDir(spec), sRez);
+        return ltlaunch::FileExists(sPath) || ltlaunch::DirExists(sPath); // "." mounts the folder itself
     }
 
     void AddRezArgs(std::vector<std::string> &rez, const std::vector<std::string> &names) const
@@ -820,6 +821,15 @@ struct App
             ltlaunch::WriteTextFile(sOwn, ltlaunch::ReadTextFile(sGame));
     }
 
+    // The installer's settings and bindings, only when the game folder has none so the player's own are kept
+    void SeedGameConfig() const
+    {
+        const std::string sOwn = ltlaunch::JoinPath(spec.m_sGameDir, "autoexec.cfg");
+        const std::string sInstalled = ltlaunch::JoinPath(ltlaunch::DataDir(spec), "autoexec.cfg");
+        if (!ltlaunch::FileExists(sOwn) && ltlaunch::FileExists(sInstalled))
+            ltlaunch::WriteTextFile(sOwn, ltlaunch::ReadTextFile(sInstalled));
+    }
+
     void DoPlay()
     {
         if (!bDataChosen || !ltlaunch::FirstMissing(ltlaunch::DataDir(spec), Required()).empty()) return;
@@ -840,6 +850,8 @@ struct App
             sCwd = ltlaunch::AddOnDir(game);
             SeedAddOnConfig();
         }
+        else if (game.m_bSeedConfig)
+            SeedGameConfig();
 
         // The loose files the game reads from its working directory, such as NOLF2's profiles
         launch.m_sGameDir = sCwd;
@@ -1677,6 +1689,33 @@ struct App
             (!ltlaunch::ReadRezEntry(ltlaunch::JoinPath(ltlaunch::DataDir(spec), game.m_sSplashRez), game.m_sSplashPath, raw) ||
              !ltlaunch::DecodePcx(raw, img)))
             return;
+
+        // The game's overlays, clipped to both pictures. One that cannot be read is left out.
+        if (!bAddOnSplash)
+            for (const ltlaunch::SplashOverlay &o : game.m_SplashOverlays)
+            {
+                std::vector<unsigned char> rawPic;
+                ltlaunch::Image pic;
+                const std::string &sRez = o.m_sRez.empty() ? game.m_sSplashRez : o.m_sRez;
+                if (!ltlaunch::ReadRezEntry(ltlaunch::JoinPath(ltlaunch::DataDir(spec), sRez), o.m_sPath, rawPic) ||
+                    !ltlaunch::DecodePcx(rawPic, pic))
+                    continue;
+                const int nW = o.m_nSrcW ? o.m_nSrcW : pic.m_nWidth;
+                const int nH = o.m_nSrcH ? o.m_nSrcH : pic.m_nHeight;
+                for (int y = 0; y < nH; ++y)
+                    for (int x = 0; x < nW; ++x)
+                    {
+                        const int sx = o.m_nSrcX + x, sy = o.m_nSrcY + y, dx = o.m_nX + x, dy = o.m_nY + y;
+                        if (sx < 0 || sy < 0 || sx >= pic.m_nWidth || sy >= pic.m_nHeight ||
+                            dx < 0 || dy < 0 || dx >= img.m_nWidth || dy >= img.m_nHeight)
+                            continue;
+                        const unsigned char *s = &pic.m_RGB[((size_t)sy * pic.m_nWidth + sx) * 3];
+                        if (o.m_nKey >= 0 && ((s[0] << 16) | (s[1] << 8) | s[2]) == o.m_nKey)
+                            continue;
+                        unsigned char *d = &img.m_RGB[((size_t)dy * img.m_nWidth + dx) * 3];
+                        d[0] = s[0]; d[1] = s[1]; d[2] = s[2];
+                    }
+            }
 
         pSplash = SDL_CreateTexture(g_pRen, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STATIC,
                                     img.m_nWidth, img.m_nHeight);

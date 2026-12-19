@@ -44,7 +44,7 @@ GameProfile ShogoProfile(const std::string &sExeDir)
 
 std::vector<GameProfile> CombinedProfiles(const std::string &sExeDir)
 {
-    const std::vector<GameProfile> all = { ShogoProfile(sExeDir), Blood2Profile(sExeDir), NOLF2Profile(sExeDir) };
+    const std::vector<GameProfile> all = { ShogoProfile(sExeDir), Blood2Profile(sExeDir), DieHardProfile(sExeDir), NOLF2Profile(sExeDir) };
     const std::string sGames = JoinPath(sExeDir, kGamesFolder);
     std::vector<GameProfile> out;
     for (GameProfile game : all)
@@ -100,6 +100,26 @@ GameProfile NOLF2Profile(const std::string &sExeDir)
     game.m_Spec.m_EngineRez = { "Engine.REZ", "GAME.REZ", "GAME2.REZ", "SOUND.REZ" };
     game.m_Spec.m_OptionalRez = { "Update_v1x3.rez" }; // The 1.3 patch
     game.m_Spec.m_SeedDirs = { "Profiles" }; // CProfileMgr parses Profiles\Default.prf from the working directory to make a profile, and the game won't start without one
+    return game;
+}
+
+// Die Hard: Nakatomi Plaza: its three archives, then the install folder for the files it keeps loose
+GameProfile DieHardProfile(const std::string &sExeDir)
+{
+    GameProfile game;
+    game.m_sCaption = game.m_sTitle = "Die Hard: Nakatomi Plaza";
+    game.m_sName = "Die Hard";
+    game.m_sLaunch = "Launch Die Hard";
+    game.m_sKey = "DieHard";
+    game.m_sSplashRez = "Nakatomi.rez";
+    game.m_sSplashPath = "INTERFACE\\MENU\\TEXTURES\\LOADINGSCREEN\\LOADINGSCREEN_BASE.PCX"; // The loading screen
+    game.m_Spec.m_sEngineDir = game.m_Spec.m_sGameDir = sExeDir;
+    // The plain background just below the loading screen's "LOADING" covers the word
+    game.m_SplashOverlays = { { "", game.m_sSplashPath, 345, 462, 82, 15, 345, 447 } };
+    game.m_Spec.m_Rez = { "Nakatomi.rez", "Nakatomi2.rez", "Nakatomi3.rez" };
+    game.m_Spec.m_OptionalRez = { "." };
+    // Without its installer's autoexec.cfg every setting reads 0 and nothing is bound
+    game.m_bSeedConfig = true;
     return game;
 }
 

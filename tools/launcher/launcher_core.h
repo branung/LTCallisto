@@ -31,6 +31,16 @@ struct AddOn
     std::vector<std::string> m_OptionalRez; // Loaded after those when present
 };
 
+// A PCX from the game's archives drawn over its banner, in the banner's own pixels before it is scaled
+struct SplashOverlay
+{
+    std::string m_sRez; // The archive holding the picture, empty for the banner's own
+    std::string m_sPath; // The picture's path inside it
+    int m_nSrcX, m_nSrcY, m_nSrcW, m_nSrcH; // The part of it drawn, 0 x 0 for all of it
+    int m_nX, m_nY; // Where that part's top left corner goes on the banner
+    int m_nKey = -1; // A color, 0xRRGGBB, left out as transparent; -1 for none
+};
+
 // What sets one game's launcher apart
 struct GameProfile
 {
@@ -43,6 +53,8 @@ struct GameProfile
     std::string m_sSplashPath; // The banner's path inside it
     LaunchSpec m_Spec;
     AddOn m_AddOn;
+    std::vector<SplashOverlay> m_SplashOverlays; // Drawn over the game's own banner in order
+    bool m_bSeedConfig = false; // Copies the data folder's autoexec.cfg into a game folder that has none
 };
 
 struct WindowSize
@@ -99,6 +111,7 @@ std::vector<GameProfile> CombinedProfiles(const std::string &sExeDir);
 GameProfile ShogoProfile(const std::string &sExeDir);
 GameProfile Blood2Profile(const std::string &sExeDir);
 GameProfile NOLF2Profile(const std::string &sExeDir);
+GameProfile DieHardProfile(const std::string &sExeDir);
 
 // Every archive the game can't start without
 std::vector<std::string> RequiredRez(const LaunchSpec &spec);
