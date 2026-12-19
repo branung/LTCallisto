@@ -98,7 +98,8 @@ class CMessageMgr
 		CMessageMgr();
 	
 		DBOOL		Init (CClientDE* pClientDE);
-		void		Term ()  { Clear(); if (m_hFont) m_pClientDE->DeleteFont(m_hFont); }
+		// The handle is cleared too, because the disconnect message after Term prints through AddLine
+		void		Term ()  { Clear(); if (m_hFont) m_pClientDE->DeleteFont(m_hFont); m_hFont = DNULL; }
 
 		void		Enable( DBOOL bEnabled );
 

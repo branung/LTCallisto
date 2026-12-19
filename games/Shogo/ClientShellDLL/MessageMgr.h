@@ -109,7 +109,8 @@ class CMessageMgr
 		CMessageMgr();
 	
 		LTBOOL		Init (ILTClient* pClientDE, CRiotClientShell* pClientShell);
-		void		Term ()  { Clear(); if (m_hFont) m_pClientDE->DeleteFont(m_hFont); }
+		// The handle is cleared too, because the disconnect message after Term prints through AddLine
+		void		Term ()  { Clear(); if (m_hFont) m_pClientDE->DeleteFont(m_hFont); m_hFont = LTNULL; }
 
 		void		Enable( LTBOOL bEnabled );
 

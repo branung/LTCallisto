@@ -697,9 +697,18 @@ static void tmgr_DeleteFont(HLTFONT hFont)
     delete pFont;
 }
 
-static LTRESULT tmgr_SetFontExtraSpace(HLTFONT hFont, int pixels)
+// A handle this manager no longer owns, deleted or never made, is answered as no font, as DeleteFont answers it.
+// Game code keeps a font handle after deleting it.
+static LinuxFont* LiveFont(HLTFONT hFont)
 {
     LinuxFont* pFont = (LinuxFont*)hFont;
+    if (!pFont) return NULL;
+    return std::find(g_Fonts.begin(), g_Fonts.end(), pFont) != g_Fonts.end() ? pFont : NULL;
+}
+
+static LTRESULT tmgr_SetFontExtraSpace(HLTFONT hFont, int pixels)
+{
+    LinuxFont* pFont = LiveFont(hFont);
     if (!pFont) return LT_ERROR;
 
     // Per font. Windows keeps it on a shared HDC, where the last font set wins
@@ -709,7 +718,7 @@ static LTRESULT tmgr_SetFontExtraSpace(HLTFONT hFont, int pixels)
 
 static LTRESULT tmgr_GetFontExtraSpace(HLTFONT hFont, int &pixels)
 {
-    LinuxFont* pFont = (LinuxFont*)hFont;
+    LinuxFont* pFont = LiveFont(hFont);
     if (!pFont) return LT_ERROR;
 
     pixels = pFont->m_ExtraSpace;
@@ -718,7 +727,7 @@ static LTRESULT tmgr_GetFontExtraSpace(HLTFONT hFont, int &pixels)
 
 static void tmgr_GetStringDimensions(HLTFONT hFont, HSTRING hString, int *sizeX, int *sizeY)
 {
-    LinuxFont* pFont = (LinuxFont*)hFont;
+    LinuxFont* pFont = LiveFont(hFont);
 
     const char* pszText;
     int nChars;
@@ -735,7 +744,7 @@ static void tmgr_GetStringDimensions(HLTFONT hFont, HSTRING hString, int *sizeX,
 static void tmgr_DrawStringToSurface(HSURFACE hDest, HLTFONT hFont, HSTRING hString,
                                      LTRect *pRect, HLTCOLOR hForeColor, HLTCOLOR hBackColor)
 {
-    LinuxFont* pFont = (LinuxFont*)hFont;
+    LinuxFont* pFont = LiveFont(hFont);
 
     const char* pszText;
     int nChars;
@@ -759,7 +768,7 @@ static HSURFACE tmgr_CreateSurfaceFromString(HLTFONT hFont, HSTRING hString,
                                              HLTCOLOR hForeColor, HLTCOLOR hBackColor,
                                              int extraPixelsX, int extraPixelsY)
 {
-    LinuxFont* pFont = (LinuxFont*)hFont;
+    LinuxFont* pFont = LiveFont(hFont);
     if (!pFont) return LTNULL;
 
     const char* pszText = NULL;
