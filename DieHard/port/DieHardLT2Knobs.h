@@ -22,6 +22,9 @@ static const LT2Knob g_aDieHardLT2Knobs[] =
     // Die Hard leaves prediction off, so every object is drawn where the server last put it
     { "Prediction",                "0", LT2_CLIENT },
 
+    // The shell compares key presses against Windows virtual key codes
+    { "LT1VirtualKeys",            "1", LT2_CLIENT },
+
     // An object that updates every 0.01 s moves by the time since its last update above 100 fps
     { "UpdateElapsedTime",         "1", LT2_SERVER },
 
