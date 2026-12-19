@@ -161,11 +161,11 @@ if(BUILD_NOLF2)
     add_subdirectory(libs/LTGUIMgr)						# LIB_LTGUIMgr
     add_subdirectory(libs/ServerDir)					# ServerDir
     add_subdirectory(libs/WONAPI)						# LIB_WONAPI
-    add_subdirectory(NOLF2/ClientFxDLL)					# ClientFXDLL
-    add_subdirectory(NOLF2/ClientRes/TO2)				# ClientRes
-    add_subdirectory(NOLF2/ClientShellDLL/TO2)			# ClientShellDLL
-    add_subdirectory(NOLF2/ObjectDLL/TO2)				# ObjectDLL
-    add_subdirectory(NOLF2/ServerRes/TO2)				# ServerRes
+    add_subdirectory(games/NOLF2/ClientFxDLL NOLF2/ClientFxDLL)					# ClientFXDLL
+    add_subdirectory(games/NOLF2/ClientRes/TO2 NOLF2/ClientRes/TO2)				# ClientRes
+    add_subdirectory(games/NOLF2/ClientShellDLL/TO2 NOLF2/ClientShellDLL/TO2)			# ClientShellDLL
+    add_subdirectory(games/NOLF2/ObjectDLL/TO2 NOLF2/ObjectDLL/TO2)				# ObjectDLL
+    add_subdirectory(games/NOLF2/ServerRes/TO2 NOLF2/ServerRes/TO2)				# ServerRes
 endif(BUILD_NOLF2)
 
 if(BUILD_FEAR)
@@ -178,11 +178,11 @@ if(BUILD_FEAR)
         add_subdirectory(libs/ServerDir)					# ServerDir
         add_subdirectory(libs/WONAPI)						# LIB_WONAPI
     endif(NOT BUILD_NOLF2)
-    add_subdirectory(FEAR/ClientFxDLL)					# ClientFXDLL
-#	add_subdirectory(NOLF2/ClientRes/TO2)				# ClientRes
-    add_subdirectory(FEAR/ClientShellDLL)				# ClientShellDLL
-#	add_subdirectory(NOLF2/ObjectDLL/TO2)				# ObjectDLL
-#	add_subdirectory(NOLF2/ServerRes/TO2)				# ServerRes
+    add_subdirectory(games/FEAR/ClientFxDLL FEAR/ClientFxDLL)					# ClientFXDLL
+#	add_subdirectory(games/NOLF2/ClientRes/TO2 NOLF2/ClientRes/TO2)				# ClientRes
+    add_subdirectory(games/FEAR/ClientShellDLL FEAR/ClientShellDLL)				# ClientShellDLL
+#	add_subdirectory(games/NOLF2/ObjectDLL/TO2 NOLF2/ObjectDLL/TO2)				# ObjectDLL
+#	add_subdirectory(games/NOLF2/ServerRes/TO2 NOLF2/ServerRes/TO2)				# ServerRes
 endif(BUILD_FEAR)
 
 if(BUILD_TRON)
@@ -194,49 +194,49 @@ if(BUILD_TRON)
         add_subdirectory(libs/LTGUIMgr)
         add_subdirectory(libs/ServerDir)
         add_subdirectory(libs/WONAPI)
-        add_subdirectory(NOLF2/ClientFxDLL)		# ClientFXDLL
+        add_subdirectory(games/NOLF2/ClientFxDLL NOLF2/ClientFxDLL)		# ClientFXDLL
     endif(NOT BUILD_NOLF2)
-    add_subdirectory(NOLF2/ClientRes/TRON)		# ClientRes
-    add_subdirectory(NOLF2/ClientShellDLL/TRON)	# ClientShellDLL
-    add_subdirectory(NOLF2/ObjectDLL/TRON)		# ObjectDLL
-    add_subdirectory(NOLF2/ServerRes/TRON)		# ServerRes
+    add_subdirectory(games/NOLF2/ClientRes/TRON NOLF2/ClientRes/TRON)		# ClientRes
+    add_subdirectory(games/NOLF2/ClientShellDLL/TRON NOLF2/ClientShellDLL/TRON)	# ClientShellDLL
+    add_subdirectory(games/NOLF2/ObjectDLL/TRON NOLF2/ObjectDLL/TRON)		# ObjectDLL
+    add_subdirectory(games/NOLF2/ServerRes/TRON NOLF2/ServerRes/TRON)		# ServerRes
 endif(BUILD_TRON)
 if(BUILD_SHOGO)
     # Shogo only needs game code and the engine SDK
-    add_subdirectory(Shogo/ClientRes)           # CRes
-    add_subdirectory(Shogo/ClientShellDLL)      # CShell
-    add_subdirectory(Shogo/ServerRes)           # SRes
+    add_subdirectory(games/Shogo/ClientRes Shogo/ClientRes)           # CRes
+    add_subdirectory(games/Shogo/ClientShellDLL Shogo/ClientShellDLL)      # CShell
+    add_subdirectory(games/Shogo/ServerRes Shogo/ServerRes)           # SRes
 
     # ObjectDLL builds against libs/DECompat and is off by default
     option(BUILD_SHOGO_OBJECTDLL "Build Shogo's server objects" OFF)
     if(BUILD_SHOGO_OBJECTDLL)
-        add_subdirectory(Shogo/ObjectDLL)       # Object.lto
+        add_subdirectory(games/Shogo/ObjectDLL Shogo/ObjectDLL)       # Object.lto
     endif(BUILD_SHOGO_OBJECTDLL)
 endif(BUILD_SHOGO)
 if(BUILD_BLOOD2)
-    add_subdirectory(Blood2/ClientRes)          # CRes
+    add_subdirectory(games/Blood2/ClientRes Blood2/ClientRes)          # CRes
 
     # Both DLLs are mid-port and off by default, so turning Blood II on doesn't break a tree that only wants CRes
     option(BUILD_BLOOD2_OBJECTDLL "Build Blood II's server objects (doesn't build yet)" OFF)
     if(BUILD_BLOOD2_OBJECTDLL)
-        add_subdirectory(Blood2/ObjectDLL)      # Object.lto
+        add_subdirectory(games/Blood2/ObjectDLL Blood2/ObjectDLL)      # Object.lto
     endif(BUILD_BLOOD2_OBJECTDLL)
 
     option(BUILD_BLOOD2_CLIENTSHELL "Build Blood II's client shell (doesn't build yet)" OFF)
     if(BUILD_BLOOD2_CLIENTSHELL)
-        add_subdirectory(Blood2/ClientShellDLL) # CShell
+        add_subdirectory(games/Blood2/ClientShellDLL Blood2/ClientShellDLL) # CShell
     endif(BUILD_BLOOD2_CLIENTSHELL)
 
     # The Nightmare Levels: the same modules built again with _ADDON into their own folder
     option(BUILD_BLOOD2_ADDON "Also build Blood II: The Nightmare Levels" OFF)
     if(BUILD_BLOOD2_ADDON)
         set(BLOOD2_ADDON ON)
-        add_subdirectory(Blood2/ClientRes Blood2NM/ClientRes)
+        add_subdirectory(games/Blood2/ClientRes Blood2NM/ClientRes)
         if(BUILD_BLOOD2_OBJECTDLL)
-            add_subdirectory(Blood2/ObjectDLL Blood2NM/ObjectDLL)
+            add_subdirectory(games/Blood2/ObjectDLL Blood2NM/ObjectDLL)
         endif()
         if(BUILD_BLOOD2_CLIENTSHELL)
-            add_subdirectory(Blood2/ClientShellDLL Blood2NM/ClientShellDLL)
+            add_subdirectory(games/Blood2/ClientShellDLL Blood2NM/ClientShellDLL)
         endif()
         unset(BLOOD2_ADDON)
     endif(BUILD_BLOOD2_ADDON)
@@ -263,15 +263,15 @@ if(BUILD_NOLF)
     if(NOT TARGET LIB_GameSpyStub)
         add_subdirectory(libs/GameSpyStub)      # LIB_GameSpyStub
     endif()
-    add_subdirectory(NOLF/ClientRes)            # CRes
-    add_subdirectory(NOLF/ServerRes)            # SRes
+    add_subdirectory(games/NOLF/ClientRes NOLF/ClientRes)            # CRes
+    add_subdirectory(games/NOLF/ServerRes NOLF/ServerRes)            # SRes
     option(BUILD_NOLF_OBJECTDLL "Build NOLF's server objects" ON)
     if(BUILD_NOLF_OBJECTDLL)
-        add_subdirectory(NOLF/ObjectDLL)        # Object.lto
+        add_subdirectory(games/NOLF/ObjectDLL NOLF/ObjectDLL)        # Object.lto
     endif(BUILD_NOLF_OBJECTDLL)
     option(BUILD_NOLF_CLIENTSHELL "Build NOLF's client shell" ON)
     if(BUILD_NOLF_CLIENTSHELL)
-        add_subdirectory(NOLF/ClientShellDLL)   # CShell
+        add_subdirectory(games/NOLF/ClientShellDLL NOLF/ClientShellDLL)   # CShell
     endif(BUILD_NOLF_CLIENTSHELL)
 endif(BUILD_NOLF)
 
@@ -286,15 +286,15 @@ if(BUILD_DIEHARD)
     if(NOT TARGET LIB_LT2Compat)
         add_subdirectory(libs/LT2Compat)        # LIB_LT2Compat, LIB_LT2CompatClient
     endif()
-    add_subdirectory(DieHard/ClientRes)         # CRes
-    add_subdirectory(DieHard/ServerRes)         # SRes
+    add_subdirectory(games/DieHard/ClientRes DieHard/ClientRes)         # CRes
+    add_subdirectory(games/DieHard/ServerRes DieHard/ServerRes)         # SRes
     option(BUILD_DIEHARD_OBJECTDLL "Build Die Hard's object module" ON)
     if(BUILD_DIEHARD_OBJECTDLL)
-        add_subdirectory(DieHard/ObjectDLL)     # Object.lto
+        add_subdirectory(games/DieHard/ObjectDLL DieHard/ObjectDLL)     # Object.lto
     endif(BUILD_DIEHARD_OBJECTDLL)
     option(BUILD_DIEHARD_CLIENTSHELL "Build Die Hard's client shell" ON)
     if(BUILD_DIEHARD_CLIENTSHELL)
-        add_subdirectory(DieHard/ClientShellDLL) # CShell
+        add_subdirectory(games/DieHard/ClientShellDLL DieHard/ClientShellDLL) # CShell
     endif(BUILD_DIEHARD_CLIENTSHELL)
 endif(BUILD_DIEHARD)
 
@@ -453,7 +453,7 @@ if(WIN32)
     if(BUILD_SHOGO)
         lt_game_package(Shogo
             TARGETS SHOGO_ClientShellDLL SHOGO_ClientRes SHOGO_ObjectDLL SHOGO_ServerRes
-            FILES ${CMAKE_SOURCE_DIR}/Shogo/Config/autoexec.cfg ${CMAKE_SOURCE_DIR}/Shogo/Config/defkeybd.cfg
+            FILES ${CMAKE_SOURCE_DIR}/games/Shogo/Config/autoexec.cfg ${CMAKE_SOURCE_DIR}/games/Shogo/Config/defkeybd.cfg
             DIRS Custom
             LAUNCHER Shogo
             SERVER_NAME ShogoServer)
@@ -464,8 +464,8 @@ if(WIN32)
             TARGETS BLOOD2_ClientShellDLL BLOOD2_ClientRes BLOOD2_ObjectDLL
             SUBFOLDER Blood2NM
             SUBFOLDER_TARGETS BLOOD2NM_ClientShellDLL BLOOD2NM_ClientRes BLOOD2NM_ObjectDLL
-            SUBFOLDER_FILES ${CMAKE_SOURCE_DIR}/Blood2/Config/autoexec.cfg
-            FILES ${CMAKE_SOURCE_DIR}/Blood2/Config/autoexec.cfg
+            SUBFOLDER_FILES ${CMAKE_SOURCE_DIR}/games/Blood2/Config/autoexec.cfg
+            FILES ${CMAKE_SOURCE_DIR}/games/Blood2/Config/autoexec.cfg
             DIRS Custom
             LAUNCHER Blood2)
     endif()
@@ -513,10 +513,10 @@ if(WIN32)
         # The same default configs the per-game packages get
         set(zip_cfgs "")
         foreach(f autoexec.cfg defkeybd.cfg)
-            string(APPEND zip_cfgs "${CMAKE_SOURCE_DIR}/Shogo/Config/${f}*Games/Shogo|")
+            string(APPEND zip_cfgs "${CMAKE_SOURCE_DIR}/games/Shogo/Config/${f}*Games/Shogo|")
         endforeach()
-        string(APPEND zip_cfgs "${CMAKE_SOURCE_DIR}/Blood2/Config/autoexec.cfg*Games/Blood2|"
-                               "${CMAKE_SOURCE_DIR}/Blood2/Config/autoexec.cfg*Games/Blood2NM")
+        string(APPEND zip_cfgs "${CMAKE_SOURCE_DIR}/games/Blood2/Config/autoexec.cfg*Games/Blood2|"
+                               "${CMAKE_SOURCE_DIR}/games/Blood2/Config/autoexec.cfg*Games/Blood2NM")
 
         add_custom_target(LTCallisto_Zip ALL
             COMMAND ${CMAKE_COMMAND}
@@ -556,10 +556,10 @@ else()
         # The same default configs as the Windows zip
         set(tar_cfgs "")
         foreach(f autoexec.cfg defkeybd.cfg)
-            string(APPEND tar_cfgs "${CMAKE_SOURCE_DIR}/Shogo/Config/${f}*Games/Shogo|")
+            string(APPEND tar_cfgs "${CMAKE_SOURCE_DIR}/games/Shogo/Config/${f}*Games/Shogo|")
         endforeach()
-        string(APPEND tar_cfgs "${CMAKE_SOURCE_DIR}/Blood2/Config/autoexec.cfg*Games/Blood2|"
-                               "${CMAKE_SOURCE_DIR}/Blood2/Config/autoexec.cfg*Games/Blood2NM")
+        string(APPEND tar_cfgs "${CMAKE_SOURCE_DIR}/games/Blood2/Config/autoexec.cfg*Games/Blood2|"
+                               "${CMAKE_SOURCE_DIR}/games/Blood2/Config/autoexec.cfg*Games/Blood2NM")
 
         add_custom_target(LTCallisto_Package ALL
             COMMAND ${CMAKE_COMMAND}

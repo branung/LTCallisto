@@ -6,7 +6,7 @@ add_library(${PROJECT_NAME} SHARED
 
 include_directories(../../sdk/inc
 	../WONAPI
-	../../NOLF2/ClientRes/Shared)
+	../../games/NOLF2/ClientRes/Shared)
 set(libs LIB_WONAPI)
 
 if(LINUX)
