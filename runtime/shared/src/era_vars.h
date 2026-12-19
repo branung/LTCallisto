@@ -222,6 +222,9 @@ extern int32 g_bLT2_5SelfAffectPhysics;
 extern int32 g_bLT2_5SetPosRadius;         // objectmgr.cpp
 extern int32 g_bLT2_5SocketMatrix;         // objectmgr.cpp
 
+// Music
+extern int32 g_bLT2_5LiveMusic;
+
 // Client
 extern int32 g_bLT2_5CommandSend;
 extern int32 g_bLT2_5ConParse;

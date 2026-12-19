@@ -283,6 +283,7 @@ if (ENABLE_LT1_MUSIC)
 		../kernel/src/music_segment.cpp
 		../kernel/src/music_ima.cpp
 		../kernel/src/music_imaseq.cpp
+		../kernel/src/music_live.cpp
 		../../libs/IMASeq/imaseq.cpp)
 	add_definitions(-DENABLE_LT1_MUSIC)
 	include_directories(../../libs/dmusic/include ../../libs/dmusic/vendor/TinySoundFont

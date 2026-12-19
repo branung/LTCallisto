@@ -297,6 +297,11 @@ int32	g_bLT2_5ModelLightLaw = 0;
 // or five with a dynamic one, as LT 2.5 does. Jupiter ranks them and folds the rest into the ambient.
 int32	g_bLT2_5ModelLightSlots = 0;
 
+// LT2_5LiveMusic: DirectMusic segments are synthesized as they are heard, by one performance for the level, on the
+// beat or measure the control file or the segment asks for, with the control file's reverb and the game's volume in
+// hundredths of a dB. Read when a level's music loads.
+int32	g_bLT2_5LiveMusic = 0;
+
 // The render mode list reports an X8R8G8B8 mode as 24 bits, as LT 2.5's renderer does
 int32	g_bLT2_5ModeDepth24 = 0;
 
@@ -765,6 +770,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2_5ModelLightLaw", &g_bLT2_5ModelLightLaw),
 	EV_LONG("LT2_5ModelLightSlots", &g_bLT2_5ModelLightSlots),
 	EV_LONG("LT2_5ModeDepth24", &g_bLT2_5ModeDepth24),
+	EV_LONG("LT2_5LiveMusic", &g_bLT2_5LiveMusic),
 	EV_LONG("LT2SurfaceSprite", &g_bLT2SurfaceSprite),
 	EV_LONG("LT2ModelAlphaRef", &g_bLT2ModelAlphaRef),
 	EV_LONG("LT2ModelChromaKey", &g_bLT2ModelChromaKey),
