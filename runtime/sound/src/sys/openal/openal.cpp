@@ -491,14 +491,13 @@ bool CSample::GetCurrentPosition( unsigned int* pdwPlayPos, unsigned int* pdwWri
 
 bool CSample::SetCurrentPosition( unsigned int dwStartOffset )
 {
-	if( source == 0 )
-		return false;
-
-	alSourcei(source, AL_BYTE_OFFSET, dwStartOffset);
-
 	// Set the last play pos to zero, because doing this on a playing sound
 	// seems to not really set it to exactly dwStartOffset anyway.
+	// It is kept with no source yet, because Play() creates the source and starts it here.
 	m_nLastPlayPos = dwStartOffset;
+
+	if( source != 0 )
+		alSourcei(source, AL_BYTE_OFFSET, dwStartOffset);
 
 	return true;
 }
@@ -2197,6 +2196,19 @@ void COpenALSoundSys::SetSampleMsPosition( LHSAMPLE hS, S32 siMilliseconds )
 	durationInMilliseconds = ((float)lengthInSamples / (float)frequency) * 1000.0f;
 	offset_frac = (float)siMilliseconds / durationInMilliseconds;
 	byte_offset = offset_frac * sizeInBytes;
+
+	// On a whole sample frame and inside the buffer, because OpenAL refuses an offset at or past the end
+	{
+		int nFrame = channels * bits / 8;
+		if (nFrame > 0)
+		{
+			byte_offset -= byte_offset % nFrame;
+			if (byte_offset >= sizeInBytes)
+				byte_offset = sizeInBytes > nFrame ? sizeInBytes - nFrame : 0;
+		}
+		if (byte_offset < 0)
+			byte_offset = 0;
+	}
 
 	m_hResult = pSample->SetCurrentPosition( byte_offset );
 

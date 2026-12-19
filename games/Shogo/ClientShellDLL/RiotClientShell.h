@@ -101,6 +101,13 @@ class CRiotClientShell : public IClientShellStub
 		LTBOOL QuickSave();
 		LTBOOL QuickLoad();
 
+		// The pad's bumpers on the pause menu
+		LTBOOL PadMenuQuickSavesShown();
+		void   PadMenuQuickSave();
+		void   PadMenuQuickLoad();
+		void   DrawPadMenuQuickSaves(HSURFACE hScreen);
+		void   FreePadMenuQuickSaves();
+
 		LTBOOL IsAnime()	const { return m_bAnime; }
 
 		LTBOOL GetNiceWorldName(const char* pWorldFile, char* pRetName, int nRetLen);
@@ -577,6 +584,11 @@ class CRiotClientShell : public IClientShellStub
 		uint32			m_cyLoading;
 	
 		LTBOOL			m_bQuickSave;
+
+		LTBOOL			m_bPadPausedMenu;		// the menu was opened with the pad's Start
+		HSURFACE		m_hPadPromptLoad;		// "LB - Quick Load"
+		HSURFACE		m_hPadPromptSave;		// "RB - Quick Save"
+		uint32			m_nPadPromptScreenWidth;	// the width the prompts were made for
 
 		LTFLOAT			m_fEarliestRespawnTime;
 

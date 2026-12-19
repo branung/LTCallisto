@@ -10,7 +10,8 @@
 class CRiotMenu;
 class CBaseMenu;
 
-#define MAX_GENERIC_ITEMS		20
+// 20 in 1998. The Joystick menu needs more, and every menu skips empty items.
+#define MAX_GENERIC_ITEMS		24
 
 struct GENERIC_ITEM
 {

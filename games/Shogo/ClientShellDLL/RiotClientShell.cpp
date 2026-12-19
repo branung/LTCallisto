@@ -79,6 +79,13 @@ define_holder(ILTMath, pMath);
 #define TRANSMISSION_TEXT_ANIM_RATE		400
 
 #define	FIRE_JITTER_DECAY_DELTA			0.1f
+
+// The game controller's Start, bumpers and Back, as the engine hands them to OnKeyDown.
+// Windows leaves 0x88 to 0x8F unassigned and no keyboard key maps to them.
+#define VK_PAD_START	0x88
+#define VK_PAD_LB		0x89
+#define VK_PAD_RB		0x8A
+#define VK_PAD_BACK		0x8B
 #define FIRE_JITTER_MAX_PITCH_DELTA		1.0f
 
 #define DEFAULT_LOD_SCALE				1.1f
@@ -461,6 +468,10 @@ CRiotClientShell::CRiotClientShell()
 	m_bFirstUpdate			= LTFALSE;
 	m_bRestoringGame		= LTFALSE;
 	m_bQuickSave			= LTFALSE;
+	m_bPadPausedMenu		= LTFALSE;
+	m_hPadPromptLoad		= LTNULL;
+	m_hPadPromptSave		= LTNULL;
+	m_nPadPromptScreenWidth	= 0;
 	m_bGameMusicPaused		= LTFALSE;
 
 	m_bCameraPosInited		= LTFALSE;
@@ -1165,6 +1176,20 @@ uint32 CRiotClientShell::OnEngineInitialized(struct RMode *pMode, LTGUID *pAppGu
 	LTFLOAT y = (m_fCurrentFovX * 3.0f) / 4.0f;
 	g_pLTClient->SetCameraFOV(m_hCamera, m_fCurrentFovX, y);
 
+	// The pad's Start, bumpers and Back send codes of their own, so a pause made with the pad can offer the quick saves.
+	// They are not saved, so they are set at every launch.
+	{
+		char str[64];
+		sprintf (str, "PadMenuStart %d", VK_PAD_START);
+		g_pLTClient->RunConsoleString (str);
+		sprintf (str, "PadMenuLB %d", VK_PAD_LB);
+		g_pLTClient->RunConsoleString (str);
+		sprintf (str, "PadMenuRB %d", VK_PAD_RB);
+		g_pLTClient->RunConsoleString (str);
+		sprintf (str, "PadMenuBack %d", VK_PAD_BACK);
+		g_pLTClient->RunConsoleString (str);
+	}
+
 	
 
 	// Attempt to find the movies path, in the launcher's data folder too
@@ -1344,6 +1369,8 @@ void CRiotClientShell::OnEngineTerm()
 
 	// This is here so that a demo's settings are never saved
 	RestoreDemoSettings();
+
+	FreePadMenuQuickSaves();
 
 	if (m_hCamera)
 	{
@@ -2506,6 +2533,7 @@ void CRiotClientShell::UpdateMenuState()
 
 	g_pLTClient->StartOptimized2D();
 	m_menu.Draw();
+	DrawPadMenuQuickSaves (g_pLTClient->GetScreenSurface());
 	g_pLTClient->EndOptimized2D();
 
 	g_pLTClient->End3D(END3D_CANDRAWCONSOLE);
@@ -4815,6 +4843,41 @@ void CRiotClientShell::OnKeyDown(int key, int rep)
 {
 	if (!g_pLTClient) return;
 
+	//********  The Game Controller's Start, Back and Bumpers  ********//
+
+	// Start is Escape everywhere, and a pause it makes is remembered for the bumpers
+	if (key == VK_PAD_START)
+	{
+		LTBOOL bWasPlaying = (m_nGameState == GS_PLAYING);
+		OnKeyDown (VK_ESCAPE, rep);
+		if (bWasPlaying && m_nGameState == GS_MENU)
+		{
+			m_bPadPausedMenu = LTTRUE;
+		}
+		return;
+	}
+
+	// Back is F1, which opens the mission log in play and closes it again
+	if (key == VK_PAD_BACK)
+	{
+		if (m_nGameState == GS_PLAYING || m_bDrawMissionLog)
+			OnKeyDown (VK_F1, rep);
+		return;
+	}
+
+	// The bumpers come here only from a menu, and act only on the pause menu a pad opened
+	if (key == VK_PAD_LB || key == VK_PAD_RB)
+	{
+		if (!m_pMessageBox && PadMenuQuickSavesShown())
+		{
+			if (key == VK_PAD_LB)
+				PadMenuQuickLoad();
+			else
+				PadMenuQuickSave();
+		}
+		return;
+	}
+
 	// get the vk codes for yes and no from cres.dll
 	int nYesVKCode = TextHelperGetIntValFromStringID(g_pLTClient, IDS_YES_VK_CODE, VK_Y);
 	int nNoVKCode = TextHelperGetIntValFromStringID(g_pLTClient, IDS_NO_VK_CODE, VK_N);
@@ -5154,6 +5217,10 @@ void CRiotClientShell::OnKeyDown(int key, int rep)
 void CRiotClientShell::OnKeyUp(int key)
 {
 	if (!g_pLTClient) return;
+
+	if (key == VK_PAD_LB || key == VK_PAD_RB) return;
+	if (key == VK_PAD_START) key = VK_ESCAPE;
+	if (key == VK_PAD_BACK) key = VK_F1;
 
 	// if it's the tilde (~) key then the console has been turned off
 	// (this is the only event that causes this key to ever get processed)
@@ -7766,6 +7833,9 @@ LTBOOL CRiotClientShell::SetMenuMode (LTBOOL bMenuUp, LTBOOL bLoadingLevel)
 		PauseGame (LTTRUE, LTTRUE);
 		SetMenuMusic (LTTRUE);
 		ClearScreenAlways();
+
+		// OnKeyDown sets it again after this if the pad's Start did it
+		m_bPadPausedMenu = LTFALSE;
 		
 		m_menu.LoadAllSurfaces();
 	}
@@ -9614,6 +9684,120 @@ LTBOOL CRiotClientShell::QuickSave()
 	m_bQuickSave = LTTRUE;
 
 	return LTTRUE;
+}
+
+// --------------------------------------------------------------------------- //
+//
+//	ROUTINE:	CRiotClientShell::PadMenuQuickSavesShown
+//
+//	PURPOSE:	Whether the pause menu offers the pad's bumpers for quick load
+//				and quick save. Only on the top level of a menu the pad's Start
+//				opened, in a single player game, with the Joystick menu's setting on.
+//
+// --------------------------------------------------------------------------- //
+
+LTBOOL CRiotClientShell::PadMenuQuickSavesShown()
+{
+	if (!g_pLTClient || !m_bPadPausedMenu) return LTFALSE;
+	if (m_nGameState != GS_MENU || !m_bInWorld || IsMultiplayerGame()) return LTFALSE;
+	if (m_menu.GetCurrentMenu() != m_menu.GetMainMenu()) return LTFALSE;
+
+	HCONSOLEVAR hVar = g_pLTClient->GetConsoleVar ("PadMenuQuickSaves");
+	if (hVar && g_pLTClient->GetVarValueFloat (hVar) == 0.0f) return LTFALSE;
+
+	return LTTRUE;
+}
+
+// RB returns to the game and quick saves as the QuickSave key does, except while dead
+void CRiotClientShell::PadMenuQuickSave()
+{
+	if (!g_pLTClient || m_ePlayerState == PS_DEAD) return;
+
+	m_bPadPausedMenu = LTFALSE;
+	m_menu.ExitMenu();
+	if (m_nGameState == GS_PLAYING)
+	{
+		QuickSave();
+	}
+}
+
+// LB does what the Load menu's "quick load" row does
+void CRiotClientShell::PadMenuQuickLoad()
+{
+	if (!g_pLTClient) return;
+
+	char strSaveGameSetting[256];
+	memset (strSaveGameSetting, 0, 256);
+	CWinUtil::WinGetPrivateProfileString ("Shogo", "SaveGame00", "", strSaveGameSetting, 256, SAVEGAMEINI_FILENAME);
+	if (!*strSaveGameSetting)
+	{
+		DoMessageBox (IDS_NOQUICKSAVEGAME, TH_ALIGN_CENTER);
+		return;
+	}
+
+	PlaySoundLocal ("Sounds\\Interface\\Select.wav", SOUNDPRIORITY_MISC_MEDIUM);
+	m_bPadPausedMenu = LTFALSE;
+
+	if (!LoadGame (strSaveGameSetting, QUICKSAVE_FILENAME))
+	{
+		DoMessageBox (IDS_LOADGAMEFAILED, TH_ALIGN_CENTER);
+	}
+}
+
+// "LB - Quick Load" at the bottom left and "RB - Quick Save" at the bottom right, a size below the main menu's items
+void CRiotClientShell::DrawPadMenuQuickSaves (HSURFACE hScreen)
+{
+	if (!g_pLTClient || !hScreen) return;
+
+	if (m_pMessageBox || !PadMenuQuickSavesShown()) return;
+
+	uint32 nWidth = 0, nHeight = 0;
+	g_pLTClient->GetSurfaceDims (hScreen, &nWidth, &nHeight);
+	if (!nWidth || !nHeight) return;
+
+	if (nWidth != m_nPadPromptScreenWidth)
+	{
+		FreePadMenuQuickSaves();
+
+		CBitmapFont* pFont;
+		if (nWidth < 512)		pFont = m_menu.GetFont08n();
+		else if (nWidth < 640)	pFont = m_menu.GetFont12n();
+		else					pFont = m_menu.GetFont18n();
+
+		m_hPadPromptLoad = CTextHelper::CreateSurfaceFromString (g_pLTClient, pFont, "LB - Quick Load");
+		m_hPadPromptSave = CTextHelper::CreateSurfaceFromString (g_pLTClient, pFont, "RB - Quick Save");
+		m_nPadPromptScreenWidth = nWidth;
+	}
+
+	int nMargin = (int)nHeight / 24;
+	uint32 cx = 0, cy = 0;
+
+	if (m_hPadPromptLoad)
+	{
+		g_pLTClient->GetSurfaceDims (m_hPadPromptLoad, &cx, &cy);
+		g_pLTClient->DrawSurfaceToSurfaceTransparent (hScreen, m_hPadPromptLoad, LTNULL,
+			nMargin, (int)nHeight - nMargin - (int)cy, LTNULL);
+	}
+
+	HSURFACE hRight = (m_ePlayerState == PS_DEAD) ? LTNULL : m_hPadPromptSave;
+	if (hRight)
+	{
+		g_pLTClient->GetSurfaceDims (hRight, &cx, &cy);
+		g_pLTClient->DrawSurfaceToSurfaceTransparent (hScreen, hRight, LTNULL,
+			(int)nWidth - nMargin - (int)cx, (int)nHeight - nMargin - (int)cy, LTNULL);
+	}
+}
+
+void CRiotClientShell::FreePadMenuQuickSaves()
+{
+	if (g_pLTClient)
+	{
+		if (m_hPadPromptLoad) g_pLTClient->DeleteSurface (m_hPadPromptLoad);
+		if (m_hPadPromptSave) g_pLTClient->DeleteSurface (m_hPadPromptSave);
+	}
+	m_hPadPromptLoad = LTNULL;
+	m_hPadPromptSave = LTNULL;
+	m_nPadPromptScreenWidth = 0;
 }
 
 // --------------------------------------------------------------------------- //

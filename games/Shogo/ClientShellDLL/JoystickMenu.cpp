@@ -12,10 +12,15 @@ extern CommandID g_CommandArray[];
 #define ID_LOOKSENS			0
 #define ID_INVERTLOOK		1
 #define ID_SWAPSTICKS		2
-#define ID_PADFIRST			3
+#define ID_MENUQUICKSAVES	3
+#define ID_PADFIRST			4
 #define ID_RESET			(ID_PADFIRST + NUM_PAD_CONTROLS)
 #define ID_BACK				(ID_RESET + 1)
 #define NUM_JOY_ITEMS		(ID_BACK + 1)
+
+static_assert(NUM_JOY_ITEMS <= MAX_GENERIC_ITEMS, "the Joystick menu's rows overflow m_GenericItem");
+
+// Start and Back are not rows. The engine sends them as keys: Start is Escape and Back is F1, the mission log.
 
 // The pad's controls, as the engine names them
 struct PadControl
@@ -35,7 +40,6 @@ static const PadControl s_aPadControls[NUM_PAD_CONTROLS] =
 	{ "y button",			"Button 3",			LTFALSE },
 	{ "left bumper",		"Button 4",			LTFALSE },
 	{ "right bumper",		"Button 5",			LTFALSE },
-	{ "back",				"Button 6",			LTFALSE },
 	{ "left stick click",	"Button 8",			LTFALSE },
 	{ "right stick click",	"Button 9",			LTFALSE },
 	{ "d-pad up",			"Button 12",		LTFALSE },
@@ -46,7 +50,7 @@ static const PadControl s_aPadControls[NUM_PAD_CONTROLS] =
 
 // A modern pad's layout when nothing has bound the joystick, in the shape of Shogo's own analog profiles.
 // The sticks are bound by ApplyPadSticks. A saved PadDefaultLayout older than this one is replaced.
-#define PAD_DEFAULT_LAYOUT	2
+#define PAD_DEFAULT_LAYOUT	3
 
 static const char *s_aDefaultPadBindings[] =
 {
@@ -63,9 +67,9 @@ static const char *s_aDefaultPadBindings[] =
 	"rangebind \"##joystick\" \"Button 3\" 0 0 \"DoubleJump\"",
 	"rangebind \"##joystick\" \"Button 4\" 0 0 \"PrevWeapon\"",
 	"rangebind \"##joystick\" \"Button 5\" 0 0 \"NextWeapon\"",
-	"rangebind \"##joystick\" \"Button 6\" 0 0 \"ShowOrdinance\"",
 	"rangebind \"##joystick\" \"Button 8\" 0 0 \"RunLock\"",
 	"rangebind \"##joystick\" \"Button 9\" 0 0 \"CenterView\"",
+	"rangebind \"##joystick\" \"Button 12\" 0 0 \"ShowOrdinance\"",
 	"rangebind \"##joystick\" \"Button 13\" 0 0 \"ChaseView\"",
 	"rangebind \"##joystick\" \"Button 15\" 0 0 \"FragCount\"",
 };
@@ -115,6 +119,7 @@ CJoystickMenu::CJoystickMenu() : CBaseMenu()
 	m_bJoystickMenuDisabled = LTFALSE;
 	m_nLookSensitivity = DEFAULT_LOOK_SENSITIVITY;
 	m_bSwapSticks = LTFALSE;
+	m_bMenuQuickSaves = LTTRUE;
 	for (int i = 0; i < NUM_PAD_CONTROLS; i++)
 	{
 		m_nControlSelections[i] = NUM_COMMANDS - 1;
@@ -144,6 +149,7 @@ LTBOOL CJoystickMenu::Init (ILTClient* pClientDE, CRiotMenu* pRiotMenu, CBaseMen
 	m_nLookSensitivity = (int)JoystickMenuVar (pClientDE, "PadLookSensitivity", (float)DEFAULT_LOOK_SENSITIVITY);
 	if (m_nLookSensitivity < 0 || m_nLookSensitivity > 10) m_nLookSensitivity = DEFAULT_LOOK_SENSITIVITY;
 	m_bSwapSticks = JoystickMenuVar (pClientDE, "PadSwapSticks", 0.0f) != 0.0f;
+	m_bMenuQuickSaves = JoystickMenuVar (pClientDE, "PadMenuQuickSaves", 1.0f) != 0.0f;
 
 	// read in the JOYSTICK.CFG file
 	LTRESULT hJoystickCfg = pClientDE->ReadConfigFile ("joystick.cfg");
@@ -306,6 +312,13 @@ void CJoystickMenu::Change (int nDirection)
 		SetValueSurface (ID_SWAPSTICKS, m_bSwapSticks ? IDS_YES : IDS_NO);
 		ApplyPadSticks();
 	}
+	else if (m_nSelection == ID_MENUQUICKSAVES)
+	{
+		// Read by CRiotClientShell::PadMenuQuickSavesShown
+		m_bMenuQuickSaves = !m_bMenuQuickSaves;
+		m_pClientDE->RunConsoleString (m_bMenuQuickSaves ? "+PadMenuQuickSaves 1" : "+PadMenuQuickSaves 0");
+		SetValueSurface (ID_MENUQUICKSAVES, m_bMenuQuickSaves ? IDS_YES : IDS_NO);
+	}
 	else if (m_nSelection >= ID_PADFIRST && m_nSelection < ID_PADFIRST + NUM_PAD_CONTROLS)
 	{
 		int nControl = m_nSelection - ID_PADFIRST;
@@ -377,12 +390,14 @@ void CJoystickMenu::Return()
 		if (pSettings) pSettings->Control[RS_CTRL_JOYINVERTY].nValue = 0.0f;
 		m_nLookSensitivity = DEFAULT_LOOK_SENSITIVITY;
 		m_bSwapSticks = LTFALSE;
+		m_bMenuQuickSaves = LTTRUE;
 		m_sliderLookSensitivity.SetPos (m_nLookSensitivity);
 
 		char str[64];
 		sprintf (str, "+PadLookSensitivity %d", m_nLookSensitivity);
 		m_pClientDE->RunConsoleString (str);
 		m_pClientDE->RunConsoleString ("+PadSwapSticks 0");
+		m_pClientDE->RunConsoleString ("+PadMenuQuickSaves 1");
 
 		ApplyDefaultLayout();
 		ApplyPadSticks();
@@ -390,7 +405,7 @@ void CJoystickMenu::Return()
 		RefreshValueSurfaces();
 		CBaseMenu::Return();
 	}
-	else if (m_nSelection == ID_INVERTLOOK || m_nSelection == ID_SWAPSTICKS)
+	else if (m_nSelection == ID_INVERTLOOK || m_nSelection == ID_SWAPSTICKS || m_nSelection == ID_MENUQUICKSAVES)
 	{
 		Change (1);
 		CBaseMenu::Return();
@@ -457,6 +472,7 @@ void CJoystickMenu::RefreshValueSurfaces()
 
 	SetValueSurface (ID_INVERTLOOK, pSettings->JoyInvertY() ? IDS_YES : IDS_NO);
 	SetValueSurface (ID_SWAPSTICKS, m_bSwapSticks ? IDS_YES : IDS_NO);
+	SetValueSurface (ID_MENUQUICKSAVES, m_bMenuQuickSaves ? IDS_YES : IDS_NO);
 	for (int i = 0; i < NUM_PAD_CONTROLS; i++)
 	{
 		SetValueSurface (ID_PADFIRST + i, g_CommandArray[m_nControlSelections[i]].nStringID);
@@ -479,6 +495,7 @@ LTBOOL CJoystickMenu::LoadSurfaces()
 	aCaptions[ID_LOOKSENS] = "look sensitivity";
 	aCaptions[ID_INVERTLOOK] = "invert look";
 	aCaptions[ID_SWAPSTICKS] = "swap sticks";
+	aCaptions[ID_MENUQUICKSAVES] = "menu quick saves";
 	for (int i = 0; i < NUM_PAD_CONTROLS; i++)
 	{
 		aCaptions[ID_PADFIRST + i] = s_aPadControls[i].m_pLabel;

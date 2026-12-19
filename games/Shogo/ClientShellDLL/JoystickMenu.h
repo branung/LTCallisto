@@ -5,7 +5,7 @@
 #include "Slider.h"
 
 // Rebuilt for a game controller, which the 1998 one-stick menu could not bind
-#define NUM_PAD_CONTROLS	15
+#define NUM_PAD_CONTROLS	14
 
 class CJoystickMenu : public CBaseMenu
 {
@@ -65,6 +65,7 @@ protected:
 
 	int					m_nLookSensitivity;		// slider position, 0..10
 	LTBOOL				m_bSwapSticks;
+	LTBOOL				m_bMenuQuickSaves;		// PadMenuQuickSaves, on by default
 	int					m_nControlSelections[NUM_PAD_CONTROLS];	// g_CommandArray positions
 
 	CSlider				m_sliderLookSensitivity;

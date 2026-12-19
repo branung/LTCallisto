@@ -246,7 +246,7 @@ static int SDLScanCodeToKeyNum(SDL_Scancode sc)
         into a console variable of its own name, reset every frame.
 
     The D-pad, left stick, A, B and Start also drive the menus as key
-    presses; see input_sdl2_PadMenuKeys.
+    presses, and the bumpers and Back can; see input_sdl2_PadMenuKeys.
 */
 #define SPECIAL_PAD_FIRST	-51000		// pad object i is SPECIAL_PAD_FIRST - i
 #define PAD_AXIS_MAX		65535.0f
@@ -1651,8 +1651,14 @@ static bool input_sdl2_GetDeviceObjectName( char const* pszDeviceName, uint32 nD
     virtual-key codes, Enter (13) for A and Escape (27) for B and Start by
     default.
 
+    The bumpers are PadMenuLB and PadMenuRB, in a menu only.  Back is
+    PadMenuBack, in play and in a menu as Start is.  All three send nothing
+    unless a game sets them.
+
     A button still held when a menu closes is latched until it is let go, so
-    the A that chose "resume" does not also jump the player.
+    the A that chose "resume" does not also jump the player.  A menu press
+    sets the latch itself, because a press that closes the menu turns input
+    back on and the bindings are read later in the same frame.
 */
 static void input_sdl2_PadVKs(const char *pVar, const char *pDefault, uint32 *pOut, int nMax, int *pn)
 {
@@ -1677,7 +1683,7 @@ void input_sdl2_PadMenuKeys(bool bMenuMode, uint32 *pDowns, int nMaxDowns, int *
 	*pnDowns = 0;
 	*pnUps = 0;
 
-	enum { MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_A, MK_B, MK_START, MK_NUM };
+	enum { MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_A, MK_B, MK_START, MK_LB, MK_RB, MK_BACK, MK_NUM };
 	static bool s_bHeld[MK_NUM];
 	static uint32 s_nSent[MK_NUM][4];
 	static int s_nNumSent[MK_NUM];
@@ -1696,6 +1702,9 @@ void input_sdl2_PadMenuKeys(bool bMenuMode, uint32 *pDowns, int nMaxDowns, int *
 		bNow[MK_A]     = g_PadRaw[PAD_A]      != 0.0f;
 		bNow[MK_B]     = g_PadRaw[PAD_B]      != 0.0f;
 		bNow[MK_START] = g_PadRaw[PAD_START]  != 0.0f;
+		bNow[MK_LB]    = g_PadRaw[PAD_LB]     != 0.0f;
+		bNow[MK_RB]    = g_PadRaw[PAD_RB]     != 0.0f;
+		bNow[MK_BACK]  = g_PadRaw[PAD_BACK]   != 0.0f;
 	}
 
 	// Leaving a menu with a button still down holds it back from the game
@@ -1714,8 +1723,8 @@ void input_sdl2_PadMenuKeys(bool bMenuMode, uint32 *pDowns, int nMaxDowns, int *
 
 	for (int k = 0; k < MK_NUM; ++k)
 	{
-		// Only Start acts outside a menu
-		bool bActive = bNow[k] && (bMenuMode || k == MK_START);
+		// Only Start and Back act outside a menu
+		bool bActive = bNow[k] && (bMenuMode || k == MK_START || k == MK_BACK);
 
 		if (bActive && !s_bHeld[k])
 		{
@@ -1726,11 +1735,20 @@ void input_sdl2_PadMenuKeys(bool bMenuMode, uint32 *pDowns, int nMaxDowns, int *
 				input_sdl2_PadVKs("PadMenuA", "13", s_nSent[k], 4, &s_nNumSent[k]);
 			else if (k == MK_B)
 				input_sdl2_PadVKs("PadMenuB", "27", s_nSent[k], 4, &s_nNumSent[k]);
-			else
+			else if (k == MK_START)
 				input_sdl2_PadVKs("PadMenuStart", "27", s_nSent[k], 4, &s_nNumSent[k]);
+			else if (k == MK_LB)
+				input_sdl2_PadVKs("PadMenuLB", "", s_nSent[k], 4, &s_nNumSent[k]);
+			else if (k == MK_RB)
+				input_sdl2_PadVKs("PadMenuRB", "", s_nSent[k], 4, &s_nNumSent[k]);
+			else
+				input_sdl2_PadVKs("PadMenuBack", "", s_nSent[k], 4, &s_nNumSent[k]);
 
 			for (int n = 0; n < s_nNumSent[k] && *pnDowns < nMaxDowns; ++n)
 				pDowns[(*pnDowns)++] = s_nSent[k][n];
+			// A menu press may close the menu before the bindings are read this frame
+			if (bMenuMode && s_nNumSent[k] > 0)
+				g_bPadLatched = true;
 			s_nRepeatMS[k] = nNowMS + 400;
 			s_bHeld[k] = true;
 		}

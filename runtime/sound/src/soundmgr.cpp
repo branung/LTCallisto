@@ -1438,6 +1438,11 @@ LTRESULT CSoundMgr::Update()
         if (pSoundInstance->GetTimer() > pSoundInstance->GetDuration())
             continue;
 
+        // A sound whose time has run out needs no channel. A resume restores its timer of 0,
+        // and a channel here would play it again from the start, so UpdateTimer ends it instead.
+        if (pSoundInstance->GetTimer() == 0 && !(pSoundInstance->GetPlaySoundFlags() & PLAYSOUND_LOOP))
+            continue;
+
         // Make sure there aren't other instances of the same buffer playing at the same start time.
         if (!pSoundInstance->GetSoundBuffer()->CanPlay(*pSoundInstance))
             continue;
