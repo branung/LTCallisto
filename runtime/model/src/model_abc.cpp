@@ -6,6 +6,7 @@
 
 #include <math.h>
 #include <string.h>
+#include "era_vars.h"
 
 // D3D vertex stream flags
 #define ABC_VERTDATATYPE_POSITION   0x0001
@@ -3389,7 +3390,6 @@ static bool abcv12_WriteLTB(const ABCV12Model &m, CLTBWriter &w)
 		// m_InterpolationMS is the cross-fade when switching to this animation. LT2 reads v12's interpolation time into it,
 		// so LT2AnimTransition writes it through. Otherwise it is 0 as on the v6 path, which keeps every other game's models
 		{
-			extern int32 g_bLT2AnimTransition;
 			w.U32(g_bLT2AnimTransition ? an.nInterpolationMS : 0);
 		}
 		w.U32(an.nKeyFrames);

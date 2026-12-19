@@ -58,7 +58,7 @@ define_holder(ILTClient, ilt_client);
 
 //IClientShell game client shell object.
 #include "iclientshell.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IClientShell *i_client_shell;
 define_holder(IClientShell, i_client_shell);
 
@@ -120,7 +120,6 @@ static LTRESULT SwitchModelAnim(CClientShell *pShell,
 	// Model info updates can resync the same animation every frame, which would keep restarting it.
 	// During a hold the resync is ignored, since the server is holding too. Otherwise it only corrects the animation's time
 	{
-		extern int32 g_bLT2AnimTransition;
 		if ((g_bLT1AnimTransition || g_bLT2AnimTransition) && animIndex == trk_GetCurAnimIndex(pTracker))
 		{
 			if (pTracker->m_InterpolationMS != NOT_INTERPOLATING)
@@ -213,8 +212,6 @@ static void RemoveTaggedTrackers(ModelInstance* pInst)
 }
 
 // Reads and applies animation info out of the packet.
-extern int32 g_bLT2AnimInfoByOrder;
-extern int32 g_bLT2AnimInfoTwice;
 
 // LT2AnimInfoTwice: a new model's animation records, kept to be applied again after SpecialEffectNotify
 static CPacket_Read s_cNewAnimInfo;
@@ -273,7 +270,6 @@ static LTRESULT ReadAnimInfo(CClientShell *pShell,
 		nAnimTime = cPacket.ReadBits(aAnimLengths[nAnimSizeType]);
 		// Under LT2_5AnimShare the server sent whole milliseconds
 		{
-			extern int32 g_bLT2_5AnimShare;
 			if (!g_bLT2_5AnimShare)
 				nAnimTime *= MODELINFO_ANIMTIME_RES;
 		}

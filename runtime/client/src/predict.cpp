@@ -42,7 +42,7 @@ static ILTClient *ilt_client;
 define_holder(ILTClient, ilt_client);
 #endif //_FINAL
 
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 
 /*

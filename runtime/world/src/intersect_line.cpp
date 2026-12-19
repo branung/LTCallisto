@@ -3,9 +3,7 @@
 #include "bdefs.h"
 #include "de_world.h"
 #include "intersect_line.h"
-#include "lt1_vars.h"
-
-extern int32 g_bLT2_5IntersectLine;
+#include "era_vars.h"
 
 
 #define INTERSECT_EPSILON	0.01f

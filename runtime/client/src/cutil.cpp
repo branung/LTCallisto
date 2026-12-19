@@ -41,7 +41,7 @@ define_holder(IClientFileMgr, client_file_mgr);
 //IClientShell game client shell object.
 #include "iclientshell.h"
 #include "sysinput.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IClientShell *i_client_shell;
 define_holder(IClientShell, i_client_shell);
 

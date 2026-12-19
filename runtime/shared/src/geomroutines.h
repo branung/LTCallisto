@@ -23,6 +23,10 @@
 #include "ltbasetypes.h"
 #endif
 
+#ifndef __ERA_VARS_H__
+#include "era_vars.h"
+#endif
+
 
 
 // Defines....
@@ -93,11 +97,9 @@ void gr_FindClosestPointOnVector( LTVector *pvA, LTVector *pvB, LTVector *pvPt, 
 void gr_SetupRotationAroundVector(LTMatrix *pMat, LTVector v, float angle);
 
 // LT2_5RotationX87: Die Hard's MatMul, its products summed in Die Hard's order
-extern int32 g_bLT2_5RotationX87;
 void MatMulLT2_5(LTMatrix *pOut, const LTMatrix *pA, const LTMatrix *pB);
 
 // LT2_5LoadPrecision: Die Hard's SetupEuler and GetRotationVectors at 53 bits
-extern int32 g_bLT2_5LoadPrecision;
 void gr_EulerToRotationLT2_5Load(const LTVector &vAngles, LTRotation *pRot);
 void gr_GetRotationVectorsLT2_5Load(const LTRotation *pRot, LTVector *pRight, LTVector *pUp, LTVector *pForward);
 

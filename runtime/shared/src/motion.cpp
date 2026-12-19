@@ -3,7 +3,7 @@
 #include "de_objects.h"
 #include "de_world.h"
 #include "motion.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 #include "era/era.h"
 
 // Reimplementation of LT1's CalcMotion for a standing object
@@ -88,7 +88,6 @@ static void LT1StandingMotion(MotionInfo *pInfo, LTObject *pObj, const LTVector 
 
 	// LT2_5CalcMotionInPlace: Die Hard's v is the object's own velocity, so the clip and zeroing stay in it,
 	// and the friction branch computes the move from the velocity it has just stored
-	extern int32 g_bLT2_5CalcMotionInPlace;
 	const bool bInPlace = g_bLT2_5CalcMotionInPlace && &v == &pObj->m_Velocity;
 
 	if (bFriction && pObj->m_FrictionCoefficient > 0.0f)

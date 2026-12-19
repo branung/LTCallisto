@@ -18,11 +18,7 @@
 */
 
 #include "ltbasedefs.h"
-#include "lt1_vars.h"
-
-extern int32 g_bLT2ModelEnvMap;
-extern int32 g_bLT2SpriteBias;
-extern int32 g_bLT2AnimTransition;
+#include "era_vars.h"
 
 inline uint32 ClientFlagMask()
 {

@@ -4,9 +4,9 @@
 #include "bdefs.h"
 #include "transformmaker.h"
 #include "de_objects.h"
+#include "era_vars.h"
 
 // LT2_5NodeEval: Die Hard's slerp and matrix product, and no move hint case
-extern int32 g_bLT2_5NodeEval;
 void MatMulLT2_5(LTMatrix *pOut, const LTMatrix *pA, const LTMatrix *pB);
 void quat_SlerpLT2_5(float *pDest, const float *pQ1, const float *pQ2, float t);
 

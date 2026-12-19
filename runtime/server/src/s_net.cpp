@@ -64,7 +64,7 @@ define_holder(IWorldServerBSP, world_bsp_server);
 
 //IServerShell game server shell object.
 #include "iservershell.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IServerShell *i_server_shell;
 define_holder(IServerShell, i_server_shell);
 
@@ -421,7 +421,6 @@ void WriteAnimInfo(ModelInstance *pInst, CPacket_Write &cPacket)
 
 		// Die Hard's writer leaves out a tracker whose send word has bit 2 and stores 2 over bit 4 when it sends one.
 		// The left-out entry is written clean, which the client skips under LT2AnimInfoByOrder
-		extern int32 g_bLT2_5TrackerSend;
 		if (g_bLT2_5TrackerSend)
 		{
 			const bool bSend = (pTracker->m_nLT2_5Send & 2) == 0;
@@ -513,7 +512,6 @@ void WriteAnimInfo(ModelInstance *pInst, CPacket_Write &cPacket)
 		// Die Hard sends time * 0xffff / length and the client takes back length * share / 0xffff, both in uint32.
 		// Sent here as that value in whole milliseconds, 32 bits
 		{
-			extern int32 g_bLT2_5AnimShare;
 			if (g_bLT2_5AnimShare)
 			{
 				const uint32 nLen = pAnim ? pAnim->GetAnimTime() : 0;

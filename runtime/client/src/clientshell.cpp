@@ -64,6 +64,7 @@ define_holder(IClientShell, i_client_shell);
 
 //IWorldBlindObjectData holder
 #include "world_blind_object_data.h"
+#include "era_vars.h"
 static IWorldBlindObjectData *g_iWorldBlindObjectData = LTNULL;
 define_holder(IWorldBlindObjectData, g_iWorldBlindObjectData);
 
@@ -74,8 +75,6 @@ extern int32 g_CV_MasterPaletteMode, g_bForceRemote;
 
 // Call PreLoadWorld for a local client too (on by default)
 extern int32 g_bLocalPreLoadWorld;
-extern int32 g_bLT2LocalPreLoadServerName;
-extern char g_szLT2ServerWorldName[];
 
 CClientShell *g_pClientShell;
 
@@ -653,8 +652,6 @@ FileIDInfo *CClientShell::GetClientFileIDInfo(uint16 wFileID)
 
 }
 
-
-extern int32 g_bLT2SurfaceSprite;
 
 void WorldBsp::SetPolyTexturePointers() {
     uint32 i;

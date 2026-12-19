@@ -11,8 +11,7 @@
 #include "d3d_viewparams.h"
 #include "3d_ops.h"
 #include "de_objects.h"
-
-extern int32 g_bLT2ModelLights;
+#include "era_vars.h"
 
 namespace
 {

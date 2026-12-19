@@ -13,7 +13,7 @@
 #include "drawsky.h"
 
 #include "d3d_renderworld.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 extern void d3d_DrawPolyGrid(const ViewParams &Params, LTObject *pGrid);
 extern void d3d_DrawSprite(const ViewParams &Params, LTObject *pObj);
@@ -74,7 +74,6 @@ void d3d_DrawSkyObjects(const ViewParams& SkyParams)
 			{
 				// LT2SkyObjectAlpha: LT2 picks a sky WorldModel's blend from polygon 0's surface flags, not the object,
 				// and a transparent dome at alpha 0 leaves the frame unchanged, so it is skipped
-				extern int32 g_bLT2SkyObjectAlpha;
 				uint32 nSkyPoly0Flags = 0;
 				if (g_bLT2SkyObjectAlpha)
 				{

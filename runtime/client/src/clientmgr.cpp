@@ -129,7 +129,7 @@ static ILTDrawPrim* g_pLTDrawPrimInternal;
 define_holder_to_instance(ILTDrawPrim, g_pLTDrawPrimInternal, Internal);
 
 #include "vkdefs.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 // How many milliseconds the models animate this frame (whole ms during a demo, as LT1 did)
 static uint32 s_nAnimFrameMS = 0;
@@ -153,7 +153,6 @@ extern float g_CV_MaxFPS;
 extern int32 g_CV_ForceConsole;
 extern int32 g_CV_RenderEnable;
 extern int32 g_CV_ForceSoundDisable;
-extern int32 g_bLT2_5CommandSend;
 extern int32 g_CV_DrawDebugGeometry;
 
 #ifdef LITHTECH_ESD
@@ -548,7 +547,6 @@ LTRESULT CClientMgr::StartShell(StartGameRequest *pRequest)
 
     // A session the LT1 query found is a retail LT1 server, which Jupiter's JoinSession can't speak to.
     // It's joined as a console connect to its address would be, through CLT1Driver
-    extern int32 g_LT1Net;
     if (g_LT1Net && pRequest->m_Type == STARTGAME_CLIENT && !(pRequest->m_flags & SG_LOBBY)
         && pRequest->m_pNetSession && ((NetMgrSession*)pRequest->m_pNetSession)->m_bLT1)
     {
@@ -1500,7 +1498,6 @@ void CClientMgr::ShowDrawSurface(uint flags)
     if (r_GetRenderStruct()->m_bInitted) {
         r_GetRenderStruct()->SwapBuffers(flags);
         // Die Hard is at 24 bits from a world's first rendered frame on, and its load screen's frames leave it at 53
-        extern int32 g_nLT2_5Fpu53;
         if (!g_bLT2_5LoadScreenFrame)
             g_nLT2_5Fpu53 = 0; }
 }

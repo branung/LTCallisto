@@ -32,9 +32,8 @@
 #include "world_server_bsp.h"
 #include <vector>
 #include <algorithm>
+#include "era_vars.h"
 
-extern int32 g_bLT2AutoDeactivate;
-extern int32 g_bLT2_5DeactivateMarkOnly;
 // The world's user portals by name (s_lt1vis.cpp)
 SUserPortal *sm_LT1FindPortal(const char *pName);
 
@@ -48,7 +47,7 @@ define_holder(IWorldServerBSP, world_bsp_server);
 // Under LT2_5AutoDeactivateGlobal it is the engine variable both consoles share, as Die Hard binds it
 static bool LT25AutoDeactivateOn()
 {
-	extern int32 g_nAutoDeactivate, g_bLT2_5AutoDeactivateGlobal;
+	extern int32 g_nAutoDeactivate;
 	if (g_bLT2AutoDeactivate && g_bLT2_5AutoDeactivateGlobal)
 		return g_nAutoDeactivate != 0;
 	if (!g_bLT2AutoDeactivate || !console_state)

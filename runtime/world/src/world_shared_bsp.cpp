@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <string>
 #include <vector>
+#include "era_vars.h"
 
 //----------------------------------------------------------------------
 //
@@ -450,7 +451,6 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
     bool do_fast_light_objects = true;
 
     // LT2_5ObjectLights: a light a LightGroup names is skipped, and BrightScale carries over like the fast flag
-    extern int32 g_bLT2_5ObjectLights;
     const bool bLT25 = g_bLT2_5ObjectLights != 0;
     // LT 2.2's builder (NOLF) reads no BrightScale or ObjectBrightScale, so a converted v66/v70 world that is not LT 2.5's
     // keeps each light's color as given
@@ -738,7 +738,6 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
 				light_attcoefs.z = light_attcoefs.z * powf(light_radius, light_exp.z);
 
                 // LT2_5NoLightGrid: Die Hard makes every such light a StaticLight, fast or not
-                extern int32 g_bLT2_5NoLightGrid;
                 if (!do_fast_light_objects || g_bLT2_5NoLightGrid)
 				{               
                     //create a static light object.
@@ -798,7 +797,6 @@ void CWorldSharedBSP::InsertStaticLights(WorldTree &world_tree) {
 WorldData *IWorldSharedBSP::FindWorldModel(WorldData **&world_models, uint32 &num_world_models, const char *name) {
     // LT1WorldModelLast: LT1 fills its world model list at the head and searches it with strcmp,
     // so a name two models share, or share but for case, finds the LAST of them, with case
-    extern int32 g_bLT1WorldModelLast;
     if (g_bLT1WorldModelLast) {
         for (uint32 i = num_world_models; i-- > 0; ) {
             WorldData *world_model = world_models[i];

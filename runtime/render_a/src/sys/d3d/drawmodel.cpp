@@ -12,9 +12,7 @@
 #include "d3d_renderstatemgr.h"
 
 #include <algorithm>
-
-extern int32 g_bLT2ModelChromaKey;
-extern int32 g_bLT2_5ModelChromaKeyBlend;
+#include "era_vars.h"
 
 // ---------------------------------------------------------------- //
 // External functions.

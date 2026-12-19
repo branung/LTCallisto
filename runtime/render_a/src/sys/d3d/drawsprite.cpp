@@ -36,6 +36,7 @@ define_holder(IWorldClientBSP, world_bsp_client);
 
 //IWorldSharedBSP holder
 #include "world_shared_bsp.h"
+#include "era_vars.h"
 static IWorldSharedBSP *world_bsp_shared;
 define_holder(IWorldSharedBSP, world_bsp_shared);
 
@@ -45,8 +46,6 @@ define_holder(IWorldSharedBSP, world_bsp_shared);
 
 // Jupiter skips the bias on a FLAG_REALLYCLOSE sprite. LT2 tests the bias flag first and it wins,
 // so under LT2SpriteBias a really-close sprite is biased too.
-extern int32 g_bLT2SpriteBias;
-
 static inline bool d3d_SpriteWantsBias(const SpriteInstance *pInstance)
 {
 	if (!(pInstance->m_Flags & FLAG_SPRITEBIAS))
@@ -55,8 +54,6 @@ static inline bool d3d_SpriteWantsBias(const SpriteInstance *pInstance)
 }
 
 // LT2_5SpriteBiasNear: LT 2.5's bias is -2.0, not -20.0
-extern int32 g_bLT2_5SpriteBiasNear;
-
 static inline float d3d_SpritePositionZBias()
 {
 	return g_bLT2_5SpriteBiasNear ? -2.0f : SPRITE_POSITION_ZBIAS;

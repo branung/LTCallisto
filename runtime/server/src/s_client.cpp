@@ -49,7 +49,7 @@ define_holder(ILTServer, ilt_server);
 
 //IServerShell game server shell object.
 #include "iservershell.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IServerShell *i_server_shell;
 define_holder(IServerShell, i_server_shell);
 

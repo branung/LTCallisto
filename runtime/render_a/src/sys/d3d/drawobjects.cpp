@@ -8,6 +8,7 @@
 #include "common_draw.h"
 #include "setupmodel.h"
 #include "rendershadowlist.h"
+#include "era_vars.h"
 
 extern ModelDraw g_ModelDraw;
 
@@ -50,8 +51,6 @@ LTVector d3d_GetDims_Generic(LTObject *pObject)
 {
 	return pObject->m_Dims;
 }
-
-extern int32 g_bLT2ModelGlobalRadius;
 
 LTVector d3d_GetDims_Model(LTObject *pObject)
 {

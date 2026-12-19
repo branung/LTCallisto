@@ -9,9 +9,7 @@
 #include "de_objects.h"
 #include "motion.h"
 #include "era/era.h"
-
-extern int32 g_bLT2_5CalcMotionX87;
-extern int32 g_bLT2_5MotionStep;
+#include "era_vars.h"
 
 
 bool era_lt2_5_CalcMotion(MotionInfo *pInfo, LTObject *pObj, LTVector &dr, LTVector &v, LTVector &a,

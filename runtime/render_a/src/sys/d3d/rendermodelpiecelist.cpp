@@ -22,11 +22,7 @@ define_holder(IClientShell, i_client_shell);
 #include "rendererconsolevars.h"
 #include "renderstruct.h"		// SceneDesc, for the level's environment map
 #include <algorithm>
-#include "lt1_vars.h"
-
-extern int32 g_bLT2ModelBlend;
-extern int32 g_bLT2_5ModelBlend;
-extern int32 g_bLT2ModelEnvMap;
+#include "era_vars.h"
 
 
 
@@ -395,7 +391,6 @@ void CRenderModelPieceList::QueuePiece(ModelInstance* pInstance, ModelPiece* pPi
 	}
 
 	// LT2_5PieceMaterial: a piece with its own material, on the backup style, is lit with that material
-	extern int32 g_bLT2_5PieceMaterial;
 	Info.m_pLT2_5Material = (g_bLT2_5PieceMaterial && pPiece->m_bLT2_5Material &&
 		Info.m_pRenderStyle == g_RenderStateMgr.GetBackupRenderStyle())
 		? pPiece->m_LT2_5Material : NULL;

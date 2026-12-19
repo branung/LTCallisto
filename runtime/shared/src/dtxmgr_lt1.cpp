@@ -3,7 +3,7 @@
 #include "dtxmgr_lt1.h"
 #include "genltstream.h"
 #include "iltstream.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 // This expands a v-2 file into the v-5 image dtx_Create already consumes and hands it back through a memory stream, 
 // so everything downstream runs unchanged.

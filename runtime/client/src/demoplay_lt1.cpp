@@ -17,7 +17,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 extern int32 g_nDemoClockMS;
 extern float g_fDemoFrameTime;

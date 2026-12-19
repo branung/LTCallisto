@@ -9,7 +9,7 @@
 #include "era/lt1/lt1_bsp_filing.h"
 #include <vector>
 #include <algorithm>
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 
 // LT1's order within a node: newest filed first

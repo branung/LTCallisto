@@ -13,7 +13,7 @@
 #include "ltsysoptim.h"
 #include "moveplayer.h"
 #include "fullintersectline.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 #include "era/era.h"
 
 extern int32 g_CV_NewPlayerPhysics;	// Use the new player physics
@@ -704,7 +704,6 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 
 	// LT2_5CollideAll: Die Hard's MaybeCollide has no overlap test, so this function has its own.
 	// The client never pushes the blocker, and the mover is pushed back only through an overlap of more than 0.0001
-	extern int32 g_bLT2_5CollideAll;
 	const bool bDHBoxTest = g_bLT2_5CollideAll != 0;
 
 	// Special case if the pusher's blocking priority is greater than the object
@@ -1157,7 +1156,6 @@ inline LTBOOL MaybeCollide(MoveState *pState, LTObject *pTestObj)
 		LTVector *pMoverMin = bDestGate ? &pState->m_pObj->m_MinBox : &pState->m_vMoveMin;
 		LTVector *pMoverMax = bDestGate ? &pState->m_pObj->m_MaxBox : &pState->m_vMoveMax;
 		// LT2_5CollideAll: Die Hard collides every candidate, asking only whether either is a world model
-		extern int32 g_bLT2_5CollideAll;
 		LTBOOL bCandidate;
 		if (g_bLT2_5CollideAll)
 		{
@@ -1515,8 +1513,6 @@ static void GrowDimLT1(MoveState *pState, int32 nDim, float &fTarget)
 	pObj->SetDims(vNewDims);
 }
 
-
-extern int32 g_bLT2ObjectDims;
 
 static void GrowDim(MoveState *pState, int32 nDim, float &newDim)
 {

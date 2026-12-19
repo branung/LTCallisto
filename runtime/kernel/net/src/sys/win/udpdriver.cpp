@@ -7,6 +7,7 @@
 #include "systimer.h"
 #include "syslthread.h"
 #include "systhread.h"
+#include "era_vars.h"
 
 
 #ifdef __LINUX
@@ -2063,7 +2064,6 @@ static int FindAddrInList(sockaddr_in *pTest, CMoArray<CUDPQuery> &sessions)
 // LT1Net: the query also goes out as LithTech 1.0's, so a session list shows retail servers.
 // Its packet is full id 0, TCPSUB_QUERY, the app GUID and a ping id, and the answer full id 0, TCPSUB_RESPONSE,
 // the session name and the ping id back. Jupiter's packets begin with UNCONNECTED_DATA_TOKEN, whose first byte is never 0
-extern int32 g_LT1Net;
 #define LT1_TCPSUB_QUERY		1
 #define LT1_TCPSUB_RESPONSE		2
 

@@ -151,7 +151,7 @@ static IWorldParticleBlockerData *world_particle_blocker_data;
 define_holder(IWorldParticleBlockerData, world_particle_blocker_data);
 
 #include "iltmath.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static ILTMath *ilt_math;
 define_holder(ILTMath, ilt_math);
 

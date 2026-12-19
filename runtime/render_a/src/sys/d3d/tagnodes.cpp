@@ -26,12 +26,11 @@ define_holder(IWorldClientBSP, world_bsp_client);
 
 //IWorldSharedBSP holder
 #include "world_shared_bsp.h"
+#include "era_vars.h"
 static IWorldSharedBSP *world_bsp_shared;
 define_holder(IWorldSharedBSP, world_bsp_shared);
 
 VisibleSet g_VisibleSet;
-
-extern int32 g_bLT2_5VisOff;
 
 static inline bool d3d_ShouldProcessObject(LTObject *pObject)
 {

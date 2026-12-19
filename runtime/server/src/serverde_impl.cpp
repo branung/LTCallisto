@@ -98,7 +98,7 @@ define_holder_to_instance(ILTSoundMgr, ilt_soundmgr_server, Server);
 
 //ILTPhysics game interface
 #include "iltphysics.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static ILTPhysics *ilt_physics_server;
 define_holder_to_instance(ILTPhysics, ilt_physics_server, Server);
 
@@ -2751,7 +2751,6 @@ LTRESULT si_DoObjectRotation(HOBJECT hObj, const LTRotation *pRotation, bool bSn
 	}
 
 	// The node cache was filled at the old rotation
-	extern int32 g_bLT2_5MoveResetsNodes;
 	if (g_bLT2_5MoveResetsNodes && pObj->m_ObjectType == OT_MODEL)
 		pObj->ToModel()->ResetCachedTransformNodeStates();
 

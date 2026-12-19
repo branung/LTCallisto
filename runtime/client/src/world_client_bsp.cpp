@@ -40,8 +40,7 @@ define_holder(ICompress, compress);
 //ILTCollisionMgr holder
 #include "collision_mgr.h"
 #include "lt_collision_mgr.h"
-#include "lt1_vars.h"
-extern int32 g_bLT2CompPos16;
+#include "era_vars.h"
 static ILTCollisionMgr* client_collision_mgr;
 define_holder_to_instance(ILTCollisionMgr, client_collision_mgr, Client);
 

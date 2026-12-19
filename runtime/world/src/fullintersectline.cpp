@@ -11,7 +11,7 @@
 #include "geometry.h"
 #include "syscounter.h"
 #include "intersect_line.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 
 

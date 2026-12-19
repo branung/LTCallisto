@@ -41,7 +41,7 @@ define_holder(IWorldSharedBSP, world_bsp_shared);
 
 //IFindObj holder
 #include "findobj.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IFindObj *g_pIFindObj;
 define_holder(IFindObj, g_pIFindObj);
 
@@ -65,10 +65,6 @@ struct SStaticLightCallbackData
 	SLT2ModelLighting*		m_pLT2;				// the shader's record, or NULL (LT2ModelLights)
 	uint32					m_nLT2Max;			// LT2's cap, min(MaxModelLights, 16)
 };
-
-extern int32 g_bLT2ModelLights;
-extern int32 g_bLT2_5ModelLightLaw;
-extern int32 g_bLT2_5ModelLightSlots;
 
 // The model radius LT2's lighting reads: LT2's own VisRadius for a model read from an LT2 ABC, and the LTB's VisRadius
 // for any other model or with LT2ModelLights off. LT2 reads it unscaled for the light acceptance and the static-light

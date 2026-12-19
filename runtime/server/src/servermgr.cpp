@@ -91,7 +91,7 @@ define_holder(IServerShell, i_server_shell);
 
 //IWorldBlindObjectData holder
 #include "world_blind_object_data.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IWorldBlindObjectData *g_iWorldBlindObjectData = LTNULL;
 define_holder(IWorldBlindObjectData, g_iWorldBlindObjectData);
 
@@ -1070,8 +1070,6 @@ void CServerMgr::RemoveSounds()
 	}
 }
 
-extern int32 g_nLT2_5Fpu53;
-extern int32 g_nLT2_5InServer;
 static void sm_SyncFpu53(bool bForce);
 
 // Marks server code for LT2_5LoadPrecision
@@ -2713,7 +2711,6 @@ LTRESULT CServerMgr::DoStartWorld(const char *pWorldName, uint32 flags, uint32 n
 
 	// Where LT2 calls model_SetWorldName: the name a local client's PreLoadWorld gets under LT2LocalPreLoadServerName
 	{
-		extern char g_szLT2ServerWorldName[];
 		LTStrCpy(g_szLT2ServerWorldName, pWorldName ? pWorldName : "", _MAX_PATH);
 	}
 

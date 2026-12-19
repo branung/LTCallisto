@@ -8,9 +8,7 @@
 #include "d3d_texture.h"
 #include "common_draw.h"
 #include "renderstylelookuptables.h"
-
-extern int32 g_bLT2ModelAlphaRef;
-extern int32 g_bLT2_5ModelChromaKeyBlend;
+#include "era_vars.h"
 
 // EXTERNS
 //extern uint32 g_CurFrameCode;				// Current Frame Code (Frame Number)...

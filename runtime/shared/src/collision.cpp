@@ -22,15 +22,7 @@
 #include "world_blocker_data.h"
 #include "world_blocker_math.h"
 #include "iltphysics.h"
-#include "lt1_vars.h"
-
-// Die Hard's mover (engine_vars.cpp)
-extern int32 g_bLT2_5PolyTest;
-extern int32 g_bLT2_5StairPass;
-extern int32 g_bLT2_5PushbackStale;
-extern int32 g_bLT2TalonStairImpulse;
-extern int32 g_bLT2CylinderSide2;
-extern float g_fLT2StairGap;
+#include "era_vars.h"
 #include "era/era.h"
 
 // Diagnostic: the next N hits of the LT1 stair step
@@ -3005,8 +2997,6 @@ void CollideWithWorld
 	// to penetrate a blocker, but the collision code requires leaving the player 
 	// someplace where they might be touching a blocker.
 	// LT2_5NoWorldBlockers: Die Hard's mover has none
-	extern int32 g_bLT2_5NoWorldBlockers;
-	extern int32 g_bLT2_5CylinderOnce;
 	if (((request.m_pObject->m_Flags2 & FLAG2_PLAYERCOLLIDE) != 0) && (request.m_nRestart == 0) && !g_bLT2_5NoWorldBlockers)
 	{
 		LTVector vNewEndPos;
@@ -3040,7 +3030,6 @@ void CollideWithWorld
 		fStairHeight *= 0.5f;
 
 		// LT2_5StairBand: Die Hard's fixed band, which asks no stepper
-		extern int32 g_bLT2_5StairBand;
 		if (g_bLT2_5StairBand)
 			fStairHeight = (16.0f + 0.5f) * 0.5f;
 		
@@ -3187,7 +3176,6 @@ static bool CalculateCollisionResponse
 
 	// *pVelAdd = -N * (V * N)
 	// Die Hard sums the dot product z, y, x
-	extern int32 g_bLT2_5MoverX87;
 	if (g_bLT2_5MoverX87)
 		vDotN = (pObjectVel->z * pStopPlane->z + pObjectVel->y * pStopPlane->y) + pObjectVel->x * pStopPlane->x;
 	else

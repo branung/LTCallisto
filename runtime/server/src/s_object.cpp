@@ -44,7 +44,7 @@
 //IWorld holder
 #include "world_server_bsp.h"
 #include "de_mainworld.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IWorldServerBSP *world_bsp_server;
 define_holder(IWorldServerBSP, world_bsp_server);
 
@@ -120,7 +120,6 @@ void GetPhysicsVector (LTObject *pObj, float dt, LTVector& dr)
     }
 
     // LT 2.5 lets every non-container object change the move it is about to make
-    extern int32 g_bLT2_5SelfAffectPhysics;
     if (g_bLT2_5SelfAffectPhysics && !(pObj->m_Flags & FLAG_CONTAINER) && pObj->sd && pObj->sd->m_pObject)
         pObj->sd->m_pObject->EngineMessageFn(MID_AFFECTPHYSICS, &dr, 0.0f);
 }
@@ -142,7 +141,6 @@ void PhysicsUpdateObject(LTObject *pObj)
 
     // Reset the acceleration.
     // LT 2.5 restores it unless the step switched physics off, and clears it only before the next update
-    extern int32 g_bLT2_5KeepAcceleration;
     if (g_bLT2_5KeepAcceleration && (pObj->m_InternalFlags & IFLAG_APPLYPHYSICS))
         pObj->m_Acceleration = vAccelKept;
     else
@@ -353,7 +351,6 @@ void FullObjectUpdate(LTObject *pObj)
         if (pObj->sd->m_NextUpdate <= 0.0f)
         {
             // LT 2.5 clears the acceleration here, and only here
-            extern int32 g_bLT2_5KeepAcceleration;
             if (g_bLT2_5KeepAcceleration)
                 pObj->m_Acceleration.Init();
 
@@ -782,7 +779,6 @@ void sm_RemoveOldClientRefObjects()
 bool CanOptimizeObject(LTObject *pObj)
 {
     // Die Hard's mask keeps FLAG_GOTHRUWORLD and drops FLAG_TOUCHABLE
-    extern int32 g_bLT2_5OptimizeMask;
     if (g_bLT2_5OptimizeMask)
     {
         if (!pObj->sd->m_cSpecialEffectMsg.Empty())

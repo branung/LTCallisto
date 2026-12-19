@@ -21,6 +21,7 @@ static IServerFileMgr *server_filemgr;
 define_holder(IServerFileMgr, server_filemgr);
 
 #include "iltserver.h"
+#include "era_vars.h"
 static ILTServer *iltserver ;
 define_holder(ILTServer, iltserver );
 
@@ -243,7 +244,6 @@ LTRESULT CLTModelServer::SetCurAnimTime(HOBJECT hModel, ANIMTRACKERID TrackerID,
     CHECK_PARAMS2(pInst && pInst->GetTracker(TrackerID));
 
     // LT2TalonCurAnimTime: store the time and locate the tracker with trk_SetAtKeyFrame, which resets it and clamps to the last key
-    extern int32 g_bLT2TalonCurAnimTime;
     if (g_bLT2TalonCurAnimTime)
     {
         LTAnimTracker *pTracker = pInst->GetTracker(TrackerID);
@@ -303,7 +303,6 @@ LTRESULT CLTModelServer::SetCurAnim(HOBJECT hModel, ANIMTRACKERID TrackerID, HMO
     CHECK_PARAMS2(pInst && pInst->GetTracker(TrackerID));
 
     // LT2TalonCurAnim: answer LT_OK whether or not the animation was set, and setting the playing animation again restarts it on the client
-    extern int32 g_bLT2TalonCurAnim;
     HMODELANIM hOld = (HMODELANIM)trk_GetCurAnimIndex(pInst->GetTracker(TrackerID));
 
     dResult = ILTModel::SetCurAnim(hModel, TrackerID, hAnim);

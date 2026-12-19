@@ -3,11 +3,10 @@
 #include "bdefs.h"
 #include "ltmodule.h"
 #include "iltlt2_5client.h"
+#include "era_vars.h"
 
 // The file layer's hook, this module's copy. Server.dll compiles its own and never sets it
 extern ILTLT2_5Client::FileOpenFn g_pfnLT2_5FileOpen;
-// Set while a game draws a load-screen frame
-extern int32 g_bLT2_5LoadScreenFrame;
 
 class CLTLT2_5Client : public ILTLT2_5Client
 {

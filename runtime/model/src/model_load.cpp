@@ -16,6 +16,7 @@
 
 #include "syscounter.h"
 #include "systimer.h"
+#include "era_vars.h"
 
 #define LTB_D3D_VERSION 2;
 
@@ -929,7 +930,6 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 	file >> nPieces;
 
 	// LT2_5ModelPieces: LT 2.5 loads a model of any size. Pieces past the hide mask draw and cannot be hidden.
-	extern int32 g_bLT2_5ModelPieces;
 	if(nPieces > MAX_PIECES_PER_MODEL && !g_bLT2_5ModelPieces)
 	{
 		char szBuf[256];

@@ -12,7 +12,7 @@
 
 #include "renderstruct.h"
 #include "counter.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 // ---------------------------------------------------------------- //
 // External functions.
@@ -123,7 +123,6 @@ static void d3d_DrawTranslucentWorldModel(const ViewParams& Params, LTObject *pO
 {
 	CountAdder cTicks_WorldModel(g_pSceneDesc->m_pTicks_Render_WorldModels);
 
-	extern int32 g_bLT2WorldModelAdditive;
 	if (g_bLT2WorldModelAdditive && d3d_IsLT2AdditiveWorldModel(pObj))
 	{
 		// LT2's factors, not the FLAG2_ADDITIVE branch's SRCALPHA/ONE below
@@ -164,7 +163,6 @@ uint32 g_nLT2ChromaKeyFogColor = 0;
 
 static bool d3d_IsLT2ChromaKeyWorldModel(const LTObject *pObj)
 {
-	extern int32 g_bLT2WorldModelChromaKey;
 	return g_bLT2WorldModelChromaKey && ((pObj->m_Flags2 & FLAG2_LT2CHROMAKEY) != 0);
 }
 

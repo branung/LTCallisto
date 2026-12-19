@@ -34,6 +34,7 @@
 
 //IWorldSharedBSP holder
 #include "world_shared_bsp.h"
+#include "era_vars.h"
 static IWorldSharedBSP *world_bsp_shared;
 define_holder(IWorldSharedBSP, world_bsp_shared);
 
@@ -47,7 +48,6 @@ define_holder(IWorldSharedBSP, world_bsp_shared);
 uint32 g_WorldGeometryMemory=0;
 
 extern int32 g_DebugLevel;
-extern int32 g_bLT2_5PBlockCollide;
 
 // -------------------------------------------------------------- //
 // Helpers.

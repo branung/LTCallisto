@@ -18,6 +18,7 @@ define_holder(IWorldServerBSP, world_bsp_server);
 
 //the ILTServer game interface
 #include "iltserver.h"
+#include "era_vars.h"
 static ILTServer *ilt_server;
 define_holder(ILTServer, ilt_server);
 
@@ -26,8 +27,6 @@ define_holder(ILTServer, ilt_server);
 
 
 extern float g_DebugMaxPos;
-extern int32 g_bLT2_5AttachRotate;
-extern int32 g_bLT2_5MoveResetsNodes;
 
 // LTRotation::Equals(r, 0.00001f) in AVP2's engine: each component within the tolerance
 static bool RotationsNearlyEqual(const LTRotation &a, const LTRotation &b)

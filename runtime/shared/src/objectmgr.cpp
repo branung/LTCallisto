@@ -26,7 +26,7 @@ define_holder_to_instance(ILTModel, ilt_model_server, Server);
 
 
 #include "ilttransform.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static ILTTransform *ilt_transform;
 define_holder(ILTTransform, ilt_transform);
 
@@ -138,6 +138,7 @@ LTObject::~LTObject()
     RemoveFromWorldTree();
 }
 
+// LT2_5SetPosRadius: SetPos rebuilds the bounding radius from the dims, as Die Hard's and AVP2's do
 int32 g_bLT2_5SetPosRadius = 0;
 
 void LTObject::Init(ObjectMgr *pMgr, ObjectCreateStruct *pStruct)
@@ -226,8 +227,6 @@ void LTObject::Clear()
 void LTObject::SetupTransform(LTMatrix &mat) {
     gr_SetupTransformation(&m_Pos, &m_Rotation, &m_Scale, &mat);
 }
-
-extern int32 g_bLT2_5VisOff;
 
 bool LTObject::InsertSpecial(WorldTree *pTree) {
     // Objects which are camera-relative don't get inserted into the world tree

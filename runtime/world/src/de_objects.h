@@ -60,6 +60,10 @@ struct ObjectCreateStruct;
 #include "transformmaker.h"
 #endif
 
+#ifndef __ERA_VARS_H__
+#include "era_vars.h"
+#endif
+
 #define INVALID_OBJECTID ((unsigned short)-1)
 
 #define INVALID_SERIALIZEID 0xFFFF
@@ -123,10 +127,6 @@ struct ClientData
 
     void            *m_pUserData;       // User data..
 };
-
-
-// LT2_5SetPosRadius: SetPos rebuilds the bounding radius from the dims, as Die Hard's and AVP2's do
-extern int32 g_bLT2_5SetPosRadius;
 
 // All objects sitting in the BSP are LTObjects.
 class LTObject : public WorldTreeObj

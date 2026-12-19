@@ -29,7 +29,7 @@
 #include <vector>
 #include <deque>
 #include <stack>
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 CD3D_RenderWorld::CD3D_RenderWorld() :
 	m_pRenderBlocks(0),
@@ -162,7 +162,6 @@ bool CD3D_RenderWorld::Load(ILTStream *pStream)
 		TWorldModelMap::iterator iFindWMNameHash = m_aWorldModels.find(nNameHash);
 		// LT1WorldModelLast: a name two models share binds to the LAST of them, so that one is drawn.
 		// Only for the same name, as a hash two names share stays a conflict.
-		extern int32 g_bLT1WorldModelLast;
 		if (iFindWMNameHash != m_aWorldModels.end() && g_bLT1WorldModelLast &&
 			aWMNames[nNameHash] == sWMName)
 		{

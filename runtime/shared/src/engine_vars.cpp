@@ -7,7 +7,7 @@
 #include "ltbasetypes.h"
 #include "concommand.h"
 #include "packetdefs.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 
 
@@ -239,16 +239,11 @@ int32	g_bUpdateElapsedTime = 0;
 // LT2_5CommandSend (client, with LT1ServerCommands): the commands go to the server only when the list of commands on changes,
 // or 0.2 s after the last send, as Die Hard's client sends them
 int32	g_bLT2_5CommandSend = 0;
-// LT2_5SetPosRadius: SetPos gives an object its radius, defined beside LTObject
-extern int32 g_bLT2_5SetPosRadius;
 // LT2_5MoverX87: CalculateCollisionResponse sums V.N in Die Hard's order, z, y, x
 int32	g_bLT2_5MoverX87 = 0;
-// Die Hard's arithmetic to the last bit, each defined beside the code it switches
-extern int32 g_bLT2_5RotationX87;
-extern int32 g_bLT2_5NodeEval;
-extern int32 g_bLT2_5SlerpExe;
-extern int32 g_bLT2_5SocketMatrix;
-extern int32 g_bLT2_5LoadPrecision;
+// LT2_5SetPosRadius (SetPos gives an object its radius) is defined beside LTObject.
+// Die Hard's arithmetic to the last bit, LT2_5RotationX87, LT2_5NodeEval, LT2_5SlerpExe, LT2_5SocketMatrix
+// and LT2_5LoadPrecision, is defined beside the code each switches.
 
 // Three rules of Die Hard's mover, each set on both sides. LT2_5StairBand: the stair pass's band is a fixed
 // (16 + 0.5) * 0.5. LT2_5CylinderOnce: a FLAG2_PLAYERCOLLIDE mover gets one cylinder pass, whatever it hits.

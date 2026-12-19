@@ -2,6 +2,7 @@
 #include "bdefs.h"
 #include "ltbasedefs.h"
 #include "conparse.h"
+#include "era_vars.h"
 
 
 
@@ -223,8 +224,6 @@ static GNTResult cp_GetNextToken(const char* &pCurPos, char* &pTokenPos)
 
 
 // LT 2.5's tokenizer, transcribed from AVP2's, used under LT2_5ConParse
-extern int32 g_bLT2_5ConParse;
-
 static void cp25_AddChar(char* &pTokenPos, char *pToken, char theChar)
 {
 	*pTokenPos = theChar;

@@ -13,12 +13,7 @@
 #include <map>
 #include <string>
 #include <vector>
-
-// LT2_5ObjectLights (engine_vars.cpp), read when a v66 world is converted
-extern int32 g_bLT2_5ObjectLights;
-extern int32 g_bLT2_5NoLightGrid;
-// LT2AutoDeactivate, likewise: the VisBSP model keeps its PVS for the server's auto deactivation
-extern int32 g_bLT2AutoDeactivate;
+#include "era_vars.h"
 
 
 // A read only stream over the converted image, which it also owns.
