@@ -25,7 +25,7 @@ DmResult Dm_composeTransition(DmStyle* sty,
 	// NOTE: We only support transitions of length 1 (measure)
 
 	DmMessage msg;
-	msg.time = 0;
+	memset(&msg, 0, sizeof msg);
 
 	if (embellishment != DmEmbellishment_NONE) {
 		msg.type = DmMessage_TEMPO;
@@ -43,6 +43,8 @@ DmResult Dm_composeTransition(DmStyle* sty,
 		}
 
 		msg.type = DmMessage_STYLE;
+		msg.style.group = DmInt_GROUP_ALL;
+		msg.style.layer = 0;
 		msg.style.style = DmStyle_retain(sty);
 		rv = DmMessageList_add(&trans->messages, msg);
 		if (rv != DmResult_SUCCESS) {
@@ -51,6 +53,9 @@ DmResult Dm_composeTransition(DmStyle* sty,
 
 		msg.type = DmMessage_CHORD;
 		msg.chord = *chord;
+		msg.chord.type = DmMessage_CHORD;
+		msg.chord.time = 0;
+		msg.chord.group = DmInt_GROUP_ALL;
 		rv = DmMessageList_add(&trans->messages, msg);
 		if (rv != DmResult_SUCCESS) {
 			return rv;
@@ -59,6 +64,7 @@ DmResult Dm_composeTransition(DmStyle* sty,
 		if (embellishment == DmEmbellishment_END_AND_INTRO) {
 			// Complex "extro" plus "intro" transition
 			msg.type = DmMessage_COMMAND;
+			msg.command.group = DmInt_GROUP_ALL;
 			msg.command.command = DmCommand_END;
 			msg.command.groove_level = 1;
 			msg.command.groove_range = 0;
@@ -78,6 +84,7 @@ DmResult Dm_composeTransition(DmStyle* sty,
 		} else {
 			// Basic "extro"-style transition
 			msg.type = DmMessage_COMMAND;
+			msg.command.group = DmInt_GROUP_ALL;
 			msg.command.command = Dm_embellishmentToCommand(embellishment);
 			msg.command.groove_level = 1;
 			msg.command.groove_range = 0;

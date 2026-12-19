@@ -177,11 +177,10 @@ static void DmSynth_insertGenerators(SFGeneratorList* gens, DmDlsArticulator* ar
 			break;
 		case DmDlsArticulatorDestination_EG1_SUSTAIN_LEVEL: {
 			int32_t tenths = clamp_s32(con->scale >> 16, 0, 1000);
-			int32_t cb = 1000;
-			if (tenths > 0) {
-				cb = (int32_t) (-200.0 * log10((double) tenths / 1000.0) + 0.5);
-				cb = clamp_s32(cb, 0, 1000);
-			}
+			// Not upstream: DLS gives the sustain level in tenths of a percent of the envelope's 96 dB range,
+			// and SF2's sustainVolEnv is an attenuation in centibels. EG2 below keeps 1000 - level, because
+			// sustainModEnv is in tenths of a percent.
+			int32_t cb = (int32_t) ((1000 - tenths) * 0.96 + 0.5);
 			gen.genOper = kSustainVolEnv;
 			gen.genAmount.shortAmount = (tsf_s16) cb;
 			break;

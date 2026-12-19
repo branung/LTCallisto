@@ -10,4 +10,7 @@ DmArray_IMPLEMENT(DmResolverList, DmResolver, );
 DmArray_IMPLEMENT(DmStyleCache, DmStyle*, DmStyle_release(*itm));
 DmArray_IMPLEMENT(DmDlsCache, DmDls*, DmDls_release(*itm));
 DmArray_IMPLEMENT(DmMessageList, DmMessage, DmMessage_free(itm));
+DmArray_IMPLEMENT(DmMuteList, DmMute, );
+DmArray_IMPLEMENT(DmSequenceList, DmSequenceItem, DmMessage_free(&itm->message));
+DmArray_IMPLEMENT(DmSynthPatchArray, DmSynthPatch, );
 DmArray_IMPLEMENT(DmSynthFontArray, DmSynthFont, tsf_close(itm->syn));

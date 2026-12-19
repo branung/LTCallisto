@@ -134,6 +134,38 @@ DmResult DmLoader_getSegment(DmLoader* slf, char const* name, DmSegment** segmen
 	return DmResult_SUCCESS;
 }
 
+DmResult DmLoader_getNamedStyle(DmLoader* slf, char const* name, DmStyle** style) {
+	if (slf == NULL || name == NULL || style == NULL) {
+		return DmResult_INVALID_ARGUMENT;
+	}
+
+	size_t length = 0;
+	void* bytes = DmLoader_resolveName(slf, name, &length);
+	if (bytes == NULL) {
+		return DmResult_NOT_FOUND;
+	}
+
+	DmStyle* sty = NULL;
+	DmResult rv = DmStyle_create(&sty);
+	if (rv != DmResult_SUCCESS) {
+		Dm_free(bytes);
+		return rv;
+	}
+
+	rv = DmStyle_parse(sty, bytes, length);
+	if (rv == DmResult_SUCCESS) {
+		rv = DmStyle_download(sty, slf);
+	}
+
+	if (rv != DmResult_SUCCESS) {
+		DmStyle_release(sty);
+		return rv;
+	}
+
+	*style = sty;
+	return DmResult_SUCCESS;
+}
+
 DmResult DmLoader_getDownloadableSound(DmLoader* slf, DmReference const* ref, DmDls** snd) {
 	if (slf == NULL || ref == NULL || snd == NULL) {
 		return DmResult_INVALID_ARGUMENT;

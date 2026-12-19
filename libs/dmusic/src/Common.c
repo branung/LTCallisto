@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT-Modern-Variant
 #include "_Internal.h"
 
+#include <ctype.h>
+
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,9 +41,25 @@ int32_t clamp_s32(int32_t val, int32_t min, int32_t max) {
 	return val;
 }
 
+// Not upstream: a range is centered on the value it varies
 int32_t Dm_randRange(int32_t range) {
-	uint32_t rnd = Dm_rand() % range;
-	return range - (int32_t) (rnd / 2);
+	if (range <= 0) {
+		return 0;
+	}
+
+	return (int32_t) (Dm_rand() % (uint32_t) range) - range / 2;
+}
+
+bool Dm_equalNames(char const* a, char const* b) {
+	if (a == NULL || b == NULL) {
+		return false;
+	}
+
+	for (; *a != 0 && tolower((unsigned char) *a) == tolower((unsigned char) *b); ++a) {
+		++b;
+	}
+
+	return tolower((unsigned char) *a) == tolower((unsigned char) *b);
 }
 
 DmCommandType Dm_embellishmentToCommand(DmEmbellishmentType embellishment) {
@@ -112,8 +130,10 @@ uint32_t Dm_getMeasureLength(DmTimeSignature sig) {
 	return v;
 }
 
+// Not upstream: the tempo counts quarter notes whatever the time signature
 double Dm_getTicksPerSecond(DmTimeSignature time_signature, double beats_per_minute) {
-	uint32_t pulses_per_beat = Dm_getBeatLength(time_signature);           // unit: music-time per beat
+	(void) time_signature;
+	uint32_t pulses_per_beat = DmInt_TICKS_PER_QUARTER_NOTE;               // unit: music-time per beat
 	double beats_per_second = beats_per_minute / DmInt_SECONDS_PER_MINUTE; // unit: 1 per second
 	double pulses_per_second = pulses_per_beat * beats_per_second;         // unit: music-time per second
 	return pulses_per_second;
@@ -125,13 +145,15 @@ double Dm_getTicksPerSample(DmTimeSignature time_signature, double beats_per_min
 	return pulses_per_sample;
 }
 
-uint32_t Dm_getTimeOffset(uint32_t grid_start, int32_t time_offset, DmTimeSignature sig) {
+// Not upstream: signed, because a note pushed ahead of its grid has a negative offset.
+// The callers clamp the sum at 0, as DirectMusic does at a segment start.
+int32_t Dm_getTimeOffset(uint32_t grid_start, int32_t time_offset, DmTimeSignature sig) {
 	uint32_t beat_length = Dm_getBeatLength(sig);
 
 	uint32_t full_beat_length = (grid_start / sig.grids_per_beat) * beat_length;
 	uint32_t partial_beat_length = (grid_start % sig.grids_per_beat) * (beat_length / sig.grids_per_beat);
 
-	return (uint32_t) time_offset + full_beat_length + partial_beat_length;
+	return time_offset + (int32_t) (full_beat_length + partial_beat_length);
 }
 
 uint32_t Dm_getSampleCountForDuration(uint32_t duration,
