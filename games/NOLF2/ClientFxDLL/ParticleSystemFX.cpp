@@ -370,8 +370,12 @@ bool CParticleSystemFX::Init( ILTClient *pLTClient, FX_BASEDATA *pData, const CB
 	if( GetProps()->m_eType == PS_ePoint )
 	{
 		// Get a random point on our plane for use in point emision
-		m_vRandomPoint = (GetProps()->m_vPerp1 * GetRandom( -1.0f, 1.0f )) +
-						 (GetProps()->m_vPerp2 * GetRandom( -1.0f, 1.0f ));
+		// The m_vPerp2 draw first, as retail makes it, because the language leaves the order of a sum's operands open
+		{
+			const float fRndPerp2 = GetRandom( -1.0f, 1.0f );
+			const float fRndPerp1 = GetRandom( -1.0f, 1.0f );
+			m_vRandomPoint = (GetProps()->m_vPerp1 * fRndPerp1) + (GetProps()->m_vPerp2 * fRndPerp2);
+		}
 
 		// Normalize it
 		m_vRandomPoint.Norm();
@@ -631,8 +635,12 @@ void CParticleSystemFX::AddParticles( )
 
 			case PS_eCircle:
 				{
-					vPos =  (GetProps()->m_vPerp1 * GetRandom( -1.0f, 1.0f )) +
-							(GetProps()->m_vPerp2 * GetRandom( -1.0f, 1.0f ));
+					// The m_vPerp2 draw first, as retail makes it, because the language leaves the order of a sum's operands open
+					{
+						const float fRndPerp2 = GetRandom( -1.0f, 1.0f );
+						const float fRndPerp1 = GetRandom( -1.0f, 1.0f );
+						vPos = (GetProps()->m_vPerp1 * fRndPerp1) + (GetProps()->m_vPerp2 * fRndPerp2);
+					}
 
 					// Normalize it
 					vPos.Norm();
@@ -654,8 +662,12 @@ void CParticleSystemFX::AddParticles( )
 					float fOffset = GetProps()->m_fMaxRadius - fRandom * fRandom;
 
 					//generate a point on that circle
-					vPos =  (GetProps()->m_vPerp1 * GetRandom( -1.0f, 1.0f )) +
-							(GetProps()->m_vPerp2 * GetRandom( -1.0f, 1.0f ));
+					// The m_vPerp2 draw first, as retail makes it, because the language leaves the order of a sum's operands open
+					{
+						const float fRndPerp2 = GetRandom( -1.0f, 1.0f );
+						const float fRndPerp1 = GetRandom( -1.0f, 1.0f );
+						vPos = (GetProps()->m_vPerp1 * fRndPerp1) + (GetProps()->m_vPerp2 * fRndPerp2);
+					}
 
 					// Normalize it
 					vPos.Norm();
@@ -674,8 +686,12 @@ void CParticleSystemFX::AddParticles( )
 			case PS_eCylinder:
 				{
 					//position it on a circle
-					vPos =  (GetProps()->m_vPerp1 * GetRandom( -1.0f, 1.0f )) +
-							(GetProps()->m_vPerp2 * GetRandom( -1.0f, 1.0f ));
+					// The m_vPerp2 draw first, as retail makes it, because the language leaves the order of a sum's operands open
+					{
+						const float fRndPerp2 = GetRandom( -1.0f, 1.0f );
+						const float fRndPerp1 = GetRandom( -1.0f, 1.0f );
+						vPos = (GetProps()->m_vPerp1 * fRndPerp1) + (GetProps()->m_vPerp2 * fRndPerp2);
+					}
 
 					// Normalize it
 					vPos.Norm();
@@ -990,7 +1006,11 @@ void CParticleSystemFX::UpdateParticles( LTFLOAT tmFrame )
 					LTVector vForward = iInfo.m_Plane.m_Normal;
 
 					//create a random vector
-					LTVector vUp(GetRandom(-1.0f, 1.0f), GetRandom(-1.0f, 1.0f), GetRandom(-1.0f, 1.0f));
+					// The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+					const float fRndArg33_2 = (float)(GetRandom(-1.0f, 1.0f));
+					const float fRndArg33_1 = (float)(GetRandom(-1.0f, 1.0f));
+					const float fRndArg33_0 = (float)(GetRandom(-1.0f, 1.0f));
+					LTVector vUp(fRndArg33_0, fRndArg33_1, fRndArg33_2);
 
 					//make sure we have a magnitude
 					if(vUp.MagSqr() < 0.1f)

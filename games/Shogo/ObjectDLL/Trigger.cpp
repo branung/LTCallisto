@@ -1062,8 +1062,11 @@ void Trigger::CreateBoundingBox()
 		pServerDE->ScaleObject(m_hBoundingBox, &vScale);
 	}
 
-	pServerDE->SetObjectColor(m_hBoundingBox, GetRandom(0.5f, 1.0f), 
-							  GetRandom(0.5f, 1.0f), GetRandom(0.5f, 1.0f), 1.0f);
+	const float fRndArg53_3 = (float)(GetRandom(0.5f, 1.0f));
+	const float fRndArg53_2 = (float)(GetRandom(0.5f, 1.0f));
+	const float fRndArg53_1 = (float)(GetRandom(0.5f, 1.0f));
+	pServerDE->SetObjectColor(m_hBoundingBox, fRndArg53_1,
+							  fRndArg53_2, fRndArg53_3, 1.0f);
 }
 
 

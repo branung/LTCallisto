@@ -311,17 +311,23 @@ LTBOOL CParticleTrailSegmentFX::Update()
 
 				if (m_bIgnoreWind)
 				{
+					const float fRndArg40_2 = (float)(GetRandom(-m_vDriftOffset.z, m_vDriftOffset.z));
+					const float fRndArg40_1 = (float)(GetRandom(5.0f, 6.0f));
+					const float fRndArg40_0 = (float)(GetRandom(-m_vDriftOffset.x*2.0f, -m_vDriftOffset.x));
 					vDriftVel.Init(
-						GetRandom(-m_vDriftOffset.x*2.0f, -m_vDriftOffset.x),
-						GetRandom(5.0f, 6.0f),
-						GetRandom(-m_vDriftOffset.z, m_vDriftOffset.z));
+						fRndArg40_0,
+						fRndArg40_1,
+						fRndArg40_2);
 				}
 				else
 				{
+					const float fRndArg39_2 = (float)(g_vWorldWindVel.z + GetRandom(-m_vDriftOffset.z, m_vDriftOffset.z));
+					const float fRndArg39_1 = (float)(g_vWorldWindVel.y + GetRandom(5.0f, 6.0f));
+					const float fRndArg39_0 = (float)(g_vWorldWindVel.x + GetRandom(-m_vDriftOffset.x*2.0f, -m_vDriftOffset.x));
 					vDriftVel.Init(
-						g_vWorldWindVel.x + GetRandom(-m_vDriftOffset.x*2.0f, -m_vDriftOffset.x),
-						g_vWorldWindVel.y + GetRandom(5.0f, 6.0f),
-						g_vWorldWindVel.z + GetRandom(-m_vDriftOffset.z, m_vDriftOffset.z));
+						fRndArg39_0,
+						fRndArg39_1,
+						fRndArg39_2);
 				}
 
 				vTemp.x += GetRandom(-fOffset, fOffset);

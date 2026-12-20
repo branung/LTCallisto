@@ -145,9 +145,11 @@ LTBOOL CDebrisFX::CreateObject(ILTClient *pClientDE)
 		m_ActiveEmmitters[i] = LTTRUE;
 		m_BounceCount[i]	 = GetRandom(2, 6);
 
-		VEC_SET(vVel, GetRandom(vVelMin.x, vVelMax.x), 
-					  GetRandom(50.0f, 150.0f) + GetRandom(vVelMin.y, vVelMax.y), 
-					  GetRandom(vVelMin.z, vVelMax.z));
+		// VEC_SET's x, y, z, with y's two draws in retail's order: the right operand of the + first
+		vVel.x = (float)GetRandom(vVelMin.x, vVelMax.x);
+		const float fRndVelY = (float)GetRandom(vVelMin.y, vVelMax.y);
+		vVel.y = (float)(GetRandom(50.0f, 150.0f) + fRndVelY);
+		vVel.z = (float)GetRandom(vVelMin.z, vVelMax.z);
 
 		if (!std::isfinite(vVel.x) || !std::isfinite(vVel.y) || !std::isfinite(vVel.z))
 		{

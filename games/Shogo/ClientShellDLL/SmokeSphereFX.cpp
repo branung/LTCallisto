@@ -94,8 +94,11 @@ LTBOOL CSmokeSphereFX::Update()
 							   GetRandom(-3.0f, 3.0f));
 
 			// Put point somewhere in sphere...
-			m_pClientDE->Common()->SetupEuler( rRot, GetRandom( 0.0f, ( LTFLOAT )MATH_CIRCLE ), 
-				GetRandom( 0.0f, ( LTFLOAT )MATH_CIRCLE ), GetRandom( 0.0f, ( LTFLOAT )MATH_CIRCLE ));
+			const float fRndArg52_3 = (float)(GetRandom( 0.0f, ( LTFLOAT )MATH_CIRCLE ));
+			const float fRndArg52_2 = (float)(GetRandom( 0.0f, ( LTFLOAT )MATH_CIRCLE ));
+			const float fRndArg52_1 = (float)(GetRandom( 0.0f, ( LTFLOAT )MATH_CIRCLE ));
+			m_pClientDE->Common()->SetupEuler( rRot, fRndArg52_1,
+				fRndArg52_2, fRndArg52_3);
 			m_pClientDE->Common()->GetRotationVectors( rRot, vTemp, vTemp, vPos );
 			fRadius = GetRandom( fRadiusMin, m_fSphereRadius );
 			VEC_MULSCALAR( vPos, vPos, fRadius );

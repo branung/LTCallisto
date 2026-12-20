@@ -57,8 +57,10 @@ class CPlayerObj;
 #define SAVE_STDSTRING(variable) pMsg->WriteString((variable).c_str());
 #define LOAD_STDSTRING(variable) { (variable).resize(pMsg->PeekString(0,0) + 1); pMsg->ReadString((variable).begin(), (variable).size()); }
 #define SAVE_RANGE(variable) pMsg->Writefloat((float)variable.GetMin()); pMsg->Writefloat((float)variable.GetMax());
-#define LOAD_RANGE(variable) variable.Set(pMsg->Readfloat(), pMsg->Readfloat());
-#define LOAD_RANGE_CAST(variable, type) variable.Set((type)pMsg->Readfloat(), (type)pMsg->Readfloat());
+// LOAD_RANGE reads its two floats in VC6's right to left order, so the saved min becomes the max.
+// Each read is its own statement so every compiler keeps that order.
+#define LOAD_RANGE(variable) { const float fRangeRead1_ = pMsg->Readfloat(); const float fRangeRead2_ = pMsg->Readfloat(); variable.Set(fRangeRead2_, fRangeRead1_); }
+#define LOAD_RANGE_CAST(variable, type) { const float fRangeRead1_ = pMsg->Readfloat(); const float fRangeRead2_ = pMsg->Readfloat(); variable.Set((type)fRangeRead2_, (type)fRangeRead1_); }
 #define SAVE_TIME(variable) pMsg->Writefloat(( variable ) - g_pLTServer->GetTime( ));
 #define LOAD_TIME(variable) variable = g_pLTServer->GetTime( ) + pMsg->Readfloat( );
 #define SAVE_LITEOBJECT(variable) pMsg->Writeuint32(g_pGameServerShell->GetLiteObjectMgr()->GetSerializeID((GameBaseLite*)variable));

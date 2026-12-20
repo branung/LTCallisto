@@ -313,8 +313,12 @@ bool CSpriteSystem::Init(ILTClient *pClientDE, FX_BASEDATA *pBaseData, const CBa
 	{
 		// Get a random point on our plane for use in point emision
 
-		m_vRandomPoint = (GetProps()->m_vPerp1 * GetRandom( -1.0f, 1.0f )) +
-						 (GetProps()->m_vPerp2 * GetRandom( -1.0f, 1.0f ));
+		// The m_vPerp2 draw first, as retail makes it, because the language leaves the order of a sum's operands open
+		{
+			const float fRndPerp2 = GetRandom( -1.0f, 1.0f );
+			const float fRndPerp1 = GetRandom( -1.0f, 1.0f );
+			m_vRandomPoint = (GetProps()->m_vPerp1 * fRndPerp1) + (GetProps()->m_vPerp2 * fRndPerp2);
+		}
 
 		// Normalize it
 
@@ -491,8 +495,12 @@ void CSpriteSystem::AddSprites( )
 
 				case SS_CIRCLE:
 					{
-						vPos =  (GetProps()->m_vPerp1 * GetRandom( -1.0f, 1.0f )) +
-								(GetProps()->m_vPerp2 * GetRandom( -1.0f, 1.0f ));
+						// The m_vPerp2 draw first, as retail makes it, because the language leaves the order of a sum's operands open
+						{
+							const float fRndPerp2 = GetRandom( -1.0f, 1.0f );
+							const float fRndPerp1 = GetRandom( -1.0f, 1.0f );
+							vPos = (GetProps()->m_vPerp1 * fRndPerp1) + (GetProps()->m_vPerp2 * fRndPerp2);
+						}
 
 						// Normalize it
 						vPos.Norm();
@@ -514,8 +522,12 @@ void CSpriteSystem::AddSprites( )
 						float fOffset = GetProps()->m_fMaxRadius - fRandom * fRandom;
 
 						//generate a point on that circle
-						vPos =  (GetProps()->m_vPerp1 * GetRandom( -1.0f, 1.0f )) +
-								(GetProps()->m_vPerp2 * GetRandom( -1.0f, 1.0f ));
+						// The m_vPerp2 draw first, as retail makes it, because the language leaves the order of a sum's operands open
+						{
+							const float fRndPerp2 = GetRandom( -1.0f, 1.0f );
+							const float fRndPerp1 = GetRandom( -1.0f, 1.0f );
+							vPos = (GetProps()->m_vPerp1 * fRndPerp1) + (GetProps()->m_vPerp2 * fRndPerp2);
+						}
 
 						// Normalize it
 						vPos.Norm();
@@ -534,8 +546,12 @@ void CSpriteSystem::AddSprites( )
 				case SS_CYLINDER:
 					{
 						//position it on a circle
-						vPos =  (GetProps()->m_vPerp1 * GetRandom( -1.0f, 1.0f )) +
-								(GetProps()->m_vPerp2 * GetRandom( -1.0f, 1.0f ));
+						// The m_vPerp2 draw first, as retail makes it, because the language leaves the order of a sum's operands open
+						{
+							const float fRndPerp2 = GetRandom( -1.0f, 1.0f );
+							const float fRndPerp1 = GetRandom( -1.0f, 1.0f );
+							vPos = (GetProps()->m_vPerp1 * fRndPerp1) + (GetProps()->m_vPerp2 * fRndPerp2);
+						}
 
 						// Normalize it
 						vPos.Norm();

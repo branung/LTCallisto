@@ -304,9 +304,12 @@ void CAITarget::GetShootPosition(LTVector* pvShootPos)
 		LTFLOAT fInnaccuracy = Max( 0.f, m_fCurMovementInaccuracy );
 		if( fInnaccuracy > 0.f )
 		{
-			LTVector vShootOffset = LTVector(	GetRandom( -fInnaccuracy, fInnaccuracy ),
-												GetRandom( -fInnaccuracy * 0.5f, fInnaccuracy * 0.5f ),
-												GetRandom( -fInnaccuracy, fInnaccuracy ) );
+			const float fRndArg48_2 = (float)(GetRandom( -fInnaccuracy, fInnaccuracy ));
+			const float fRndArg48_1 = (float)(GetRandom( -fInnaccuracy * 0.5f, fInnaccuracy * 0.5f ));
+			const float fRndArg48_0 = (float)(GetRandom( -fInnaccuracy, fInnaccuracy ));
+			LTVector vShootOffset = LTVector(	fRndArg48_0,
+												fRndArg48_1,
+												fRndArg48_2);
 			vShootOffset.Normalize();
 
 			*pvShootPos += vShootOffset * 100.0f;

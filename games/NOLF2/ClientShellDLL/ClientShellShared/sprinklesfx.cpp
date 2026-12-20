@@ -376,10 +376,13 @@ LTBOOL SprinklesFX::Update()
 			pType->m_pControl->SetObjPos(pType, pFXObj, curPos);
 			pType->m_pControl->ShowObj(pFXObj);
 
+			const float fRndArg47_2 = (float)(GetRandom(-pType->m_Speed, pType->m_Speed));
+			const float fRndArg47_1 = (float)(GetRandom(-pType->m_Speed, pType->m_Speed));
+			const float fRndArg47_0 = (float)(GetRandom(-pType->m_Speed, pType->m_Speed));
 			pFXObj->m_Velocity.Init(
-				GetRandom(-pType->m_Speed, pType->m_Speed),
-				GetRandom(-pType->m_Speed, pType->m_Speed),
-				GetRandom(-pType->m_Speed, pType->m_Speed));
+				fRndArg47_0,
+				fRndArg47_1,
+				fRndArg47_2);
 
 			// Random starting angles.
 			pFXObj->m_Angles.x = GetRandom(0.0f, MATH_CIRCLE);

@@ -352,7 +352,8 @@ void CraneControl::UpdatePhysics(ContainerPhysics* pCPStruct)
 			ROT_INIT(rCrane);
 			pServerDE->SetupEuler(&rCrane, 0.0f, m_fCamYaw, 0.0f);
 			pServerDE->SetObjectRotation(m_hCrane, &rCrane);
-			pServerDE->SetObjectUserFlags(m_hBall, (DDWORD)m_fCamYaw);
+			// Through int, because a negative yaw wraps on x86 and becomes 0 on arm64
+			pServerDE->SetObjectUserFlags(m_hBall, (DDWORD)(int)m_fCamYaw);
 		}
 	}
 }

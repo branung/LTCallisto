@@ -584,7 +584,10 @@ bool CRagDoll::ApplyForces(float fNewFrameTime)
 
 	if(rand() % 10 == 0)
 	{
-		LTVector vDir = LTVector(((rand() % 10000) - 5000) / 5000.0f, ((rand() % 10000) - 5000) / 5000.0f, ((rand() % 10000) - 5000) / 5000.0f);
+		const float fRndArg45_2 = (float)(((rand() % 10000) - 5000) / 5000.0f);
+		const float fRndArg45_1 = (float)(((rand() % 10000) - 5000) / 5000.0f);
+		const float fRndArg45_0 = (float)(((rand() % 10000) - 5000) / 5000.0f);
+		LTVector vDir = LTVector(fRndArg45_0, fRndArg45_1, fRndArg45_2);
 		vDir *= 70.0f;
 
 		//m_pNodes[rand() % m_nNumNodes].m_vPosition[nPrevIndex] += vDir;

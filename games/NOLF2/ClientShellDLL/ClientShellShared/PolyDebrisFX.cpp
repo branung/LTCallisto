@@ -145,8 +145,14 @@ void CPolygonDebrisFX::CreateDebris(int i, const LTVector &vPos)
 	pls.pTexture			= m_cs.PolyDebrisFX.szTexture[0] ? m_cs.PolyDebrisFX.szTexture : LTNULL;
 	pls.vStartPos			= vPos - vLength;
 	pls.vEndPos				= vPos + vLength;
-    pls.vInnerColorStart    = LTVector(GetRandom(vMinC1.x, vMaxC1.x), GetRandom(vMinC1.y, vMaxC1.y), GetRandom(vMinC1.z, vMaxC1.z));
-    pls.vInnerColorEnd      = LTVector(GetRandom(vMinC2.x, vMaxC2.x), GetRandom(vMinC2.y, vMaxC2.y), GetRandom(vMinC2.z, vMaxC2.z));
+    const float fRndArg44_2 = (float)(GetRandom(vMinC1.z, vMaxC1.z));
+    const float fRndArg44_1 = (float)(GetRandom(vMinC1.y, vMaxC1.y));
+    const float fRndArg44_0 = (float)(GetRandom(vMinC1.x, vMaxC1.x));
+    pls.vInnerColorStart    = LTVector(fRndArg44_0, fRndArg44_1, fRndArg44_2);
+    const float fRndArg43_2 = (float)(GetRandom(vMinC2.z, vMaxC2.z));
+    const float fRndArg43_1 = (float)(GetRandom(vMinC2.y, vMaxC2.y));
+    const float fRndArg43_0 = (float)(GetRandom(vMinC2.x, vMaxC2.x));
+    pls.vInnerColorEnd      = LTVector(fRndArg43_0, fRndArg43_1, fRndArg43_2);
 	pls.vOuterColorStart	= pls.vInnerColorStart;
 	pls.vOuterColorEnd		= pls.vInnerColorEnd;
 	pls.fAlphaStart			= m_cs.PolyDebrisFX.fInitialAlpha;
@@ -294,8 +300,14 @@ void CPolygonDebrisFX::SetDebrisPos(int i, const LTVector &vPos)
         LTVector vMaxC2 = m_cs.PolyDebrisFX.vMaxColor2;
 
 		ls.vEndPos				= vPos;
-        ls.vInnerColorStart     = LTVector(GetRandom(vMinC1.x, vMaxC1.x), GetRandom(vMinC1.y, vMaxC1.y), GetRandom(vMinC1.z, vMaxC1.z));
-        ls.vInnerColorEnd       = LTVector(GetRandom(vMinC2.x, vMaxC2.x), GetRandom(vMinC2.y, vMaxC2.y), GetRandom(vMinC2.z, vMaxC2.z));
+        const float fRndArg42_2 = (float)(GetRandom(vMinC1.z, vMaxC1.z));
+        const float fRndArg42_1 = (float)(GetRandom(vMinC1.y, vMaxC1.y));
+        const float fRndArg42_0 = (float)(GetRandom(vMinC1.x, vMaxC1.x));
+        ls.vInnerColorStart     = LTVector(fRndArg42_0, fRndArg42_1, fRndArg42_2);
+        const float fRndArg41_2 = (float)(GetRandom(vMinC2.z, vMaxC2.z));
+        const float fRndArg41_1 = (float)(GetRandom(vMinC2.y, vMaxC2.y));
+        const float fRndArg41_0 = (float)(GetRandom(vMinC2.x, vMaxC2.x));
+        ls.vInnerColorEnd       = LTVector(fRndArg41_0, fRndArg41_1, fRndArg41_2);
 		ls.fAlphaStart			= m_cs.PolyDebrisFX.fInitialAlpha;
 		ls.fAlphaEnd			= m_cs.PolyDebrisFX.fFinalAlpha;
         //ls.fLifeTime            = m_fDebrisLife[i] - (g_pLTClient->GetTime() - m_fStartTime);

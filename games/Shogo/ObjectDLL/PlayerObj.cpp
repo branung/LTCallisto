@@ -1887,7 +1887,7 @@ void CPlayerObj::Respawn(HSTRING hStartPointName, DBYTE nServerLoadGameFlags)
 		hMessage = pServerDE->StartInstantSpecialEffectMessage(&vPos);
 		pServerDE->WriteToMessageByte(hMessage, SFX_ANIMELINES_ID);
 		pServerDE->WriteToMessageCompPosition(hMessage, &thePos);
-		pServerDE->WriteToMessageByte(hMessage, (DBYTE)(angles.y * 255.0f));
+		pServerDE->WriteToMessageByte(hMessage, (DBYTE)(int)(angles.y * 255.0f));
 		pServerDE->EndMessage2(hMessage, MESSAGE_NAGGLEFAST);
 	}
 

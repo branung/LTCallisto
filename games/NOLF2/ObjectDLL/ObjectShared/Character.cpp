@@ -3630,7 +3630,10 @@ void CCharacter::SpawnItem(char* pItem, LTVector & vPos, LTRotation & rRot)
 		g_pPhysicsLT->SetAcceleration(pObj->m_hObject, &vAccel);
 
         LTVector vVel;
-		vVel.Init(GetRandom(0.0f, 100.0f), GetRandom(200.0f, 400.0f), GetRandom(0.0f, 100.0f));
+		const float fRndArg49_2 = (float)(GetRandom(0.0f, 100.0f));
+		const float fRndArg49_1 = (float)(GetRandom(200.0f, 400.0f));
+		const float fRndArg49_0 = (float)(GetRandom(0.0f, 100.0f));
+		vVel.Init(fRndArg49_0, fRndArg49_1, fRndArg49_2);
 		g_pPhysicsLT->SetVelocity(pObj->m_hObject, &vVel);
 	}
 }

@@ -211,9 +211,12 @@ LTBOOL CDebrisFX::CreateObject(ILTClient *pClientDE)
         pTracker->m_bActiveEmitter = LTTRUE;
 		pTracker->m_BounceCount	= GetRandom(m_ds.nMinBounce, m_ds.nMaxBounce);
 
-		vVel.Init(GetRandom(vVelMin.x, vVelMax.x),
-				  GetRandom(vVelMin.y, vVelMax.y),
-				  GetRandom(vVelMin.z, vVelMax.z));
+		const float fRndArg36_2 = (float)(GetRandom(vVelMin.z, vVelMax.z));
+		const float fRndArg36_1 = (float)(GetRandom(vVelMin.y, vVelMax.y));
+		const float fRndArg36_0 = (float)(GetRandom(vVelMin.x, vVelMax.x));
+		vVel.Init(fRndArg36_0,
+				  fRndArg36_1,
+				  fRndArg36_2);
 
 		// Add a random offset to each debris item...
 
@@ -231,9 +234,12 @@ LTBOOL CDebrisFX::CreateObject(ILTClient *pClientDE)
 		}
 		else
 		{
-			vPos.Init(GetRandom(m_ds.vMinDOffset.x, m_ds.vMaxDOffset.x),
-					  GetRandom(m_ds.vMinDOffset.y, m_ds.vMaxDOffset.y),
-					  GetRandom(m_ds.vMinDOffset.z, m_ds.vMaxDOffset.z));
+			const float fRndArg35_2 = (float)(GetRandom(m_ds.vMinDOffset.z, m_ds.vMaxDOffset.z));
+			const float fRndArg35_1 = (float)(GetRandom(m_ds.vMinDOffset.y, m_ds.vMaxDOffset.y));
+			const float fRndArg35_0 = (float)(GetRandom(m_ds.vMinDOffset.x, m_ds.vMaxDOffset.x));
+			vPos.Init(fRndArg35_0,
+					  fRndArg35_1,
+					  fRndArg35_2);
 		}
 
 		vPos += m_ds.vPos;

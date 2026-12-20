@@ -191,7 +191,10 @@ void CLaserBeam::Update(LTVector &vBeamStartPos, const LTRotation* pRDirRot,
 
 	// Show the light beam...
 
-    LTVector vColor = LTVector(GetRandom(235.0f, 255.0f), GetRandom(35.0f, 55.0f), GetRandom(35.0f, 55.0f));;
+    const float fRndArg38_2 = (float)(GetRandom(35.0f, 55.0f));
+    const float fRndArg38_1 = (float)(GetRandom(35.0f, 55.0f));
+    const float fRndArg38_0 = (float)(GetRandom(235.0f, 255.0f));
+    LTVector vColor = LTVector(fRndArg38_0, fRndArg38_1, fRndArg38_2);;
 
     LTFLOAT fAlpha = g_cvarLaserBeamAlpha.GetFloat();
 
@@ -203,7 +206,10 @@ void CLaserBeam::Update(LTVector &vBeamStartPos, const LTRotation* pRDirRot,
 		if (dwUsrFlgs & USRFLG_CHARACTER)
 		{
 			fAlpha	= 0.95f;
-			vColor.Init(GetRandom(35.0f, 55.0f), GetRandom(235.0f, 255.0f), GetRandom(35.0f, 55.0f));;
+			const float fRndArg37_2 = (float)(GetRandom(35.0f, 55.0f));
+			const float fRndArg37_1 = (float)(GetRandom(235.0f, 255.0f));
+			const float fRndArg37_0 = (float)(GetRandom(35.0f, 55.0f));
+			vColor.Init(fRndArg37_0, fRndArg37_1, fRndArg37_2);;
 		}
 	}
 

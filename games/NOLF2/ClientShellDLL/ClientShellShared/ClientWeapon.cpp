@@ -1098,9 +1098,13 @@ WeaponState CClientWeapon::Update( bool bFire, FireType eFireType /*=FT_NORMAL_F
 
 		// Get a random offset based on the recoil.
 		LTVector vRecoil = m_pWeapon->vRecoil;
-		vFireOffset.Init( GetRandom( -vRecoil.x, vRecoil.x ),
-		                  GetRandom( -vRecoil.y, vRecoil.y ),
-		                  GetRandom( -vRecoil.z, vRecoil.z ) );
+		// The draws in VC6's order, last argument first, because Clang evaluates arguments left to right
+		const float fRndArg34_2 = (float)(GetRandom( -vRecoil.z, vRecoil.z ));
+		const float fRndArg34_1 = (float)(GetRandom( -vRecoil.y, vRecoil.y ));
+		const float fRndArg34_0 = (float)(GetRandom( -vRecoil.x, vRecoil.x ));
+		vFireOffset.Init( fRndArg34_0,
+		                  fRndArg34_1,
+		                  fRndArg34_2);
 
 		vFlashOffset = vFireOffset;
 

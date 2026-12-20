@@ -463,7 +463,10 @@ LTBOOL CWeaponFX::CreateObject(ILTClient* pClientDE)
 
 		pls.vStartPos			= m_vFirePos;
 		pls.vEndPos				= m_vPos;
-        pls.vInnerColorStart    = LTVector(GetRandom(127.0f, 255.0f), GetRandom(127.0f, 255.0f), GetRandom(127.0f, 255.0f));
+        const float fRndArg46_2 = (float)(GetRandom(127.0f, 255.0f));
+        const float fRndArg46_1 = (float)(GetRandom(127.0f, 255.0f));
+        const float fRndArg46_0 = (float)(GetRandom(127.0f, 255.0f));
+        pls.vInnerColorStart    = LTVector(fRndArg46_0, fRndArg46_1, fRndArg46_2);
 		pls.vInnerColorEnd		= pls.vInnerColorStart;
         pls.vOuterColorStart    = LTVector(0, 0, 0);
         pls.vOuterColorEnd      = LTVector(0, 0, 0);

@@ -554,11 +554,17 @@ void CDestructibleModel::CreateWorldModelDebris()
 				if (!pDebris) break;
 
 				LTVector vVel, vRotPeriods;
-				vVel.Init(GetRandom(-200.0f, 200.0f),
-					GetRandom(100.0f, 300.0f), GetRandom(-200.0f, 200.0f));
+				const float fRndArg51_2 = (float)(GetRandom(-200.0f, 200.0f));
+				const float fRndArg51_1 = (float)(GetRandom(100.0f, 300.0f));
+				const float fRndArg51_0 = (float)(GetRandom(-200.0f, 200.0f));
+				vVel.Init(fRndArg51_0,
+					fRndArg51_1, fRndArg51_2);
 
-				vRotPeriods.Init(GetRandom(-1.0f, 1.0f),
-					GetRandom(-1.0f, 1.0f), GetRandom(-1.0f, 1.0f));
+				const float fRndArg50_2 = (float)(GetRandom(-1.0f, 1.0f));
+				const float fRndArg50_1 = (float)(GetRandom(-1.0f, 1.0f));
+				const float fRndArg50_0 = (float)(GetRandom(-1.0f, 1.0f));
+				vRotPeriods.Init(fRndArg50_0,
+					fRndArg50_1, fRndArg50_2);
 
 				pDebris->Start(&vRotPeriods, &vVel);
 			}
