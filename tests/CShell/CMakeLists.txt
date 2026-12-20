@@ -29,4 +29,8 @@ set_target_properties(${PROJECT_NAME}
         PROPERTIES OUTPUT_NAME CShell)
 
 target_link_libraries(${PROJECT_NAME} ${libs})
+# It leaves the engine's interface database unresolved, which Apple's ld refuses by default
+if(APPLE)
+	target_link_options(${PROJECT_NAME} PRIVATE -Wl,-undefined,dynamic_lookup)
+endif()
 

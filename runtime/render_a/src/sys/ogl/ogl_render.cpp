@@ -1,8 +1,13 @@
 #include "bdefs.h"
 #include "ogl_render.h"
 #include "de_objects.h"
+#ifdef __APPLE__
+#define GL_SILENCE_DEPRECATION
+#include <OpenGL/gl.h>		// SDL makes the context through Apple's OpenGL
+#else
 #include <GL/gl.h>
 #include <GL/glx.h>
+#endif
 #include <vector>
 #include <array>
 

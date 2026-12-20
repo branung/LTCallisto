@@ -118,7 +118,8 @@ extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
 #  endif
 #endif
 
-#if defined(MACOS) || defined(TARGET_OS_MAC)
+/* Not upstream: not TARGET_OS_MAC on macOS, because its SDK defines it and this branch would define fdopen to NULL */
+#if defined(MACOS) || (defined(TARGET_OS_MAC) && !defined(__APPLE__))
 #  define OS_CODE  0x07
 #  ifndef Z_SOLO
 #    if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os

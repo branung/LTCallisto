@@ -115,6 +115,23 @@ static void ScanFontDir(const std::string& sDir, int nDepth)
             sFamily = sStem.substr(0, nDash);
             sStyle  = sStem.substr(nDash + 1);
         }
+        else
+        {
+            // macOS names faces with spaces, as in "Times New Roman Bold Italic.ttf".
+            // Only these trailing words are styles, so "Arial Black" stays a family of its own.
+            static const char* const kStyleWords[] = {
+                " Bold Italic", " Bold Oblique", " Bold", " Italic", " Oblique", " Regular", NULL };
+            for (const char* const* ppWord = kStyleWords; *ppWord; ++ppWord)
+            {
+                size_t nLen = strlen(*ppWord);
+                if (sStem.size() > nLen && sStem.compare(sStem.size() - nLen, nLen, *ppWord) == 0)
+                {
+                    sFamily = sStem.substr(0, sStem.size() - nLen);
+                    sStyle  = std::string(*ppWord + 1);
+                    break;
+                }
+            }
+        }
 
         FontFile ff;
         ff.m_sFamily = NormalizeFontName(sFamily.c_str());
@@ -154,6 +171,13 @@ static void ScanFontDirs()
     }
     ScanFontDir("/usr/local/share/fonts", 0);
     ScanFontDir("/usr/share/fonts", 0);
+#ifdef __APPLE__
+    // macOS ships the Windows faces the games ask for, under /System/Library/Fonts/Supplemental
+    if (pszHome)
+        ScanFontDir(std::string(pszHome) + "/Library/Fonts", 0);
+    ScanFontDir("/Library/Fonts", 0);
+    ScanFontDir("/System/Library/Fonts", 0);
+#endif
 }
 
 // Windows font names games ask for, with stand ins best first
@@ -179,7 +203,10 @@ static const FontAlias kFontAliases[] = {
 };
 
 static const char* const kFallbackFamilies[] = {
-    "dejavusans", "liberationsans", "freesans", "dejavusansmono", NULL
+    "dejavusans", "liberationsans", "freesans", "dejavusansmono",
+    // macOS has none of the above, but the Windows faces themselves
+    "arial", "helvetica",
+    NULL
 };
 
 // How well a file's style suffix matches; higher is better

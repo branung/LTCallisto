@@ -1,6 +1,29 @@
 cmake_minimum_required(VERSION 3.16)
 project(Lithtech)
 
+# macOS takes every Linux path and adds if(APPLE) only where it differs.
+#   -ffp-contract=off  Clang fuses a*b+c on arm64
+#   .so suffix         modules are loaded by their Linux names, and dlopen ignores what a Mach-O file is called
+#   libs/MacCompat     stand-ins for glibc and Linux kernel headers macOS lacks
+#   openal-soft        Homebrew's is keg only, so pkg-config cannot see it unasked
+if(APPLE)
+    add_compile_options(-ffp-contract=off)
+    # The macOS SDK marks sprintf and vsprintf deprecated, which NOLF 2's -Werror targets would make fatal
+    add_compile_options(-Wno-error=deprecated-declarations)
+    # NOLF 2's client includes "vkdefs.h" beside its own VKDefs.h, and both define every key with the same value
+    add_compile_options(-Wno-error=nonportable-include-path)
+    set(CMAKE_SHARED_LIBRARY_SUFFIX ".so")
+    include_directories(AFTER SYSTEM "${CMAKE_SOURCE_DIR}/libs/MacCompat/include")
+    find_program(LT_BREW brew)
+    if(LT_BREW)
+        execute_process(COMMAND ${LT_BREW} --prefix openal-soft
+            OUTPUT_VARIABLE LT_OPENAL_PREFIX OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        if(LT_OPENAL_PREFIX AND EXISTS "${LT_OPENAL_PREFIX}/lib/pkgconfig/openal.pc")
+            set(ENV{PKG_CONFIG_PATH} "${LT_OPENAL_PREFIX}/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
+        endif()
+    endif()
+endif()
+
 if(NOT WIN32)
   find_package(PkgConfig)
   pkg_check_modules(DXVK dxvk-d3d9)
@@ -54,6 +77,10 @@ endif()
 if (ENABLE_OPENAL AND NOT WIN32)
 	pkg_check_modules(OPENAL REQUIRED openal)
 	pkg_check_modules(MPG123 REQUIRED libmpg123)
+	# pkg-config names the libraries bare, and Homebrew's folders are not on Apple ld's search path
+	if(APPLE)
+		link_directories(${OPENAL_LIBRARY_DIRS} ${MPG123_LIBRARY_DIRS})
+	endif()
 endif()
 
 if(ENABLE_D3D)
@@ -576,3 +603,82 @@ else()
         add_dependencies(LTCallisto_Package ${tar_deps})
     endif()
 endif(WIN32)
+
+# macOS: the GNU ld options the targets pass, rewritten once for every target, because Apple's ld refuses
+# --no-undefined, --whole-archive and --exclude-libs and reads $ORIGIN literally.
+#   -Wl,--no-undefined, -Wl,--allow-shlib-undefined   dropped, because they are ld64's default behavior
+#   -Wl,--whole-archive X -Wl,--no-whole-archive      -Wl,-force_load,X
+#   -Wl,--exclude-libs,...                            dropped, because a dylib exports only what it defines
+#   $ORIGIN in an RPATH                               @loader_path
+function(lt_apple_translate_link_options dir)
+    get_property(targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(t IN LISTS targets)
+        get_target_property(type ${t} TYPE)
+        if(type STREQUAL "INTERFACE_LIBRARY")
+            continue()
+        endif()
+        get_target_property(opts ${t} LINK_OPTIONS)
+        if(opts)
+            set(out "")
+            set(whole FALSE)
+            foreach(o IN LISTS opts)
+                if(o STREQUAL "-Wl,--no-undefined" OR o STREQUAL "-Wl,--allow-shlib-undefined"
+                   OR o MATCHES "^-Wl,--exclude-libs")
+                    continue()
+                elseif(o STREQUAL "-Wl,--whole-archive")
+                    set(whole TRUE)
+                elseif(o STREQUAL "-Wl,--no-whole-archive")
+                    set(whole FALSE)
+                elseif(whole)
+                    list(APPEND out "-Wl,-force_load,${o}")
+                else()
+                    list(APPEND out "${o}")
+                endif()
+            endforeach()
+            set_property(TARGET ${t} PROPERTY LINK_OPTIONS "${out}")
+        endif()
+        # The same options inside target_link_libraries.
+        # A whole archive library stays a dependency and is force loaded by its file.
+        get_target_property(libs ${t} LINK_LIBRARIES)
+        if(libs)
+            set(out "")
+            set(whole FALSE)
+            foreach(l IN LISTS libs)
+                if(l STREQUAL "-Wl,--no-undefined" OR l STREQUAL "-Wl,--allow-shlib-undefined")
+                    continue()
+                elseif(l STREQUAL "-Wl,--whole-archive")
+                    set(whole TRUE)
+                elseif(l STREQUAL "-Wl,--no-whole-archive")
+                    set(whole FALSE)
+                else()
+                    if(whole AND TARGET ${l})
+                        set_property(TARGET ${t} APPEND PROPERTY LINK_OPTIONS "-Wl,-force_load,$<TARGET_FILE:${l}>")
+                    endif()
+                    list(APPEND out "${l}")
+                endif()
+            endforeach()
+            set_property(TARGET ${t} PROPERTY LINK_LIBRARIES "${out}")
+        endif()
+        foreach(prop INSTALL_RPATH BUILD_RPATH)
+            get_target_property(rp ${t} ${prop})
+            if(rp)
+                string(REPLACE "$ORIGIN" "@loader_path" rp "${rp}")
+                set_property(TARGET ${t} PROPERTY ${prop} "${rp}")
+            endif()
+        endforeach()
+    endforeach()
+    get_property(subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
+    foreach(d IN LISTS subdirs)
+        lt_apple_translate_link_options("${d}")
+    endforeach()
+endfunction()
+if(APPLE)
+    lt_apple_translate_link_options("${CMAKE_SOURCE_DIR}")
+    # The Nightmare Levels build Blood II's source folders a second time, which the walk above never reaches.
+    # They are named here by their build folders instead.
+    foreach(sub ClientRes ObjectDLL ClientShellDLL)
+        if(TARGET BLOOD2NM_${sub})
+            lt_apple_translate_link_options("${CMAKE_BINARY_DIR}/Blood2NM/${sub}")
+        endif()
+    endforeach()
+endif()

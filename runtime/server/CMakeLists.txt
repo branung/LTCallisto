@@ -206,6 +206,10 @@ target_link_libraries(${PROJECT_NAME}
 	LIB_Random
 	LIB_StdLith
 	LIB_LTMem)
+# It resolves client and renderer symbols against the engine executable at load time, which Apple's ld refuses by default
+if(APPLE)
+	target_link_options(${PROJECT_NAME} PRIVATE -Wl,-undefined,dynamic_lookup)
+endif()
 
 if(WIN32)
 	target_link_libraries(${PROJECT_NAME}

@@ -12,12 +12,18 @@
 
 #include <iostream>
 #include <dlfcn.h>
-#include <linux/stddef.h>
+#include <stddef.h>
 #include "syslibraryloader.h"
 
 HLTMODULE LTLibraryLoader::OpenLibrary(const char* pSoName)
 {
+#ifdef __APPLE__
+	// macOS opens a library RTLD_GLOBAL by default, and dyld then merges a static inside an inline function across modules.
+	// Unloading the object module would destroy the client's copy, so each module keeps its own, as on Windows and Linux.
+	HLTMODULE handle = ::dlopen(pSoName, RTLD_NOW | RTLD_LOCAL);
+#else
 	HLTMODULE handle = ::dlopen(pSoName, RTLD_NOW);
+#endif
 	
 	if (handle == nullptr)
 	{

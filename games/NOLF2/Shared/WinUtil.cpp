@@ -2,6 +2,10 @@
 #include <stdio.h>
 #include "WinUtil.h"
 #include <sys/stat.h>
+#ifdef __APPLE__
+// macOS's stat is already 64 bit, and it has no stat64
+#define stat64 stat
+#endif
 #ifndef __LINUX
 #include <time.h>
 #include <direct.h>

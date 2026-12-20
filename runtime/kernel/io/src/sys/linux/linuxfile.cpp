@@ -28,6 +28,13 @@ extern int32 g_CV_ShowFileAccess;
 
 // ILTLT2_5Client::SetFileOpenNotify's function: every open below reports its file's size to it when set
 #include "iltlt2_5client.h"
+
+// macOS's dirent and stat are already 64 bit, and it has none of glibc's *64 names
+#ifdef __APPLE__
+#define dirent64  dirent
+#define readdir64 readdir
+#define stat64    stat
+#endif
 ILTLT2_5Client::FileOpenFn g_pfnLT2_5FileOpen = LTNULL;
 
 CRezItm* g_pDeFileLastRezItm;
@@ -571,7 +578,11 @@ struct UnixTreeSearch
 		memset(&st, 0, sizeof(st));
 		stat64(filePath, &st);
 		pInfo->m_Size = st.st_size;
+#ifdef __APPLE__
+		pInfo->m_Date = st.st_ctimespec.tv_sec;
+#else
 		pInfo->m_Date = st.st_ctim.tv_sec;
+#endif
 	};
 
 	~UnixTreeSearch()

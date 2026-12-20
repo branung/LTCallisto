@@ -409,9 +409,14 @@ if(ENABLE_OPENGL)
 	../render_a/src/sys/ogl/ltpixelshadermgr.cpp
 	../render_a/src/sys/ogl/rendererframestats.cpp
 	${exec_src})
-	set(libs ${libs}
-		GL
-		)
+	if(APPLE)
+		# The stub's context comes from SDL through Apple's OpenGL, which Homebrew's libGL would not share
+		set(libs ${libs} "-framework OpenGL")
+	else()
+		set(libs ${libs}
+			GL
+			)
+	endif()
 endif(ENABLE_OPENGL)
 
 if(ENABLE_VULKAN)
