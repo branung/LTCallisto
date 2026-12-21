@@ -26,7 +26,7 @@ typedef struct
 
 struct PGCREATESTRUCT : public SFXCREATESTRUCT
 {
-	PGCREATESTRUCT::PGCREATESTRUCT();
+	PGCREATESTRUCT();
 
 	DVector vDims;
 	DVector vColor1;

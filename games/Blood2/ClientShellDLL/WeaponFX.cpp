@@ -913,7 +913,7 @@ char* CWeaponFX::GetMarkSprite(SurfaceType eSurfType)
 
 		case SURFTYPE_STONE:
 		default:
-			pMark = GetRandom(0,1) ? "sprites/blthole3.spr" : "sprites/blthole4.spr";
+			pMark = GetRandom(0,1) ? (char*)"sprites/blthole3.spr" : (char*)"sprites/blthole4.spr";
 			break;
 	}
 

@@ -20,7 +20,7 @@
 
 struct OBJECTPARTICLEFXCS : public SFXCREATESTRUCT
 {
-	OBJECTPARTICLEFXCS::OBJECTPARTICLEFXCS();
+	OBJECTPARTICLEFXCS();
 
 	HLOCALOBJ	hObj;
 	DVector		vOffset;
@@ -168,7 +168,7 @@ class CObjectParticleFX : public CBaseParticleSystemFX
 
 struct OBJECTFXCS : public SFXCREATESTRUCT
 {
-	OBJECTFXCS::OBJECTFXCS();
+	OBJECTFXCS();
 
 	HOBJECT		hObj;
 	DVector		vOffset;

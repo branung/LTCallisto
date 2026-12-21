@@ -100,7 +100,7 @@
 
 struct StatTab
 {
-	StatTab::StatTab();
+	StatTab();
 
 	HSURFACE	hTab;			// The composite surface for the tab
 	HSURFACE	hBorder;		// The border graphic to use for the tab

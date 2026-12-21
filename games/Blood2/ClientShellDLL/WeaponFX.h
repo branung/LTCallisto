@@ -23,7 +23,7 @@
 
 struct WFXCREATESTRUCT : public SFXCREATESTRUCT
 {
-	WFXCREATESTRUCT::WFXCREATESTRUCT();
+	WFXCREATESTRUCT();
 
 	// The location information for the effects
 	DVector		vSourcePos;
@@ -136,7 +136,7 @@ class CWeaponFX : public CSpecialFX
 		void SetupSmoke(DBYTE nWeaponType, SurfaceType eSurfType, SMCREATESTRUCT* pSM);
 		void CreateLightFX(DVector* pvPos, DVector* pvColor);
 
-		char* CWeaponFX::GetImpactSound(DBYTE nWeaponType, DBYTE nAmmoType, SurfaceType eSurfType);
+		char* GetImpactSound(DBYTE nWeaponType, DBYTE nAmmoType, SurfaceType eSurfType);
 };
 
 //*******************************************************************************//

@@ -139,7 +139,7 @@
 // SCRIPTCMD struct -> CScriptList nodes...
 struct SCRIPTCMD
 {
-	SCRIPTCMD::SCRIPTCMD();
+	SCRIPTCMD();
     
     DFLOAT  fStartTime;
 	int		command;

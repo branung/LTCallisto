@@ -1410,7 +1410,7 @@ void CWeapon::CreateHandModel()
 
 	DVector vPos;
 	DRotation rRot;
-	char* szNode = m_bLeftHand ? "l_gun" : "r_gun";
+	char* szNode = m_bLeftHand ? (char*)"l_gun" : (char*)"r_gun";
 
 	pServerDE->GetObjectPos(m_hOwner, &vPos);
 

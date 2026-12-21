@@ -17,7 +17,7 @@ class CClientSplashSFX : public CClientSFX
 {
 	public :
 
-	void CClientSplashSFX::Setup(DVector *vPos, DVector *vDir, DFLOAT fRadius, DFLOAT fPosRadius, DFLOAT fHeight,
+	void Setup(DVector *vPos, DVector *vDir, DFLOAT fRadius, DFLOAT fPosRadius, DFLOAT fHeight,
 								 DFLOAT fDensity, DFLOAT fSpread, DVector *vColor1, DVector *vColor2, DVector *vRippleScale,
 								 DBOOL bRipple, DFLOAT fSprayTime, DFLOAT fDuration, DFLOAT fGravity, char *pFile);
 

@@ -19,7 +19,7 @@
 
 struct IKCHAINCS : public SFXCREATESTRUCT
 {
-	IKCHAINCS::IKCHAINCS();
+	IKCHAINCS();
 
 	DBYTE		byNumLinks;
 	DFLOAT		fScale;

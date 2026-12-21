@@ -21,7 +21,7 @@
 
 struct SURFFRAGCREATESTRUCT : public SFXCREATESTRUCT
 {
-	SURFFRAGCREATESTRUCT::SURFFRAGCREATESTRUCT();
+	SURFFRAGCREATESTRUCT();
 
 	DVector		vNormal;		// Normal of the wall where impact occured
 	DFLOAT		fOffset;		// Offset from the wall

@@ -8296,7 +8296,7 @@ void Abort(char* sErrorMsg, DDWORD dwCode)
 
 	if (dwCode != 0)
 	{
-		sprintf(sText, "%s (%lu)", sErrorMsg, dwCode);
+		sprintf(sText, "%s (%lu)", sErrorMsg, (unsigned long)dwCode);	// DDWORD is 32 bits, and %lu reads 64 on arm64
 	}
 	else
 	{

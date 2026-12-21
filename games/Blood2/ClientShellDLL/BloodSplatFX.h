@@ -17,7 +17,7 @@
 
 struct BSCREATESTRUCT : public SFXCREATESTRUCT
 {
-	BSCREATESTRUCT::BSCREATESTRUCT();
+	BSCREATESTRUCT();
 
 	DVector		m_Pos;
 	DRotation	m_Rotation;

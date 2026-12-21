@@ -853,7 +853,7 @@ void CMenuJoystickAxisTurn::SaveToConsole(CClientDE *pClientDE)
 // Constructor
 CMenuJoystickAxisLook::CMenuJoystickAxisLook()
 {
-	CMenuJoystickAxisBase::CMenuJoystickAxisBase();
+	// The base constructor has already run
 
 	// Members
 	m_bFixedPosition=DTRUE;
@@ -992,7 +992,7 @@ void CMenuJoystickAxisLook::SaveToConsole(CClientDE *pClientDE)
 // Contructor
 CMenuJoystickAxisMove::CMenuJoystickAxisMove()
 {
-	CMenuJoystickAxisBase::CMenuJoystickAxisBase();
+	// The base constructor has already run
 }
 
 // Load from the console

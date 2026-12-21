@@ -15,7 +15,7 @@
 
 struct SMOKECREATESTRUCT : public SFXCREATESTRUCT
 {
-	SMOKECREATESTRUCT::SMOKECREATESTRUCT();
+	SMOKECREATESTRUCT();
 
 	DVector		vNormal;		// Normal of the wall where impact occured
 	DFLOAT		fOffset;		// Offset from the wall

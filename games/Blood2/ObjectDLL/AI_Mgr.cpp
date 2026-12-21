@@ -3964,7 +3964,8 @@ DBOOL AI_Mgr::CreateGibs(DVector vDir, int nNumGibs, int nType, DFLOAT fDamage)
 
 
 //	pGib->Setup(&m_MoveObj.GetPos(), &vDir, &vDims, (SURFTYPE_FLESH/10) | SIZE_SMALL | TRAIL_BLOOD, fScale, nNumGibs);
-	SetupClientGibFX(&m_MoveObj.GetPos(), &vDir, &vDims, (SURFTYPE_FLESH/10) | SIZE_SMALL | TRAIL_BLOOD, fScale, nNumGibs);
+	DVector vGibPos = m_MoveObj.GetPos();	// A temporary's address, which Clang refuses
+	SetupClientGibFX(&vGibPos, &vDir, &vDims, (SURFTYPE_FLESH/10) | SIZE_SMALL | TRAIL_BLOOD, fScale, nNumGibs);
 
 	// Create body parts
 
@@ -5675,7 +5676,8 @@ void AI_Mgr::MC_FacePos(DVector vPos)
 	DRotation rRot;
 	ROT_COPY(rRot, m_MoveObj.GetRotation());
 
-	m_pServerDE->RotateAroundAxis(&rRot, &m_MoveObj.GetUpVector(), -(fAmount2 - fAmount));
+	DVector vUp = m_MoveObj.GetUpVector();	// A temporary's address, which Clang refuses
+	m_pServerDE->RotateAroundAxis(&rRot, &vUp, -(fAmount2 - fAmount));
 	m_pServerDE->SetObjectRotation(m_hObject, &rRot);
 
 	Metacmd++;

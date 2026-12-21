@@ -112,7 +112,7 @@ enum WeaponState {
 
 typedef struct WeaponFXExtras
 {
-	WeaponFXExtras::WeaponFXExtras();
+	WeaponFXExtras();
 
 	DBYTE		nAmmo;
 	DBYTE		nSurface;

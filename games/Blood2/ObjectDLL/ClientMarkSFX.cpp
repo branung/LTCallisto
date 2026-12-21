@@ -117,7 +117,7 @@ char* CClientMarkSFX::GetMarkSprite(DBYTE nWeaponType, DBYTE nAmmoType, SurfaceT
 			break;
 
 		case SURFTYPE_GLASS:
-			pMark = g_pServerDE->IntRandom(0,1) ? "sprites/glshole1.spr" : "sprites/glshole2.spr";
+			pMark = g_pServerDE->IntRandom(0,1) ? (char*)"sprites/glshole1.spr" : (char*)"sprites/glshole2.spr";
 			break;
 
 		case SURFTYPE_METAL:
@@ -135,7 +135,7 @@ char* CClientMarkSFX::GetMarkSprite(DBYTE nWeaponType, DBYTE nAmmoType, SurfaceT
 
 		case SURFTYPE_STONE:
 		default:
-			pMark = g_pServerDE->IntRandom(0,1) ? "sprites/blthole3.spr" : "sprites/blthole4.spr";
+			pMark = g_pServerDE->IntRandom(0,1) ? (char*)"sprites/blthole3.spr" : (char*)"sprites/blthole4.spr";
 			break;
 	}
 

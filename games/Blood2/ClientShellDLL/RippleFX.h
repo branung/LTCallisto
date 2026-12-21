@@ -15,7 +15,7 @@
 
 struct RIPPLECREATESTRUCT : public SFXCREATESTRUCT
 {
-	RIPPLECREATESTRUCT::RIPPLECREATESTRUCT();
+	RIPPLECREATESTRUCT();
 
 	DVector		vNormal;		// Normal of the wall where impact occured
 	DFLOAT		fOffset;		// Offset from the wall

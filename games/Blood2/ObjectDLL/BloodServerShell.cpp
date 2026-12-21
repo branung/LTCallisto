@@ -1598,7 +1598,7 @@ DBOOL CBloodServerShell::UpdateSessionName()
 		if (pPlayer)
 		{
 			HSTRING hstrName = pPlayer->GetPlayerName();
-			char* pName = hstrName ? g_pServerDE->GetStringData(hstrName) : "";
+			char* pName = (char*)(hstrName ? g_pServerDE->GetStringData(hstrName) : "");
 
 			count++;
 			char sBase[32];
@@ -1694,7 +1694,7 @@ DBOOL CBloodServerShell::UpdateBlood2Server()
 		if (pPlayer)
 		{
 			HSTRING hstrName = pPlayer->GetPlayerName();
-			char* pName = hstrName ? g_pServerDE->GetStringData(hstrName) : "";
+			char* pName = (char*)(hstrName ? g_pServerDE->GetStringData(hstrName) : "");
 
 			count++;
 			char sBase[32];

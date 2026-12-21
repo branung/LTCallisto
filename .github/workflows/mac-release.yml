@@ -57,6 +57,8 @@ jobs:
       run: '[ -f ~/.local/dxvk-native-3.1.1/lib/pkgconfig/dxvk-d3d9.pc ] || bash tools/mac/build_dxvk.sh'
 
     - name: Engine, games and launcher
+      env:
+        LT_MAKE_FLAGS: -k   # every error in one run, not only the first
       run: |
         LTCALLISTO_STAMP="$STAMP" bash tools/mac/build.sh \
           -DBUILD_BLOOD2_OBJECTDLL=ON -DBUILD_BLOOD2_CLIENTSHELL=ON -DBUILD_BLOOD2_ADDON=ON
@@ -71,7 +73,19 @@ jobs:
         if [ -n "$STAMP" ] && [ "$zip" != "build/OUT/LTCallisto-macos-arm64_v$STAMP.zip" ]; then
           echo "made $zip, not the stamp $STAMP"; exit 1
         fi
-        python3 tools/build_release_mac.py checkzip "$zip"
+        python3 - "$zip" <<'EOF'
+        import stat, sys, zipfile
+        with zipfile.ZipFile(sys.argv[1]) as z:
+            entries = {i.filename: i for i in z.infolist()}
+        for leaf in ("LTCallisto", "Lithtech"):
+            i = entries.get("LTCallisto.app/Contents/MacOS/" + leaf)
+            if not i or i.create_system != 3 or not (i.external_attr >> 16) & 0o100:
+                sys.exit("Contents/MacOS/%s is not stored as a Unix program" % leaf)
+        links = [n for n, i in entries.items() if i.create_system == 3 and stat.S_ISLNK(i.external_attr >> 16)]
+        if links:
+            sys.exit("the zip holds links: %s" % ", ".join(links))
+        print("the updater can install %s" % sys.argv[1])
+        EOF
 
     - name: Upload the packages
       uses: actions/upload-artifact@v4
