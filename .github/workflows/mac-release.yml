@@ -1,0 +1,96 @@
+# Builds LTCallisto for macOS: the app, its disk image, and the zip the launcher's updater installs.
+# tools/build_release.bat starts it with the stamp the Windows and Linux packages share, then signs the zip.
+# A push to mac-ci builds it too, stamped with the time
+name: macOS release
+run-name: macOS release ${{ inputs.stamp || github.sha }}
+
+on:
+  push:
+    branches: [ mac-ci ]
+  workflow_dispatch:
+    inputs:
+      stamp:
+        description: Build stamp, such as 2026.1220.120000. Empty uses the time
+        required: false
+        default: ''
+      commit:
+        description: Commit to build. Empty builds the branch
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    # The app's Vulkan driver, KosmicKrisp, needs Metal 4, so Homebrew builds it on macOS 26 only
+    runs-on: macos-26
+    timeout-minutes: 150
+    env:
+      STAMP: ${{ inputs.stamp }}
+    steps:
+    - name: Check the stamp
+      if: env.STAMP != ''
+      run: '[[ "$STAMP" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a build stamp: $STAMP"; exit 1; }'
+
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.commit || github.sha }}
+        submodules: true
+
+    - name: Homebrew packages
+      run: brew install cmake ninja pkg-config meson glslang sdl2 sdl3 openal-soft mpg123 mesa vulkan-loader
+
+    - name: Check for KosmicKrisp
+      run: |
+        sw_vers
+        icd="$(brew --prefix mesa)/share/vulkan/icd.d/kosmickrisp_mesa_icd.aarch64.json"
+        [ -f "$icd" ] || { echo "Homebrew's mesa has no KosmicKrisp: $icd"; exit 1; }
+
+    - name: DXVK cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.local/dxvk-native-3.1.1
+        key: dxvk-3.1.1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/mac/build_dxvk.sh', 'tools/mac/dxvk/mac.patch.py') }}
+
+    - name: DXVK 3.1.1
+      run: '[ -f ~/.local/dxvk-native-3.1.1/lib/pkgconfig/dxvk-d3d9.pc ] || bash tools/mac/build_dxvk.sh'
+
+    - name: Engine, games and launcher
+      run: |
+        LTCALLISTO_STAMP="$STAMP" bash tools/mac/build.sh \
+          -DBUILD_BLOOD2_OBJECTDLL=ON -DBUILD_BLOOD2_CLIENTSHELL=ON -DBUILD_BLOOD2_ADDON=ON
+
+    - name: App, disk image and zip
+      run: make -C build LTCallisto_DMG
+
+    # The updater keeps a program executable only when the zip records a Unix mode, and refuses links
+    - name: Check the zip
+      run: |
+        zip=$(ls build/OUT/LTCallisto-macos-arm64_v*.zip)
+        if [ -n "$STAMP" ] && [ "$zip" != "build/OUT/LTCallisto-macos-arm64_v$STAMP.zip" ]; then
+          echo "made $zip, not the stamp $STAMP"; exit 1
+        fi
+        python3 tools/build_release_mac.py checkzip "$zip"
+
+    - name: Upload the packages
+      uses: actions/upload-artifact@v4
+      with:
+        name: LTCallisto-macos-arm64
+        path: |
+          build/OUT/LTCallisto-macos-arm64_v*.zip
+          build/OUT/LTCallisto-macos-arm64_v*.dmg
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 7
+
+    - name: Logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: logs
+        path: |
+          build/configure.log
+          build/build.log
+        if-no-files-found: ignore
+        retention-days: 7

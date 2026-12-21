@@ -6,3 +6,4 @@ codeblocks
 .cache
 
 tools/build_release.bat
+tools/build_release_mac.py
