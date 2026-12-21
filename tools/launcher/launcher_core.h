@@ -107,6 +107,15 @@ extern const char *kGamesFolder;
 // Only the games whose folders are there, and Shogo when none are
 std::vector<GameProfile> CombinedProfiles(const std::string &sExeDir);
 
+// The same, with the engine in sExeDir and the game folders in sGamesDir, for a self-contained Mac app
+std::vector<GameProfile> CombinedProfiles(const std::string &sExeDir, const std::string &sGamesDir);
+
+// A self-contained Mac app holds each game's modules in sModulesRoot/<game>, which nothing writes to.
+// Each game runs from sStateRoot/<game>, made here with a link to each module, remade on every start so it follows the app.
+// It also gets a copy of each default .cfg or .ini it has none of, and its own Custom folder.
+// False with sError when a folder can't be made
+bool PrepareStateFolders(const std::string &sModulesRoot, const std::string &sStateRoot, std::string &sError);
+
 // The per-game launchers: Lithtech.exe and the game both in the launcher's own folder
 GameProfile ShogoProfile(const std::string &sExeDir);
 GameProfile Blood2Profile(const std::string &sExeDir);

@@ -11,8 +11,10 @@
 #undef None
 #endif
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -30,6 +32,7 @@
 #include <windows.h>
 #include <shobjidl.h>
 #else
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -523,6 +526,42 @@ std::string ShellQuote(const std::string &s)
     return out + "'";
 }
 
+#ifdef __APPLE__
+// AppleScript's own folder chooser, through osascript.
+// sStart goes into an AppleScript string, so its backslashes and quotes are escaped before the script is quoted for the shell.
+bool PickFolder(SDL_Window *, const std::string &sStart, std::string &sOut, std::string &sError)
+{
+    std::string sScript = "POSIX path of (choose folder with prompt \"Choose the game data folder\"";
+    struct stat st;
+    if (!sStart.empty() && stat(sStart.c_str(), &st) == 0 && S_ISDIR(st.st_mode))
+    {
+        std::string sQuoted;
+        for (char c : sStart)
+        {
+            if (c == '\\' || c == '"') sQuoted += '\\';
+            sQuoted += c;
+        }
+        sScript += " default location (POSIX file \"" + sQuoted + "\")";
+    }
+    sScript += ")";
+
+    FILE *pPipe = popen(("osascript -e " + ShellQuote(sScript) + " 2>/dev/null").c_str(), "r");
+    if (!pPipe) { sError = "Could not ask for a folder"; return false; }
+    std::string sLine;
+    char buf[512];
+    while (fgets(buf, sizeof(buf), pPipe)) sLine += buf;
+    const int nStatus = pclose(pPipe);
+    while (!sLine.empty() && (sLine.back() == '\n' || sLine.back() == '\r')) sLine.pop_back();
+    if (sLine.size() > 1 && sLine.back() == '/') sLine.pop_back(); // A POSIX path ends a folder with '/'
+
+    if (WIFEXITED(nStatus) && WEXITSTATUS(nStatus) == 0 && !sLine.empty())
+    {
+        sOut = sLine;
+        return true;
+    }
+    return false; // Cancelled
+}
+#else
 // zenity, or kdialog when it isn't installed
 bool PickFolder(SDL_Window *, const std::string &sStart, std::string &sOut, std::string &sError)
 {
@@ -552,6 +591,7 @@ bool PickFolder(SDL_Window *, const std::string &sStart, std::string &sOut, std:
     sError = "Install zenity or kdialog to choose a folder";
     return false;
 }
+#endif // __APPLE__
 #endif
 
 // A started process, kept to ask later whether it's still running
@@ -597,6 +637,13 @@ bool Spawn(const std::vector<std::string> &args, const std::string &sCwd,
     }
     if (pProcess) *pProcess = pid;
     return true;
+}
+
+// Collects the games this launcher started that have quit, so none stays behind as a zombie.
+// PickFolder's popen and pclose run inside one pass of the event loop, so its child is never taken here.
+void ReapGames()
+{
+    while (waitpid(-1, 0, WNOHANG) > 0) {}
 }
 #endif
 
@@ -655,6 +702,7 @@ struct App
 
 #ifdef LTLAUNCH_UPDATES
     std::string sExeDir;
+    std::string sUpdateDir; // What an update replaces: the launcher's folder, or the app bundle on macOS
     std::unique_ptr<ltlaunch::Updater> pUpdater; // Null when updates are off
     ltlaunch::Updater::View update; // Taken on each Draw
     Rect rUpdateLink; // Laid out on each Draw, empty when not shown
@@ -1030,7 +1078,12 @@ struct App
         if (!pUpdater->Install()) return; // The release notes say why
 
         std::string sError;
+#ifdef __APPLE__
+        // A new instance, because this one is still running
+        if (Spawn({ "/usr/bin/open", "-n", sUpdateDir }, sExeDir, sError)) bQuit = true;
+#else
         if (Spawn({ ltlaunch::JoinPath(sExeDir, ltlaunch::kLauncherFile) }, sExeDir, sError)) bQuit = true;
+#endif
         else sUpdateMessage = "Updated! Start LTCallisto again to use the new version.";
     }
 
@@ -1890,14 +1943,77 @@ int LauncherMain()
 
     // Lithtech.exe and the game directory are found from where the launcher runs
     char *pBasePath = SDL_GetBasePath();
-    const std::string sExeDir = pBasePath ? pBasePath : ".";
+    std::string sExeDir = pBasePath ? pBasePath : ".";
     if (pBasePath) SDL_free(pBasePath);
+    std::string sEngineDir = sExeDir, sGamesDir = ltlaunch::JoinPath(sExeDir, ltlaunch::kGamesFolder);
+    std::string sStateDir = sExeDir; // Where the launcher's own launcher.ini is
+    std::string sUpdateDir = sExeDir, sUpdateWork = sExeDir;
+    [[maybe_unused]] bool bCanUpdate = true;
+#ifdef __APPLE__
+    // Only a self-contained app updates, because a release holds nothing else
+    bCanUpdate = false;
+    // On macOS the launcher is LTCallisto.app, and SDL answers the bundle's Contents/Resources.
+    // A self-contained app holds the engine in Contents/MacOS and the games' modules in Contents/Resources/Games.
+    // Nothing may write inside it, so each game runs from a folder of its own in ~/Library/Application Support/LTCallisto.
+    // Otherwise the app sits beside Lithtech and Games in the build's output folder.
+    const std::string kInBundle = ".app/Contents/Resources/";
+    std::string sBundleModules;
+    if (sExeDir.size() > kInBundle.size() &&
+        sExeDir.compare(sExeDir.size() - kInBundle.size(), kInBundle.size(), kInBundle) == 0)
+    {
+        const std::string sResources = sExeDir;
+        if (ltlaunch::DirExists(ltlaunch::JoinPath(sResources, ltlaunch::kGamesFolder)))
+        {
+            const char *pHome = getenv("HOME");
+            sBundleModules = ltlaunch::JoinPath(sResources, ltlaunch::kGamesFolder);
+            sEngineDir = sResources.substr(0, sResources.size() - strlen("Resources/")) + "MacOS/";
+            sStateDir = std::string(pHome ? pHome : "") + "/Library/Application Support/LTCallisto/";
+            sGamesDir = sStateDir;
+            std::string sError;
+            if (!pHome || !ltlaunch::PrepareStateFolders(sBundleModules, sStateDir, sError))
+            {
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kLauncherName,
+                                         pHome ? sError.c_str() : "HOME is not set", nullptr);
+                SDL_Quit();
+                return 1;
+            }
+
+            // The engine's only Vulkan driver is the one in the bundle, whose manifest names its library relative to itself
+            const std::string sIcd = sResources + "vulkan/icd.d/kosmickrisp_mesa_icd.json";
+            if (ltlaunch::FileExists(sIcd))
+            {
+                setenv("VK_DRIVER_FILES", sIcd.c_str(), 1);
+                setenv("VK_ICD_FILENAMES", sIcd.c_str(), 1); // The older loaders' name for it
+            }
+
+            // An update replaces the bundle, and downloads beside the games' folders
+            sUpdateDir = sResources.substr(0, sResources.size() - strlen("Contents/Resources/"));
+            sUpdateWork = sStateDir;
+            bCanUpdate = true;
+        }
+        else
+        {
+            sExeDir.erase(sExeDir.size() - kInBundle.size());   // .../LTCallisto
+            sExeDir.erase(sExeDir.find_last_of('/') + 1);        // .../ (the bundle's folder)
+            sEngineDir = sStateDir = sExeDir;
+            sGamesDir = ltlaunch::JoinPath(sExeDir, ltlaunch::kGamesFolder);
+        }
+    }
+#endif
 
     App app;
     int iStart = 0;
 #ifdef LTLAUNCH_COMBINED
-    app.games = ltlaunch::CombinedProfiles(sExeDir);
-    app.sSelectedPath = ltlaunch::JoinPath(sExeDir, "launcher.ini");
+    app.games = ltlaunch::CombinedProfiles(sEngineDir, sGamesDir);
+#ifdef __APPLE__
+    // A state folder outlives the app, so only the games this app has modules for are listed
+    if (!sBundleModules.empty())
+        app.games.erase(std::remove_if(app.games.begin(), app.games.end(),
+                                       [&](const ltlaunch::GameProfile &g) {
+                                           return !ltlaunch::DirExists(ltlaunch::JoinPath(sBundleModules, g.m_sKey));
+                                       }), app.games.end());
+#endif
+    app.sSelectedPath = ltlaunch::JoinPath(sStateDir, "launcher.ini");
     const std::string sSelected = ltlaunch::LoadSelectedGame(app.sSelectedPath);
     for (size_t i = 0; i < app.games.size(); ++i)
         if (app.games[i].m_sKey == sSelected) iStart = (int)i;
@@ -1942,7 +2058,8 @@ int LauncherMain()
     SDL_Cursor *pHand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
     SDL_Cursor *pArrow = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
     app.sExeDir = sExeDir;
-    if (ltlaunch::GetIniValue(app.sSelectedPath, "updates") != "0" && !ltlaunch::InBuildTree(sExeDir) &&
+    app.sUpdateDir = sUpdateDir;
+    if (bCanUpdate && ltlaunch::GetIniValue(app.sSelectedPath, "updates") != "0" && !ltlaunch::InBuildTree(sExeDir) &&
         nUpdateEvent != (Uint32)-1)
     {
         std::string sBuild = ltlaunch::GetIniValue(app.sSelectedPath, "updatebuild");
@@ -1953,7 +2070,8 @@ int LauncherMain()
             ev.type = nUpdateEvent;
             SDL_PushEvent(&ev);
         };
-        app.pUpdater.reset(new ltlaunch::Updater(LTCALLISTO_UPDATE_REPO, LTCALLISTO_UPDATE_KEY, sExeDir, sBuild, wake));
+        app.pUpdater.reset(new ltlaunch::Updater(LTCALLISTO_UPDATE_REPO, LTCALLISTO_UPDATE_KEY, sUpdateDir, sBuild, wake,
+                                                 sUpdateWork));
         app.pUpdater->StartCheck();
     }
 #endif
@@ -1982,6 +2100,9 @@ int LauncherMain()
         else
 #endif
         if (!SDL_WaitEvent(&e)) break;
+#ifndef _WIN32
+        ReapGames();
+#endif
         do
         {
             if (e.type == SDL_QUIT)

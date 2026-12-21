@@ -36,8 +36,9 @@ std::string TagIn(const std::string &sName)
 } // namespace
 
 Updater::Updater(const std::string &sRepo, const std::string &sKeyHex, const std::string &sInstallDir,
-                 const std::string &sCurrentBuild, const std::function<void()> &wake)
-    : m_sRepo(sRepo), m_sKey(sKeyHex), m_sInstallDir(sInstallDir), m_sCurrent(sCurrentBuild), m_Wake(wake)
+                 const std::string &sCurrentBuild, const std::function<void()> &wake, const std::string &sWorkDir)
+    : m_sRepo(sRepo), m_sKey(sKeyHex), m_sInstallDir(sInstallDir), m_sCurrent(sCurrentBuild),
+      m_sWorkDir(sWorkDir.empty() ? sInstallDir : sWorkDir), m_Wake(wake)
 {
     SetHttpUserAgent(std::string("LTCallisto-Launcher/") + sCurrentBuild);
 }
@@ -95,7 +96,7 @@ void Updater::Set(State eState, const std::string &sError)
 
 std::string Updater::UpdateDir() const
 {
-    return JoinPath(m_sInstallDir, kUpdateFolder);
+    return JoinPath(m_sWorkDir, kUpdateFolder);
 }
 
 std::string Updater::StageDir(const ReleaseInfo &rel) const
@@ -125,8 +126,12 @@ void Updater::CleanUpdateFolder()
 void Updater::Check()
 {
     // What a finished update left. The launcher that installed it may still be closing
+#ifdef __APPLE__
+    RemoveOldBundle(m_sInstallDir);
+#else
     for (int i = 0; i < 10 && !m_bCancel && RemoveOldFiles(m_sInstallDir) > 0; ++i)
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
+#endif
     CleanUpdateFolder();
 
     // A recent answer is reused, otherwise GitHub is asked again
@@ -290,7 +295,13 @@ bool Updater::Install()
     }
 
     std::string sError;
-    if (!ApplyUpdate(StageDir(rel), files, m_sInstallDir, sError))
+#ifdef __APPLE__
+    // The app is replaced whole, because a file changed inside it would break its signature
+    const bool bOk = ApplyBundleUpdate(StageDir(rel), m_sInstallDir, sError);
+#else
+    const bool bOk = ApplyUpdate(StageDir(rel), files, m_sInstallDir, sError);
+#endif
+    if (!bOk)
     {
         Set(State::Failed, sError);
         return false;

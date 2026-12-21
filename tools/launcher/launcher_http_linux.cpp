@@ -1,4 +1,4 @@
-// The updater's network calls on Linux: libcurl, and xdg-open for the browser.
+// The updater's network calls on Linux and macOS: libcurl, and xdg-open or open for the browser.
 // libcurl is loaded when first needed rather than linked, so the launcher starts on any distribution,
 // and only the update check is off where libcurl is missing. Linking it would also tie the launcher
 // to the build machine's libcurl flavor, whose versioned symbols other distributions don't have
@@ -37,9 +37,14 @@ const Curl *LoadCurl()
     static Curl curl;
     static std::once_flag once;
     std::call_once(once, []() {
-        // The usual name, then Debian's and Ubuntu's GnuTLS build
         void *h = nullptr;
+#ifdef __APPLE__
+        // The one macOS ships
+        for (const char *pName : { "/usr/lib/libcurl.4.dylib", "libcurl.4.dylib" })
+#else
+        // The usual name, then Debian's and Ubuntu's GnuTLS build
         for (const char *pName : { "libcurl.so.4", "libcurl-gnutls.so.4", "libcurl.so" })
+#endif
             if ((h = dlopen(pName, RTLD_NOW | RTLD_LOCAL)) != nullptr) break;
         if (!h) return;
         curl.easy_init = (decltype(curl.easy_init))dlsym(h, "curl_easy_init");
@@ -182,7 +187,11 @@ bool OpenInBrowser(const std::string &sUrl)
     {
         if (fork() == 0)
         {
+#ifdef __APPLE__
+            execlp("open", "open", sUrl.c_str(), (char *)nullptr);
+#else
             execlp("xdg-open", "xdg-open", sUrl.c_str(), (char *)nullptr);
+#endif
             _exit(127);
         }
         _exit(0);

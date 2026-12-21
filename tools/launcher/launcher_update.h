@@ -9,9 +9,9 @@ namespace ltlaunch {
 
 // This build's release package: the architecture in its name, the archive it comes in,
 // and the launcher's file name inside it
-extern const char *kReleaseArch;     // win64, win32 or linux64
-extern const char *kReleaseArchive;  // .zip on Windows, .tar.gz on Linux, which keeps the programs executable
-extern const char *kLauncherFile;    // LTCallisto.exe or LTCallisto
+extern const char *kReleaseArch;     // win64, win32, linux64 or macos-arm64
+extern const char *kReleaseArchive;  // .zip on Windows and macOS, .tar.gz on Linux, which keeps the programs executable
+extern const char *kLauncherFile;    // LTCallisto.exe, LTCallisto, or Contents/MacOS/LTCallisto inside the Mac app
 
 // The newest release on GitHub, and the package in it for this build's architecture
 struct ReleaseInfo
@@ -60,7 +60,9 @@ std::vector<NoteLine> ReleaseNotes(const std::string &sBody);
 std::string ToAscii(const std::string &s);
 
 // Unpacks a zip into sDestDir, dropping the folder every entry sits in when there is one.
-// Checks each file's CRC. Refuses names that would land outside sDestDir.
+// Checks each file's CRC. Refuses names that would land outside sDestDir, and links.
+// Off Windows a file made on Unix keeps its permissions, and only its owner can write it.
+// macOS's resource fork files (__MACOSX, ._name) are skipped.
 // The files written are listed in files, relative to sDestDir with forward slashes
 bool ExtractZip(const std::string &sZip, const std::string &sDestDir, std::vector<std::string> &files,
                 std::string &sError);
@@ -85,6 +87,13 @@ bool ApplyUpdate(const std::string &sStageDir, const std::vector<std::string> &f
 
 // Deletes the .old files a finished update left, skipping any still in use. Returns how many remain
 int RemoveOldFiles(const std::string &sInstallDir);
+
+// Replaces a Mac app bundle whole with the unpacked one in sStageDir, so its signature stays sealed.
+// The old app is moved aside, then deleted once the new one is in place, and put back when a step fails
+bool ApplyBundleUpdate(const std::string &sStageDir, const std::string &sBundle, std::string &sError);
+
+// Deletes an old app a bundle update could not delete
+void RemoveOldBundle(const std::string &sBundle);
 
 // Whether a folder or one of its parents holds CMakeCache.txt, as a build's output folder does
 bool InBuildTree(const std::string &sDir);

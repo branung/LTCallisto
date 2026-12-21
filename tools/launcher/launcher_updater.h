@@ -28,9 +28,12 @@ public:
     };
 
     // sRepo is owner/name on GitHub. sCurrentBuild is this build's stamp.
-    // sKeyHex is the public key releases are signed with; a package it doesn't verify is never installed
+    // sKeyHex is the public key releases are signed with; a package it doesn't verify is never installed.
+    // sInstallDir is the launcher's folder, or the app bundle on macOS.
+    // sWorkDir holds the Update folder, and is sInstallDir when empty.
     Updater(const std::string &sRepo, const std::string &sKeyHex, const std::string &sInstallDir,
-            const std::string &sCurrentBuild, const std::function<void()> &wake);
+            const std::string &sCurrentBuild, const std::function<void()> &wake,
+            const std::string &sWorkDir = std::string());
     ~Updater();
 
     void StartCheck();
@@ -54,7 +57,7 @@ private:
     std::string StageDir(const ReleaseInfo &rel) const;
     std::string FilesList(const ReleaseInfo &rel) const;
 
-    const std::string m_sRepo, m_sKey, m_sInstallDir, m_sCurrent;
+    const std::string m_sRepo, m_sKey, m_sInstallDir, m_sCurrent, m_sWorkDir;
     const std::function<void()> m_Wake;
 
     mutable std::mutex m_Lock;

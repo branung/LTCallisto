@@ -44,8 +44,12 @@ GameProfile ShogoProfile(const std::string &sExeDir)
 
 std::vector<GameProfile> CombinedProfiles(const std::string &sExeDir)
 {
+    return CombinedProfiles(sExeDir, JoinPath(sExeDir, kGamesFolder));
+}
+
+std::vector<GameProfile> CombinedProfiles(const std::string &sExeDir, const std::string &sGames)
+{
     const std::vector<GameProfile> all = { ShogoProfile(sExeDir), Blood2Profile(sExeDir), DieHardProfile(sExeDir), NOLF2Profile(sExeDir) };
-    const std::string sGames = JoinPath(sExeDir, kGamesFolder);
     std::vector<GameProfile> out;
     for (GameProfile game : all)
     {
@@ -162,6 +166,50 @@ bool HasAddOn(const GameProfile &game)
     const char *pShell = "libCShell.so";
 #endif
     return !game.m_AddOn.m_sDir.empty() && FileExists(JoinPath(AddOnDir(game), pShell));
+}
+
+bool PrepareStateFolders(const std::string &sModulesRoot, const std::string &sStateRoot, std::string &sError)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    for (const fs::directory_entry &game : fs::directory_iterator(sModulesRoot, ec))
+    {
+        if (!game.is_directory(ec)) continue;
+        const fs::path state = fs::path(sStateRoot) / game.path().filename();
+        fs::create_directories(state, ec);
+        if (!fs::is_directory(state, ec))
+        {
+            sError = "Could not make " + state.string();
+            return false;
+        }
+
+        // Links whose module the app no longer has, or that name where the app used to be
+        for (const fs::directory_entry &own : fs::directory_iterator(state, ec))
+            if (own.is_symlink(ec) && !fs::exists(own.path(), ec)) fs::remove(own.path(), ec);
+
+        for (const fs::directory_entry &item : fs::directory_iterator(game.path(), ec))
+        {
+            const fs::path name = item.path().filename();
+            const fs::path dest = state / name;
+            if (item.is_directory(ec) && name == kCustomFolder)
+            {
+                fs::create_directories(dest, ec);
+                continue;
+            }
+            const std::string ext = name.extension().string();
+            if (item.is_regular_file(ec) && (ext == ".cfg" || ext == ".ini"))
+            {
+                // A default, copied once, because the player's own copy is the one the game reads and saves
+                if (!fs::exists(fs::symlink_status(dest, ec))) fs::copy_file(item.path(), dest, ec);
+                continue;
+            }
+            const fs::file_status st = fs::symlink_status(dest, ec);
+            if (fs::is_symlink(st)) fs::remove(dest, ec);
+            else if (fs::exists(st)) continue; // A file the player put there is kept
+            fs::create_symlink(item.path(), dest, ec);
+        }
+    }
+    return true;
 }
 
 std::string ReadTextFile(const std::string &sPath)

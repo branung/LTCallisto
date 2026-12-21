@@ -561,8 +561,9 @@ if(WIN32)
 else()
     # A fresh LTCallisto-linux64_v<year>.<month><day>.<time>.tar.gz beside OUT on every build, 
     # of OUT's engine, launcher and game modules, with the DXVK library the engine looks for beside itself.
-    # SDL2, OpenAL, mpg123 and a Vulkan driver come from the player's system
-    if(TARGET LTCallisto)
+    # SDL2, OpenAL, mpg123 and a Vulkan driver come from the player's system.
+    # macOS makes its disk image instead, with LTCallisto_DMG.
+    if(TARGET LTCallisto AND NOT APPLE)
         set(tar_top "$<TARGET_FILE:LTCallisto>")
         set(tar_deps LTCallisto)
         if(TARGET EXE_Lithtech)
@@ -603,6 +604,25 @@ else()
         add_dependencies(LTCallisto_Package ${tar_deps})
     endif()
 endif(WIN32)
+
+# macOS: a self-contained LTCallisto.app and LTCallisto-macos-arm64_v<stamp>.dmg and .zip in OUT, made by tools/launcher/bundle_mac.sh.
+# Built only on request: cmake --build . --target LTCallisto_DMG. The app is signed ad hoc, not notarized.
+if(APPLE AND TARGET LTCallisto AND TARGET EXE_Lithtech)
+    set(dmg_deps LTCallisto EXE_Lithtech)
+    foreach(t lt_stage_Shogo lt_stage_Blood2 lt_stage_Blood2NM lt_stage_NOLF2 lt_stage_NOLF2_Game)
+        if(TARGET ${t})
+            list(APPEND dmg_deps ${t})
+        endif()
+    endforeach()
+    add_custom_target(LTCallisto_DMG
+        COMMAND bash "${CMAKE_SOURCE_DIR}/tools/launcher/bundle_mac.sh"
+            "${CMAKE_BINARY_DIR}/OUT" "${CMAKE_SOURCE_DIR}" "${LT_LAUNCHER_STAMP_TXT}"
+            # The games LTCallisto_Package ships
+            Shogo Blood2 Blood2NM NOLF2
+        COMMENT "Making LTCallisto.app and its .dmg"
+        VERBATIM)
+    add_dependencies(LTCallisto_DMG ${dmg_deps})
+endif()
 
 # macOS: the GNU ld options the targets pass, rewritten once for every target, because Apple's ld refuses
 # --no-undefined, --whole-archive and --exclude-libs and reads $ORIGIN literally.
