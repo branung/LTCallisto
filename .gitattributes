@@ -1,3 +1,4 @@
 libs/libsmacker/** -text
 libs/ffmpeg/** -text
 tools/linux/*.sh text eol=lf
+tools/mac/*.sh text eol=lf
