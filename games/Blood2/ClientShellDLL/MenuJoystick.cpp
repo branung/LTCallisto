@@ -23,6 +23,9 @@ CMenuJoystick::CMenuJoystick()
 
 	m_pUsePovHat=NULL;
 
+	m_bMenuQuickSaves=DTRUE;
+	m_pMenuQuickSaves=NULL;
+
 	m_pAxisTurn=new CMenuJoystickAxisTurn;
 	m_pAxisLook=new CMenuJoystickAxisLook;	
 	m_pAxisStrafe=new CMenuJoystickAxisStrafe;
@@ -127,6 +130,8 @@ void CMenuJoystick::BuildAxisMenus()
 	m_pAxisStrafe->Build(m_pClientDE, this);
 
 	m_pUsePovHat = AddOnOffOption(IDS_MENU_JOYSTICK_HATONOFF, m_pMainMenus->GetSmallFont(), 100, &m_bUsePovHat);
+
+	m_pMenuQuickSaves = AddOnOffOption(IDS_MENU_JOYSTICK_MENUQUICKSAVES, m_pMainMenus->GetSmallFont(), 100, &m_bMenuQuickSaves);
 }
 
 // Update the enable/disabled status of the controls
@@ -139,6 +144,7 @@ void CMenuJoystick::UpdateEnable()
 	m_pAxisStrafe->UpdateEnable(m_bUseJoystick);
 	m_pAxisStrafe->UpdateEnable(m_bUseJoystick);
 	if (m_pUsePovHat != NULL) m_pUsePovHat->Enable(m_bUseJoystick);
+	if (m_pMenuQuickSaves != NULL) m_pMenuQuickSaves->Enable(m_bUseJoystick);
 }
 
 
@@ -179,6 +185,10 @@ void CMenuJoystick::OnFocus(DBOOL bFocus)
 			else m_bUsePovHat = DFALSE;
 		}
 
+		// The pause menu's bumpers, on unless turned off
+		hVar = m_pClientDE->GetConsoleVar("PadMenuQuickSaves");
+		m_bMenuQuickSaves = (hVar == NULL || m_pClientDE->GetVarValueFloat(hVar) != 0.0f);
+
 		// Load the menu options from the console	
 		m_pAxisTurn->LoadFromConsole(m_pClientDE);
 		m_pAxisMove->LoadFromConsole(m_pClientDE);
@@ -213,6 +223,9 @@ void CMenuJoystick::OnFocus(DBOOL bFocus)
 			sprintf(strConsole, "+UsePovHat %f", (float)nVal);
 			m_pClientDE->RunConsoleString(strConsole);
 		}
+
+		// Read by CBloodClientShell::PadMenuQuickSavesShown
+		m_pClientDE->RunConsoleString(m_bMenuQuickSaves ? "+PadMenuQuickSaves 1" : "+PadMenuQuickSaves 0");
 
 		// write out the POV binding
 		if (sDeviceName != NULL)

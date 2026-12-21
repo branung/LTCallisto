@@ -112,6 +112,12 @@ class CMainMenus
 		DBOOL		HandleKeyDown(int key, int rep);
 		DBOOL		HandleKeyUp(int key);
 
+		// True while the main menu itself is up, with no message box over it
+		DBOOL		IsMainMenuOpen()		{ return m_pCurrentMenu == &m_mainMenu && !m_bInMessageBox; }
+
+		// Says that there is no quick save to load
+		void		ShowNoQuickSave();
+
 		// Mouse messages, passed to the current menu like keys. The message box has no mouse support
 		void		OnMouseMove(int x, int y);
 		DBOOL		OnLButtonDown(int x, int y);
@@ -192,8 +198,11 @@ protected:
 		// Blits the working surface to the screen cropping it if necessary
 		void		BlitWorkingSurface(HSURFACE hScreen);
 
-		// Draws the version string to the lower left hand corner of the surface
-		void		DrawVersionString(HSURFACE hSurf);
+		// Draws the version string in the lower left hand corner of the menu page
+		void		DrawVersionString(HSURFACE hPage);
+
+		// Draws the pad's quick load and quick save prompts above the version string
+		void		DrawPadPrompts(HSURFACE hPage);
 
 		// Handle the tracking of any devices
 		void		CheckTrackingDevices();

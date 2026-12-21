@@ -59,6 +59,13 @@
 #define GS_WAITING				9		// Waiting for a key press
 #define GS_MPCHANGINGLEVELS		10		// Changing levels in a multiplayer game
 
+// The game controller's Start, bumpers and Back, as the engine hands them to OnKeyDown.
+// Windows leaves 0x88 to 0x8F unassigned and no keyboard key maps to them.
+#define VK_PAD_START			0x88
+#define VK_PAD_LB				0x89
+#define VK_PAD_RB				0x8A
+#define VK_PAD_BACK				0x8B
+
 #define CLIENTWEAPONSLOTS		18	// 10 standard slots, plus inventory weapons
 #define CLIENTITEMSLOTS			6
 #define CLIENTSPELLSLOTS		6
@@ -219,6 +226,12 @@ class CBloodClientShell : public CClientShellDE
 		DBOOL			IsUseJoystick()							{ return m_bUseJoystick; }
 		void			SetUseJoystick(DBOOL bUseJoystick);
 		void			ApplyPadDefaults();
+		DBOOL			IsPadButtonBound(const char *szTrigger);
+
+		// The pad's bumpers on the pause menu
+		DBOOL			PadMenuQuickSavesShown();
+		void			PadMenuQuickSave();
+		void			PadMenuQuickLoad();
 
 		// Keyboard stuff
 		float			GetKeyboardTurnRate()					{ return m_fKeyboardTurnRate; }
@@ -632,6 +645,7 @@ class CBloodClientShell : public CClientShellDE
 		// This is used to ignore a keyboard message while doing
 		// the key configuration stuff.
 		DBOOL			m_bIgnoreKeyboardMessage;
+		DBOOL			m_bPadPausedMenu;			// The menu was opened with the pad's Start
 
 		HSTRING			m_hCurrentItemName;
 		HSTRING			m_hCurrentItemIcon;

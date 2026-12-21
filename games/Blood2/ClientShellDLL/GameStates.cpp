@@ -80,6 +80,9 @@ DBOOL CBloodClientShell::TransitionGameState(int nOldState, int nNewState)
 
 	m_nGameState = nNewState;
 
+	// OnKeyDown sets it again after this when the pad's Start opened the menu
+	m_bPadPausedMenu = DFALSE;
+
 
 	// Notify the new state that we are entering it...
 

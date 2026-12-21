@@ -471,6 +471,7 @@ CBloodClientShell::CBloodClientShell()
 #endif
 
 	m_bIgnoreKeyboardMessage=DFALSE;
+	m_bPadPausedMenu=DFALSE;
 	g_bAborting = DFALSE;
 
 	m_hCurrentItemName = DNULL;
@@ -1207,6 +1208,20 @@ DRESULT CBloodClientShell::OnEngineInitialized(RMode *pMode, DGUID *pAppGuid)
 
 	// A game controller's default layout, applied before the menus are built since the joystick menu caches UseJoystick when it is built
 	ApplyPadDefaults();
+
+	// The pad's Start, bumpers and Back send codes of their own, so a pause made with the pad can be told from one made with Escape.
+	// They are not saved, so they are set at every launch.
+	{
+		char szPadKey[64];
+		sprintf(szPadKey, "PadMenuStart %d", VK_PAD_START);
+		pClientDE->RunConsoleString(szPadKey);
+		sprintf(szPadKey, "PadMenuLB %d", VK_PAD_LB);
+		pClientDE->RunConsoleString(szPadKey);
+		sprintf(szPadKey, "PadMenuRB %d", VK_PAD_RB);
+		pClientDE->RunConsoleString(szPadKey);
+		sprintf(szPadKey, "PadMenuBack %d", VK_PAD_BACK);
+		pClientDE->RunConsoleString(szPadKey);
+	}
 
 	// Set the keyboard turn rate
 	hVar=pClientDE->GetConsoleVar("KeyboardTurnRate");
@@ -3764,6 +3779,41 @@ void CBloodClientShell::OnKeyDown(int key, int rep)
 	CClientDE* pClientDE = GetClientDE();
 	if (!pClientDE) return;
 
+	// Start is Escape everywhere, and a pause it makes is remembered for the bumpers
+	if (key == VK_PAD_START)
+	{
+		DBOOL bWasPlaying = (GetGameState() == GS_PLAYING);
+		OnKeyDown(VK_ESCAPE, rep);
+		if (bWasPlaying && GetGameState() == GS_MENU)
+			m_bPadPausedMenu = DTRUE;
+		return;
+	}
+
+	// The bumpers act only on the pause menu a pad opened, and no menu knows their codes
+	if (key == VK_PAD_LB || key == VK_PAD_RB)
+	{
+		if (PadMenuQuickSavesShown())
+		{
+			if (key == VK_PAD_LB)
+				PadMenuQuickLoad();
+			else
+				PadMenuQuickSave();
+		}
+		return;
+	}
+
+	// Back is Tab in play: the objectives, or the frag count in multiplayer.
+	// A binding the player gave the button wins.
+	if (key == VK_PAD_BACK)
+	{
+		if (GetGameState() == GS_PLAYING && !m_bInMessageBox && !m_MessageMgr.GetEditingState() &&
+			!IsPadButtonBound("Button 6"))
+		{
+			OnKeyDown(VK_TAB, rep);
+		}
+		return;
+	}
+
 	// This is used to ignore a keyboard message which is used while
 	// configuring the keys on the keyboard.
 	if (m_bIgnoreKeyboardMessage)
@@ -4178,6 +4228,10 @@ void CBloodClientShell::HandleEvent(SDL_Event e)
 // --------------------------------------------------------------------------- //
 void CBloodClientShell::OnKeyUp(int key)
 {
+	// The pad's keys, as in OnKeyDown
+	if (key == VK_PAD_LB || key == VK_PAD_RB || key == VK_PAD_BACK) return;
+	if (key == VK_PAD_START) key = VK_ESCAPE;
+
 	// Track shift keys.
 	if (key == VK_SHIFT || key == VK_LSHIFT || key == VK_RSHIFT)
 		m_bShiftState = DFALSE;
@@ -9212,6 +9266,86 @@ void CBloodClientShell::ApplyPadDefaults()
 	pClientDE->RunConsoleString(szLayout);
 
 	SetUseJoystick(DTRUE);
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CBloodClientShell::IsPadButtonBound()
+//
+//	PURPOSE:	Whether a pad button, by its DirectInput name, has an action.
+//				The controls menu leaves an unbound one with an empty action.
+//
+// ----------------------------------------------------------------------- //
+
+DBOOL CBloodClientShell::IsPadButtonBound(const char *szTrigger)
+{
+	CClientDE *pClientDE = GetClientDE();
+	if (!pClientDE) return DFALSE;
+
+	DeviceBinding *pBindings = pClientDE->GetDeviceBindings(DEVICETYPE_JOYSTICK);
+	DBOOL bBound = DFALSE;
+	for (DeviceBinding *pCur = pBindings; pCur && !bBound; pCur = pCur->pNext)
+	{
+		bBound = strcmp(pCur->strTriggerName, szTrigger) == 0 &&
+				 pCur->pActionHead && pCur->pActionHead->strActionName[0];
+	}
+
+	if (pBindings) pClientDE->FreeDeviceBindings(pBindings);
+	return bBound;
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CBloodClientShell::PadMenuQuickSavesShown()
+//
+//	PURPOSE:	Whether the pause menu offers the pad's bumpers for quick load
+//				and quick save: only on the main menu, opened from a single
+//				player game with the pad's Start, with MENU QUICK SAVES on
+//
+// ----------------------------------------------------------------------- //
+
+DBOOL CBloodClientShell::PadMenuQuickSavesShown()
+{
+#ifdef _DEMO
+	// The demo has no quick save
+	return DFALSE;
+#else
+	CClientDE *pClientDE = GetClientDE();
+	if (!pClientDE || !m_bPadPausedMenu) return DFALSE;
+	if (GetGameState() != GS_MENU || !m_bInWorld || IsMultiplayerGame()) return DFALSE;
+	if (m_bInMessageBox || !m_Menu.IsMainMenuOpen()) return DFALSE;
+
+	HCONSOLEVAR hVar = pClientDE->GetConsoleVar("PadMenuQuickSaves");
+	if (hVar && pClientDE->GetVarValueFloat(hVar) == 0.0f) return DFALSE;
+
+	return DTRUE;
+#endif
+}
+
+// RB: back to the game, then the quick save F5 makes in play.
+// Not while dead, because MenuSaveGame refuses then.
+void CBloodClientShell::PadMenuQuickSave()
+{
+	if (m_bDead) return;
+
+	if (MenuReturnToGame())
+	{
+		MenuSaveGame(SLOT_QUICK);
+		DoMessageBox("Quicksave...", DFALSE);
+	}
+}
+
+// LB: what the load menu's QUICKLOAD row does, with a message where that row does nothing
+void CBloodClientShell::PadMenuQuickLoad()
+{
+	if (!m_SavedGameInfo.gQuickSaveInfo.szCurrentLevel[0])
+	{
+		m_Menu.ShowNoQuickSave();
+		return;
+	}
+
+	m_Menu.PlayEnterSound();
+	MenuLoadGame(SLOT_QUICK);
 }
 
 // ----------------------------------------------------------------------- //

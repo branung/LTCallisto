@@ -632,6 +632,13 @@ void CMainMenus::Draw()
 		m_pCurrentMenu->Render(m_hSurfWork);
 	}	
 
+	// On the page and under a message box, so they stay inside the menu and scale with it
+	if (m_pCurrentMenu == &m_mainMenu)
+		DrawVersionString(m_hSurfWork);
+
+	if (g_pBloodClientShell->PadMenuQuickSavesShown())
+		DrawPadPrompts(m_hSurfWork);
+
 	if ( m_bInMessageBox )
 	{		
 		m_messageBox.Render(m_hSurfWork);
@@ -639,10 +646,6 @@ void CMainMenus::Draw()
 
 	// Blit the working surface to the screen
 	BlitWorkingSurface(hScreen);	
-
-	// Draw the version string
-	if (m_pCurrentMenu == &m_mainMenu)
-		DrawVersionString(hScreen);
 
 	// Handle the tracking of any devices
 	CheckTrackingDevices();
@@ -701,31 +704,86 @@ void CMainMenus::ChangeBackground(char *szBackground)
 
 //*******************************************************************
 
-// Draws the version string to the lower left hand corner of the surface
-void CMainMenus::DrawVersionString(HSURFACE hSurf)
+// The bottom left corner of the menu page, for the version string and the pad's prompts.
+// It is inset from the page's edges and from the part BlitWorkingSurface crops when the screen is smaller.
+static DIntPt PageCorner(CClientDE *pClientDE, HSURFACE hPage)
+{
+	const int kInset = 8;
+
+	DDWORD dwScreenWidth=0;
+	DDWORD dwScreenHeight=0;
+	DDWORD dwPageWidth=0;
+	DDWORD dwPageHeight=0;
+	pClientDE->GetSurfaceDims (pClientDE->GetScreenSurface(), &dwScreenWidth, &dwScreenHeight);
+	pClientDE->GetSurfaceDims (hPage, &dwPageWidth, &dwPageHeight);
+
+	int nCropX = ((int)dwPageWidth  - (int)dwScreenWidth)  / 2;
+	int nCropY = ((int)dwPageHeight - (int)dwScreenHeight) / 2;
+	if (nCropX < 0) nCropX = 0;
+	if (nCropY < 0) nCropY = 0;
+
+	DIntPt corner;
+	corner.x = nCropX + kInset;
+	corner.y = (int)dwPageHeight - nCropY - kInset;
+	return corner;
+}
+
+// Draws the version string in the lower left hand corner of the menu page
+void CMainMenus::DrawVersionString(HSURFACE hPage)
 {
 	// The small font
 	CLTGUIFont *pFont=GetSmallFont();
 
-	if ( !pFont || !m_hstrVersion )
+	if ( !pFont || !hPage || !m_hstrVersion )
 	{		
 		return;
 	}
 
-	DDWORD dwScreenWidth=0;   // GetSurfaceDims wants uint32*; DWORD is unsigned long on MSVC
-	DDWORD dwScreenHeight=0;
-	m_pClientDE->GetSurfaceDims (hSurf, &dwScreenWidth, &dwScreenHeight);
-		
-	int y=dwScreenHeight-pFont->GetHeight();
+	DIntPt corner = PageCorner(m_pClientDE, hPage);
 
 	HSTRING hString=m_pClientDE->CreateString(version_string);
-	pFont->DrawSolid(hString, hSurf, 0, y, CF_JUSTIFY_LEFT, SETRGB(100,0,0));	
+	pFont->DrawSolid(hString, hPage, corner.x, corner.y - pFont->GetHeight(), CF_JUSTIFY_LEFT, SETRGB(100,0,0));	
 
 	if (hString)
 	{
 		m_pClientDE->FreeString(hString);
 	}
 
+}
+
+//*******************************************************************
+
+// Draws the pad's prompts above the version string. A dead player is offered only the quick load.
+void CMainMenus::DrawPadPrompts(HSURFACE hPage)
+{
+	CLTGUIFont *pFont=GetSmallFont();
+	if (!pFont || !hPage) return;
+
+	DIntPt corner = PageCorner(m_pClientDE, hPage);
+	int y = corner.y - pFont->GetHeight() - 4;
+
+	// Bottom up: the save above the version string, then the load above the save
+	const int nLines[2] = { IDS_MENU_PAD_QUICKSAVE, IDS_MENU_PAD_QUICKLOAD };
+	for (int i = g_pBloodClientShell->IsDead() ? 1 : 0; i < 2; i++)
+	{
+		HSTRING hString = m_pClientDE->FormatString(nLines[i]);
+		if (!hString) continue;
+
+		y -= pFont->GetHeight();
+		pFont->DrawSolid(hString, hPage, corner.x, y, CF_JUSTIFY_LEFT, SETRGB(220,190,170));
+		m_pClientDE->FreeString(hString);
+	}
+}
+
+//*******************************************************************
+
+// Says that there is no quick save to load
+void CMainMenus::ShowNoQuickSave()
+{
+	DoMessageBox(IDS_MENU_MESSAGE_NO_QUICKSAVE, &m_mainMenu);
+	AddMessageKey(VK_ESCAPE, MENU_CMD_KILL_MESSAGEBOX);
+	AddMessageKey(VK_RETURN, MENU_CMD_KILL_MESSAGEBOX);
+	AddMessageKey(VK_SPACE, MENU_CMD_KILL_MESSAGEBOX);
 }
 
 //*******************************************************************

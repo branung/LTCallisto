@@ -43,6 +43,8 @@ protected:
 	DBOOL						m_bUseJoystick;		// TRUE if the joystick should be used
 	DBOOL						m_bUsePovHat;		// TRUE if useing the POV hat is enabled
 	CLTGUIOnOffCtrl				*m_pUsePovHat;		// pointer to the UsePovHat control
+	DBOOL						m_bMenuQuickSaves;	// TRUE if the pad's bumpers quick load and quick save on the pause menu
+	CLTGUIOnOffCtrl				*m_pMenuQuickSaves;	// pointer to the MenuQuickSaves control
 
 	CMenuJoystickAxisTurn		*m_pAxisTurn;		// The turn left/right axis
 	CMenuJoystickAxisLook		*m_pAxisLook;		// The look up/down axis
