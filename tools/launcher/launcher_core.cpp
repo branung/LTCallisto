@@ -104,6 +104,7 @@ GameProfile NOLF2Profile(const std::string &sExeDir)
     game.m_Spec.m_EngineRez = { "Engine.REZ", "GAME.REZ", "GAME2.REZ", "SOUND.REZ" };
     game.m_Spec.m_OptionalRez = { "Update_v1x3.rez" }; // The 1.3 patch
     game.m_Spec.m_SeedDirs = { "Profiles" }; // CProfileMgr parses Profiles\Default.prf from the working directory to make a profile, and the game won't start without one
+    game.m_bSeedConfig = true;
     return game;
 }
 

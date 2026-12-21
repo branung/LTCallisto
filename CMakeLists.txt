@@ -338,8 +338,16 @@ if(WIN32)
 else()
     # The .so modules stay in their build dirs and are copied into OUT/Games/<subdir>,
     # where the engine opens them from its working directory. One target per folder,
-    # since add_custom_command(TARGET) can't name a target from another directory
+    # since add_custom_command(TARGET) can't name a target from another directory.
+    # A game with default configs gets those too, as the packages do: without one every setting reads 0,
+    # so there's no sound and nothing is bound. One already there is the player's and is kept
     function(lt_game_output subdir)
+        set(cfgs "")
+        if(subdir STREQUAL "Shogo")
+            set(cfgs games/Shogo/Config/autoexec.cfg games/Shogo/Config/defkeybd.cfg)
+        elseif(subdir STREQUAL "Blood2" OR subdir STREQUAL "Blood2NM")
+            set(cfgs games/Blood2/Config/autoexec.cfg)
+        endif()
         set(dest "${CMAKE_BINARY_DIR}/OUT/Games/${subdir}")
         set(cmds "")
         set(deps "")
@@ -350,12 +358,18 @@ else()
                 list(APPEND deps ${target})
             endif()
         endforeach()
+        foreach(cfg ${cfgs})
+            get_filename_component(leaf ${cfg} NAME)
+            list(APPEND cmds COMMAND sh -c "[ -e \"$1\" ] || cp \"$0\" \"$1\""
+                             "${CMAKE_SOURCE_DIR}/${cfg}" "${dest}/${leaf}")
+        endforeach()
         if(deps)
             string(REPLACE "/" "_" name "lt_stage_${subdir}")
             add_custom_target(${name} ALL
                 COMMAND ${CMAKE_COMMAND} -E make_directory "${dest}"
                 ${cmds}
-                COMMENT "Copying game modules into OUT/Games/${subdir}")
+                COMMENT "Copying game modules into OUT/Games/${subdir}"
+                VERBATIM)
             add_dependencies(${name} ${deps})
         endif()
     endfunction()
