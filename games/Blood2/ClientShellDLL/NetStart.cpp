@@ -3721,6 +3721,12 @@ NetSession* NetStart_GetSessionList(CClientDE* pClientDE, char* pInfo)
 
 DBOOL NetStart_DoSettingsDialog()
 {
+#ifndef _WIN32
+	// There are no dialogs here and LinuxCompat's DialogBox answers IDCANCEL, which would end a quick
+	// connect before it started. The dialog only shows the name and team the console already gave
+	return(DTRUE);
+#endif
+
 	// Sanity checks...
 
 	if (!s_hInst) return(DFALSE);

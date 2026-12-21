@@ -417,9 +417,12 @@ HRESULT copyCubeTexture(const cube_tex& t )
 	pDstSurface->Release();
 	return hResult;
 #else
-	t.pD3DDstTexture->LockRect(t.i, t.iSrcLvl, &LockedRect, &SrcRect, 0);
+	// The destination level, which differs from the source one when the texture starts below its top mip
+	HRESULT hLock = t.pD3DDstTexture->LockRect(t.i, t.iDstLvl, &LockedRect, &SrcRect, 0);
+	if (hLock != D3D_OK || !LockedRect.pBits)
+		return hLock != D3D_OK ? hLock : S_FALSE;
 	memcpy(LockedRect.pBits, pSrcData, t.pSrcMip->m_dataSize);
-	return t.pD3DDstTexture->UnlockRect(t.i, t.iSrcLvl);
+	return t.pD3DDstTexture->UnlockRect(t.i, t.iDstLvl);
 #endif
 
 }
@@ -446,9 +449,12 @@ HRESULT copyNormalTexture(const norm_tex& t)
 	pDstSurface->Release();
 	return hResult;
 #else
-	t.pD3DDstTexture->LockRect(t.iSrcLvl, &LockedRect, &SrcRect, 0);
+	// The destination level, as above
+	HRESULT hLock = t.pD3DDstTexture->LockRect(t.iDstLvl, &LockedRect, &SrcRect, 0);
+	if (hLock != D3D_OK || !LockedRect.pBits)
+		return hLock != D3D_OK ? hLock : S_FALSE;
 	memcpy(LockedRect.pBits, pSrcData, t.pSrcMip->m_dataSize);
-	return t.pD3DDstTexture->UnlockRect(t.iSrcLvl);
+	return t.pD3DDstTexture->UnlockRect(t.iDstLvl);
 #endif
 }
 

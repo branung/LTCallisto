@@ -304,13 +304,18 @@ std::string FitLeft(const std::string &s, int nMaxW)
     return "..." + s.substr(i);
 }
 
-// Tahoma from the system's fonts. Has fallback attempts on Linux in case it's not available.
+// Tahoma from the system's fonts. Has fallback attempts on Linux and macOS in case it's not available.
 bool ReadFontFile(std::vector<unsigned char> &data)
 {
     std::vector<std::string> paths;
 #ifdef _WIN32
     const char *pWinDir = SDL_getenv("WINDIR");
     paths.push_back(std::string(pWinDir ? pWinDir : "C:\\Windows") + "\\Fonts\\tahoma.ttf");
+#elif defined(__APPLE__)
+    // macOS comes with Tahoma
+    paths.push_back("/System/Library/Fonts/Supplemental/Tahoma.ttf");
+    paths.push_back("/System/Library/Fonts/Supplemental/Verdana.ttf");
+    paths.push_back("/System/Library/Fonts/Supplemental/Arial.ttf");
 #else
     paths.push_back("/usr/share/wine/fonts/tahoma.ttf");
     paths.push_back("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf");

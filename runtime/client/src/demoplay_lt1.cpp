@@ -111,13 +111,26 @@ bool CDemoPlaybackLT1::Load(const char *pPath)
 
 	// The shell block's length: the shortest one after which the records reach an end record.
 	// For a recording that was never closed, it's the one that parses the most frames
-	size_t best = (size_t)-1; unsigned bestN = 0;
-	for (size_t skip = 0; skip <= 1024 && pos + skip < fileBytes.size(); skip += 4)
+	// The records can open with an input alone, whose time is the header's clock
+	size_t best = (size_t)-1, bestLead = 0; unsigned bestN = 0; bool bestEnded = false;
+	for (size_t skip = 0; skip <= 1024 && pos + skip < fileBytes.size() && !bestEnded; skip += 4)
 	{
-		bool bEnded;
-		unsigned c = CountFrames(fileBytes, pos + skip, &bEnded);
-		if (bEnded && c > 0) { best = skip; bestN = c; break; }
-		if (c > bestN) { best = skip; bestN = c; }
+		const size_t at = pos + skip;
+		for (int pass = 0; pass < 2; pass++)
+		{
+			size_t lead = 0;
+			if (pass == 1)
+			{
+				if (fileBytes[at] != TAG_INPUT || at + 14 > fileBytes.size()) break;
+				lead = 14 + fileBytes[at + 13];
+				if (at + lead > fileBytes.size()) break;
+			}
+			bool bEnded;
+			unsigned c = CountFrames(fileBytes, at + lead, &bEnded);
+			if (pass == 1 && c > 0) ++c;
+			if (bEnded && c > 0) { best = skip; bestLead = lead; bestN = c; bestEnded = true; break; }
+			if (c > bestN) { best = skip; bestLead = lead; bestN = c; }
+		}
 	}
 	if (best == (size_t)-1 || bestN == 0)
 	{
@@ -125,6 +138,16 @@ bool CDemoPlaybackLT1::Load(const char *pPath)
 		return false;
 	}
 	pos += best;
+	if (bestLead)
+	{
+		Frame f;
+		f.t = m_fHeaderT;
+		memcpy(f.axis, &fileBytes[pos + 1], 12);
+		f.flips.assign(fileBytes.begin() + pos + 14, fileBytes.begin() + pos + bestLead);
+		pos += bestLead;
+		m_Frames.push_back(f);
+		--bestN;
+	}
 	for (unsigned i = 0; i < bestN; i++)
 	{
 		Frame f;

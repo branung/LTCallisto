@@ -143,43 +143,56 @@ int adpcm_decode_block (int16_t *outbuf, const uint8_t *inbuf, size_t inbufsize,
     return samples;
 }
 
-static char* adpcm_decode_data(void* p, int num_channels,
+// IMA ADPCM to 16-bit PCM, block by block. A file's last block can be short, so it's decoded at its own
+// length and what it can't fill stays silent. NULL on bad data
+static char* adpcm_decode_data(void* p, size_t data_size, int num_channels,
 	size_t num_samples, int block_size)
 {
+    const size_t header = (size_t)num_channels * 4;
     int samples_per_block = (block_size - num_channels * 4) * (num_channels ^ 3) + 1;
-    char* pcm_block = new char[num_samples * num_channels * 2];
+    // adpcm_decode_block writes whole blocks, so there's a block of room beyond num_samples
+    const size_t pcm_bytes = (num_samples + samples_per_block) * num_channels * 2;
+    char* pcm_block = new char[pcm_bytes]();
     unsigned char* adpcm_block = new unsigned char[block_size];
-    int ret_samples;
     char* pcm_ptr = pcm_block;
+    const char* in = (const char*)p;
+    size_t left = data_size;
 
-    if (!pcm_block || !adpcm_block)
-    {
-        return NULL;
-    }
-
-    while (num_samples)
+    while (num_samples && left >= header)
     {
 		int this_block_adpcm_samples = samples_per_block;
 		int this_block_pcm_samples = samples_per_block;
+		int this_block_size = block_size;
 
-		if (this_block_adpcm_samples > num_samples)
+		if (this_block_adpcm_samples > (int)num_samples)
 		{
 			this_block_adpcm_samples = ((num_samples + 6) & ~7) + 1;
-			block_size = (this_block_adpcm_samples - 1) / (num_channels ^ 3) + (num_channels * 4);
+			this_block_size = (this_block_adpcm_samples - 1) / (num_channels ^ 3) + (num_channels * 4);
 			this_block_pcm_samples = num_samples;
 		}
+		if ((size_t)this_block_size > left)
+		{
+			// The file's short last block
+			this_block_size = (int)left;
+			this_block_adpcm_samples = 1 + (int)((left - header) / header) * 8;
+			if (this_block_pcm_samples > this_block_adpcm_samples)
+				this_block_pcm_samples = this_block_adpcm_samples;
+		}
 
-		memcpy(adpcm_block, p, block_size);
-		p = (char*)p + block_size;
+		memcpy(adpcm_block, in, this_block_size);
+		in += this_block_size;
+		left -= this_block_size;
 
-		ret_samples = adpcm_decode_block ((int16_t*)pcm_ptr,
-			(uint8_t*)adpcm_block, block_size, num_channels);
+		int ret_samples = adpcm_decode_block ((int16_t*)pcm_ptr,
+			(uint8_t*)adpcm_block, this_block_size, num_channels);
 		if (ret_samples != this_block_adpcm_samples)
 		{
+			delete [] adpcm_block;
+			delete [] pcm_block;
 			return NULL;
 		}
 
-		pcm_ptr += (this_block_pcm_samples * 2);
+		pcm_ptr += this_block_pcm_samples * 2 * num_channels;
 		num_samples -= this_block_pcm_samples;
 
     }
@@ -237,6 +250,11 @@ static char* mpeg3_decode(char* p, unsigned int length,
 		}
 		wfmt->nSamplesPerSec = rate;
 	}
+	// The first call can already return samples
+	for (i = 0; i < size; i++)
+	{
+		test.push_back(out[i]);
+	}
 	outc += size;
 
 	while(ret != MPG123_ERR && ret != MPG123_NEED_MORE)
@@ -252,9 +270,11 @@ static char* mpeg3_decode(char* p, unsigned int length,
 	if(ret == MPG123_ERR)
 	{
 		printf("mpg123 error: %s", mpg123_strerror(handle));
+		mpg123_delete(handle);
 		return NULL;
 	}
 
+	mpg123_delete(handle);
 	if (test.size() == 0)
 	{
 		return NULL;
@@ -263,8 +283,7 @@ static char* mpeg3_decode(char* p, unsigned int length,
 	newbuf = new char[test.size()];
 	memcpy(newbuf, test.data(), test.size() * sizeof(char));
 
-	*uncompressedSize = outc;
-	mpg123_delete(handle);
+	*uncompressedSize = (unsigned int)test.size();
 
 	return newbuf;
 }
@@ -410,6 +429,8 @@ void CSample::DisplayError()
 
 void CSample::Term( )
 {
+	// A sample that never played has no source, and deleting 0 is an OpenAL error
+	if (source != 0)
 	alDeleteSources(1, &source);
 	alDeleteBuffers(1, &buffer);
 
@@ -477,6 +498,8 @@ void CSample::SetLooping( COpenALSoundSys* pSoundSys, bool bLoop )
 	}
 
 	m_bLooping = bLoop;
+	// With no source yet, Play() applies m_bLooping
+	if (source != 0)
 	alSourcei(source, AL_LOOPING, m_bLooping ? AL_TRUE : AL_FALSE);
 }
 
@@ -1329,8 +1352,17 @@ S32	COpenALSoundSys::Startup( void )
 	}
 
 	aldevice = alcOpenDevice(0);
-	alcontext = alcCreateContext(aldevice, 0);
-	alcMakeContextCurrent(alcontext);
+	alcontext = aldevice ? alcCreateContext(aldevice, 0) : NULL;
+	const ALCboolean bCurrent = alcontext ? alcMakeContextCurrent(alcontext) : ALC_FALSE;
+
+	// So a silent game says whether it has an output at all
+	if (aldevice)
+		printf("OpenAL: output '%s', context %s\n",
+			alcGetString(aldevice, ALC_ALL_DEVICES_SPECIFIER) ? alcGetString(aldevice, ALC_ALL_DEVICES_SPECIFIER) : alcGetString(aldevice, ALC_DEVICE_SPECIFIER),
+			bCurrent ? "current" : "NOT CURRENT");
+	else
+		printf("OpenAL: no output device could be opened (alcOpenDevice failed)\n");
+	fflush(stdout);
 
 	mpg_error = mpg123_init();
 
@@ -1846,7 +1878,9 @@ sint32	COpenALSoundSys::Init3DSampleFromFile( LH3DSAMPLE hS, void* pFile_image,
 		dwSamples = (( uiSampleDataSize + pWaveFormatEx->nBlockAlign - 1 ) /
 			pWaveFormatEx->nBlockAlign ) * dwSamplesPerBlock;
 
-		PCM = adpcm_decode_data(pSampleData, pWaveFormatEx->nChannels, dwSamples, pWaveFormatEx->nBlockAlign);
+		PCM = adpcm_decode_data(pSampleData, uiSampleDataSize, pWaveFormatEx->nChannels, dwSamples, pWaveFormatEx->nBlockAlign);
+		if (!PCM)
+			return LTFALSE;
 		pWaveFormatEx->wBitsPerSample = 16;
 		if (num_fact_samples < dwSamples && num_fact_samples > dwSamples - dwSamplesPerBlock)
 		{
@@ -1957,6 +1991,8 @@ void COpenALSoundSys::Set3DSampleDistances( LH3DSAMPLE hS, float fMax_dist, floa
 {
 	if ( !hS ) return;
 	C3DSample *sample = (C3DSample*)hS;
+	// OpenAL rejects source 0
+	if (sample->m_sample.source != 0)
 	alSourcef(sample->m_sample.source, AL_MAX_DISTANCE, fMax_dist);
 
 }
@@ -2264,13 +2300,53 @@ LHSTREAM COpenALSoundSys::OpenStream( char* sFilename, uint32 nOffset, LHDIGDRIV
 			{
 				PCM = mpeg3_decode (sStream, siStream_mem, &uncompressedSize, &m_WaveStream[i].m_wfmt);
 			}
+			// Miles' AIL_open_stream plays PCM and IMA ADPCM too. The whole file is in memory, so it's decoded up
+			// front like the MP3s. The data is copied since the caller frees the file image
 			else if( pWaveFormatEx->wFormatTag == WAVE_FORMAT_PCM )
 			{
-				printf("error in OpenStream for %s - PCM not handled yet!\n", sFilename);
+				if (pWaveFormatEx->wBitsPerSample == 8 || pWaveFormatEx->wBitsPerSample == 16)
+				{
+					PCM = new char[uiSampleDataSize ? uiSampleDataSize : 1];
+					memcpy(PCM, pSampleData, uiSampleDataSize);
+					uncompressedSize = uiSampleDataSize;
+					m_WaveStream[i].m_wfmt = *pWaveFormatEx;
+					m_WaveStream[i].m_wfmt.cbSize = 0;
+				}
+				else
+				{
+					printf("error in OpenStream for %s - %i-bit PCM not handled\n",
+						sFilename, (int)pWaveFormatEx->wBitsPerSample);
+				}
+			}
+			else if (pWaveFormatEx->wFormatTag == WAVE_FORMAT_IMA_ADPCM &&
+				(pWaveFormatEx->nChannels < 1 || pWaveFormatEx->nChannels > 2 ||
+				 pWaveFormatEx->nBlockAlign <= 4 * pWaveFormatEx->nChannels))
+			{
+				printf("error in OpenStream for %s - malformed IMA ADPCM header\n", sFilename);
 			}
 			else if (pWaveFormatEx->wFormatTag == WAVE_FORMAT_IMA_ADPCM)
 			{
-				printf("error in OpenStream for %s - ADPCM not handled yet!\n", sFilename);
+				// The sample count, as InitSampleFromFile computes it
+				uint32 dwSamplesPerBlock = 4 << ( pWaveFormatEx->nChannels / 2 );
+				dwSamplesPerBlock = 1 + ( pWaveFormatEx->nBlockAlign - dwSamplesPerBlock ) * 8 / dwSamplesPerBlock;
+				uint32 dwSamples = (( uiSampleDataSize + pWaveFormatEx->nBlockAlign - 1 ) /
+					pWaveFormatEx->nBlockAlign ) * dwSamplesPerBlock;
+
+				PCM = adpcm_decode_data(pSampleData, uiSampleDataSize, pWaveFormatEx->nChannels,
+					dwSamples, pWaveFormatEx->nBlockAlign);
+				if (PCM)
+				{
+					if (num_fact_samples < dwSamples && num_fact_samples > dwSamples - dwSamplesPerBlock)
+						dwSamples = num_fact_samples;
+					uncompressedSize = dwSamples * 2 * pWaveFormatEx->nChannels;
+					WAVEFORMATEX &wf = m_WaveStream[i].m_wfmt;
+					wf = *pWaveFormatEx;
+					wf.wFormatTag      = WAVE_FORMAT_PCM;
+					wf.wBitsPerSample  = 16;
+					wf.nBlockAlign     = (uint16)(2 * wf.nChannels);
+					wf.nAvgBytesPerSec = wf.nSamplesPerSec * wf.nBlockAlign;
+					wf.cbSize          = 0;
+				}
 			}
 			else
 			{
@@ -2301,6 +2377,8 @@ LHSTREAM COpenALSoundSys::OpenStream( char* sFilename, uint32 nOffset, LHDIGDRIV
 
 	pStream->Init( m_hResult, NULL, uncompressedSize, false, NULL );
 	pStream->m_pSoundData = PCM;
+	// Every branch above allocates PCM, and CSample::Term frees it
+	pStream->m_bAllocatedSoundData = true;
 	pStream->m_uiSoundDataLen = uncompressedSize;
 	pStream->m_pWaveFile = pWaveFile;
 	pStream->m_uiNextWriteOffset = 0;
@@ -2310,6 +2388,7 @@ LHSTREAM COpenALSoundSys::OpenStream( char* sFilename, uint32 nOffset, LHDIGDRIV
 
 	if ( !pStream->FillBuffer( this ) )
 	{
+		delete pStream;
 		return NULL;
 	}
 
@@ -2445,14 +2524,128 @@ sint32 COpenALSoundSys::GetStreamDataQueueSize( LHSTREAM hStream )
 }
 
 // wave file decompression functons
+// As Miles' AIL_decompress_ADPCM: a whole .wav image, which CSoundBuffer::InitFromCompressed parses
+// for the lip sync
 S32	COpenALSoundSys::DecompressADPCM( LTSOUNDINFO* pInfo, void** ppOutData, U32* puiOutSize )
 {
+	if (!pInfo || !ppOutData || !puiOutSize || !pInfo->data_ptr || !pInfo->data_len)
+		return 0;
+	if (pInfo->format != WAVE_FORMAT_IMA_ADPCM || pInfo->channels < 1 || pInfo->channels > 2)
+		return 0;
+
+	const uint32 nChannels = (uint32)pInfo->channels;
+	const uint32 nBlockAlign = pInfo->block_size;
+	uint32 dwSamplesPerBlock = 4 << (nChannels / 2);
+	if (nBlockAlign <= nChannels * 4)
+		return 0;
+	dwSamplesPerBlock = 1 + (nBlockAlign - dwSamplesPerBlock) * 8 / dwSamplesPerBlock;
+	uint32 dwSamples = ((pInfo->data_len + nBlockAlign - 1) / nBlockAlign) * dwSamplesPerBlock;
+
+	char* PCM = adpcm_decode_data(pInfo->data_ptr, pInfo->data_len, (int)nChannels,
+		dwSamples, (int)nBlockAlign);
+	if (!PCM)
+		return 0;
+
+	// The fact chunk's count, when it only trims the last block's padding
+	if (pInfo->samples < dwSamples && pInfo->samples > dwSamples - dwSamplesPerBlock)
+		dwSamples = pInfo->samples;
+
+	const uint32 dwDataSize = dwSamples * 2 * nChannels;
+	const uint32 dwFileSize = 46 + dwDataSize;
+	uint8* pOut = (uint8*)MemAllocLock(dwFileSize);
+	if (!pOut)
+	{
+		delete [] PCM;
 	return 0;
 }
 
+	uint8* p = pOut;
+	auto put32 = [&p](uint32 v) { p[0] = (uint8)v; p[1] = (uint8)(v >> 8); p[2] = (uint8)(v >> 16); p[3] = (uint8)(v >> 24); p += 4; };
+	auto put16 = [&p](uint32 v) { p[0] = (uint8)v; p[1] = (uint8)(v >> 8); p += 2; };
+	auto tag = [&p](const char* s) { memcpy(p, s, 4); p += 4; };
+
+	tag("RIFF"); put32(dwFileSize - 8); tag("WAVE");
+	tag("fmt "); put32(18);
+	put16(WAVE_FORMAT_PCM); put16(nChannels); put32(pInfo->rate);
+	put32(pInfo->rate * nChannels * 2); put16(nChannels * 2); put16(16); put16(0);
+	tag("data"); put32(dwDataSize);
+	memcpy(p, PCM, dwDataSize);
+	delete [] PCM;
+
+	*ppOutData = pOut;
+	*puiOutSize = dwFileSize;
+	return 1;
+}
+
+// The same for Miles' AIL_decompress_ASI (MP3). InitFromCompressed passes the start of the file with the
+// data chunk's length, so a RIFF image is resolved to its data chunk here
 S32	COpenALSoundSys::DecompressASI( void* pInData, U32 uiInSize, char* sFilename_ext, void** ppWav, U32* puiWavSize, LTLENGTHYCB fnCallback )
 {
+	if (!pInData || !uiInSize || !ppWav || !puiWavSize)
 	return 0;
+
+	char* pData = (char*)pInData;
+	uint32 dwData = uiInSize;
+	if (uiInSize >= 12 && !memcmp(pData, "RIFF", 4) && !memcmp(pData + 8, "WAVE", 4))
+	{
+		uint32 dwRiff = 0;
+		memcpy(&dwRiff, pData + 4, 4);
+		uint32 pos = 12;
+		const uint32 end = dwRiff + 8;
+		while (pos + 8 <= end)
+		{
+			uint32 dwLen = 0;
+			memcpy(&dwLen, pData + pos + 4, 4);
+			if (!memcmp(pData + pos, "data", 4))
+			{
+				if (dwLen > end - pos - 8)
+					dwLen = end - pos - 8;
+				pData += pos + 8;
+				dwData = dwLen;
+				break;
+			}
+			pos += 8 + dwLen + (dwLen & 1);
+		}
+	}
+
+	WAVEFORMATEX wfmt;
+	memset(&wfmt, 0, sizeof(wfmt));
+	unsigned int dwPCM = 0;
+	char* PCM = mpeg3_decode(pData, dwData, &dwPCM, &wfmt);
+	if (!PCM)
+		return 0;
+	if (wfmt.wBitsPerSample != 16 || wfmt.nChannels < 1 || wfmt.nChannels > 2 || !wfmt.nSamplesPerSec)
+	{
+		delete [] PCM;
+		return 0;
+	}
+
+	const uint32 nChannels = wfmt.nChannels;
+	const uint32 dwDataSize = dwPCM - dwPCM % (2 * nChannels);
+	const uint32 dwFileSize = 46 + dwDataSize;
+	uint8* pOut = (uint8*)MemAllocLock(dwFileSize);
+	if (!pOut)
+	{
+		delete [] PCM;
+		return 0;
+	}
+
+	uint8* p = pOut;
+	auto put32 = [&p](uint32 v) { p[0] = (uint8)v; p[1] = (uint8)(v >> 8); p[2] = (uint8)(v >> 16); p[3] = (uint8)(v >> 24); p += 4; };
+	auto put16 = [&p](uint32 v) { p[0] = (uint8)v; p[1] = (uint8)(v >> 8); p += 2; };
+	auto tag = [&p](const char* s) { memcpy(p, s, 4); p += 4; };
+
+	tag("RIFF"); put32(dwFileSize - 8); tag("WAVE");
+	tag("fmt "); put32(18);
+	put16(WAVE_FORMAT_PCM); put16(nChannels); put32(wfmt.nSamplesPerSec);
+	put32(wfmt.nSamplesPerSec * nChannels * 2); put16(nChannels * 2); put16(16); put16(0);
+	tag("data"); put32(dwDataSize);
+	memcpy(p, PCM, dwDataSize);
+	delete [] PCM;
+
+	*ppWav = pOut;
+	*puiWavSize = dwFileSize;
+	return 1;
 }
 
 bool COpenALSoundSys::SetSampleNotify( CSample* pSample, bool bEnable )
@@ -2549,7 +2742,9 @@ sint32 COpenALSoundSys::InitSampleFromFile( LHSAMPLE hS, void* pFile_image, sint
 		dwSamples = (( uiSampleDataSize + pWaveFormatEx->nBlockAlign - 1 ) /
 			pWaveFormatEx->nBlockAlign ) * dwSamplesPerBlock;
 
-		PCM = adpcm_decode_data(pSampleData, pWaveFormatEx->nChannels, dwSamples, pWaveFormatEx->nBlockAlign);
+		PCM = adpcm_decode_data(pSampleData, uiSampleDataSize, pWaveFormatEx->nChannels, dwSamples, pWaveFormatEx->nBlockAlign);
+		if (!PCM)
+			return LTFALSE;
 
 		pWaveFormatEx->wBitsPerSample = 16;
 		if (num_fact_samples < dwSamples && num_fact_samples > dwSamples - dwSamplesPerBlock)

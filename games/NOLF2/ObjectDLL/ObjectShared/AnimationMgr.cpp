@@ -1064,6 +1064,12 @@ EnumAnimPropGroup CAnimationMgrList::GetPropGroupFromName(const char* szName)
 //----------------------------------------------------------------------------
 EnumAnimProp CAnimationMgrList::GetPropFromName(const char* szName)
 {
+	// A property the level leaves blank, such as AINodePatrol's Action, reads as LTNULL
+	if( !szName )
+	{
+		return kAP_Invalid;
+	}
+
 	// Find prop name in hash table.
 	uint32 ulHashKey = MakePropHashKey(szName);
 	PROP_HASH::iterator it;

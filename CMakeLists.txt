@@ -609,7 +609,7 @@ endif(WIN32)
 # Built only on request: cmake --build . --target LTCallisto_DMG. The app is signed ad hoc, not notarized.
 if(APPLE AND TARGET LTCallisto AND TARGET EXE_Lithtech)
     set(dmg_deps LTCallisto EXE_Lithtech)
-    foreach(t lt_stage_Shogo lt_stage_Blood2 lt_stage_Blood2NM lt_stage_NOLF2 lt_stage_NOLF2_Game)
+    foreach(t lt_stage_Shogo lt_stage_Blood2 lt_stage_Blood2NM lt_stage_DieHard lt_stage_NOLF2 lt_stage_NOLF2_Game)
         if(TARGET ${t})
             list(APPEND dmg_deps ${t})
         endif()
@@ -618,7 +618,7 @@ if(APPLE AND TARGET LTCallisto AND TARGET EXE_Lithtech)
         COMMAND bash "${CMAKE_SOURCE_DIR}/tools/launcher/bundle_mac.sh"
             "${CMAKE_BINARY_DIR}/OUT" "${CMAKE_SOURCE_DIR}" "${LT_LAUNCHER_STAMP_TXT}"
             # The games LTCallisto_Package ships
-            Shogo Blood2 Blood2NM NOLF2
+            Shogo Blood2 Blood2NM DieHard NOLF2
         COMMENT "Making LTCallisto.app and its .dmg"
         VERBATIM)
     add_dependencies(LTCallisto_DMG ${dmg_deps})

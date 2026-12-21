@@ -37,12 +37,12 @@ CSavedGameInfo::CSavedGameInfo()
 	// Initialize the slot list and fill it with a placeholder title
 	for (int nIndex=0; nIndex < MAX_SAVESLOTS; nIndex++)
 	{
-		memset(&gSaveSlotInfo[nIndex], sizeof(SavedInfo), 0);
+		memset(&gSaveSlotInfo[nIndex], 0, sizeof(SavedInfo));
 		_mbscpy((unsigned char*)gSaveSlotInfo[nIndex].szName, (const unsigned char*)g_szEmptySlot);
 	}
-	memset(&gCurrentSaveInfo, sizeof(SavedInfo), 0);
+	memset(&gCurrentSaveInfo, 0, sizeof(SavedInfo));
 	_mbscpy((unsigned char*)gCurrentSaveInfo.szName, (const unsigned char*)g_szEmptySlot);
-	memset(&gQuickSaveInfo, sizeof(SavedInfo), 0);
+	memset(&gQuickSaveInfo, 0, sizeof(SavedInfo));
 	_mbscpy((unsigned char*)gQuickSaveInfo.szName, (const unsigned char*)g_szEmptySlot);
 
 	m_nReservedSlot = SLOT_NONE;

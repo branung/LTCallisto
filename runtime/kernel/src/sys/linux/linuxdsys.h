@@ -108,6 +108,8 @@ LTBOOL dsi_IsConsoleUp();
 void dsi_SetConsoleUp(LTBOOL bUp);
 LTBOOL dsi_IsClientActive();
 void dsi_OnClientShutdown(const char *pMsg );
+// Whether anything has asked the engine to end
+bool dsi_ClientShutdownRequested();
 
 char* dsi_GetDefaultWorld();
 

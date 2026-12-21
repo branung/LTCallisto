@@ -2037,7 +2037,11 @@ void CBloodClientShell::SendPlayerInitMessage(DBYTE messageID)
 
 					sprintf(filename, "players\\%s", pPlayerInfo->m_sConfig);
 
+#ifdef _WIN32
 					if(file = fopen(filename, "rb"))
+#else
+					if((file = fopen(b2_path(filename).c_str(), "rb")))
+#endif
 					{
 						fread(&b2cFile, sizeof(B2C), 1, file);
 						fclose(file);

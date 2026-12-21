@@ -264,13 +264,24 @@ LTRESULT dsi_GetRenderMode(RMode *pMode)
     return LT_OK;
 }
 
+// dsi_SetupMessage takes a va_list, and a null one isn't portable
+static LTRESULT SetupMessageNoArgs(char *pMsg, int maxMsgLen, LTRESULT dResult, ...)
+{
+    va_list marker;
+    va_start(marker, dResult);
+    const LTRESULT r = dsi_SetupMessage(pMsg, maxMsgLen, dResult, marker);
+    va_end(marker);
+    return r;
+}
+
 LTRESULT dsi_SetRenderMode(RMode *pMode, const char *pName)
 {
     RMode currentMode;
     char message[256];
 
     if (r_TermRender(1, false) != LT_OK) {
-        dsi_SetupMessage(message, sizeof(message)-1, LT_UNABLETORESTOREVIDEO, LTNULL);
+        message[0] = '\0';
+        SetupMessageNoArgs(message, sizeof(message)-1, LT_UNABLETORESTOREVIDEO);
         dsi_OnClientShutdown(message);
         RETURN_ERROR(0, SetRenderMode, LT_UNABLETORESTOREVIDEO);
     }
@@ -483,10 +494,22 @@ LTBOOL dsi_IsClientActive()
 
 // As on Windows: record the message and push SDL_QUIT to end the main loop.
 // Shutdown passes an empty message, so returning on one made Quit a no-op
+// SDL_QUIT is only pushed once the main loop runs, so this keeps a request made before it, such as
+// Shogo failing to set a render mode in OnEngineInitialized
+static bool g_bClientShutdownRequested = false;
+
+bool dsi_ClientShutdownRequested()
+{
+    return g_bClientShutdownRequested;
+}
+
 void dsi_OnClientShutdown(const char *pMsg )
 {
     ClientGlob *pGlob = &g_ClientGlob;
+    g_bClientShutdownRequested = true;
     if (pMsg && pMsg[0]) {
+        printf("Shutdown requested: %s\n", pMsg);
+        fflush(stdout);
         strncpy(pGlob->m_ExitMessage, pMsg, sizeof(pGlob->m_ExitMessage));
         pGlob->m_ExitMessage[sizeof(pGlob->m_ExitMessage)-1] = '\0';
     }

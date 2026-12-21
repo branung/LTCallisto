@@ -26,6 +26,8 @@
 
 // In kernel/src/sys/linux/text_mgr.cpp: an installed font file for a face name
 bool tmgr_FindFontFile(const char* pszFace, std::string& sOut);
+// Also there: the Unicode code point stb_truetype wants for a Windows-1252 character
+int tmgr_Cp1252CodePoint(char chText);
 
 // get the ILTTexInterface from the interface database
 static ILTTexInterface *pTexInterface = NULL;
@@ -356,7 +358,7 @@ static bool GetGlyphSizes(char const* pszChars, int nLen,
 		char nChar = pszChars[nGlyph];
 		glyph_metrics_t& glyphMetrics = pGlyphMetrics[nGlyph];
 
-		stbtt_GetCodepointBitmapBox(info, nChar, scale, scale, &ix0, &iy0, &ix1, &iy1);
+		stbtt_GetCodepointBitmapBox(info, tmgr_Cp1252CodePoint(nChar), scale, scale, &ix0, &iy0, &ix1, &iy1);
 
 		glyphMetrics.origin_x = ix0;
 		glyphMetrics.origin_y = -iy0;
@@ -546,7 +548,7 @@ bool CUIVectorFont::CreateFontTextureAndTable(InstalledFontFace& installedFontFa
 			int rw, rh, rx, ry;
 			temp_bitmap = stbtt_GetCodepointBitmap(&info, 0.0f,
 				stbtt_ScaleForPixelHeight(&info,
-				(float)installedFontFace.GetHeight()), nChar, &rw, &rh, &rx, &ry);
+				(float)installedFontFace.GetHeight()), tmgr_Cp1252CodePoint(nChar), &rw, &rh, &rx, &ry);
 
 			// Find pointer to region within the pixel data to copy the glyph
 			// and copy the glyph into the pixeldata.

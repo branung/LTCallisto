@@ -186,6 +186,9 @@ int RunClientApp()
         LTRESULT dResult = LT_OK;
         for(;;)
         {
+            if (dsi_ClientShutdownRequested())
+                break;
+
             dResult = g_pClientMgr->Update();
             if(dResult != LT_OK)
                 break;

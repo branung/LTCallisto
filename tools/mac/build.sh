@@ -27,6 +27,8 @@ mkdir -p "$BUILD"
 if [ ! -f "$BUILD/CMakeCache.txt" ] || [ $# -gt 0 ]; then
     cmake -S "$REPO" -B "$BUILD" -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DENABLE_DXVK=ON \
         -DBUILD_SHOGO=ON -DBUILD_SHOGO_OBJECTDLL=ON -DBUILD_NOLF2=ON -DBUILD_BLOOD2=ON \
+        -DBUILD_BLOOD2_OBJECTDLL=ON -DBUILD_BLOOD2_CLIENTSHELL=ON -DBUILD_BLOOD2_ADDON=ON \
+        -DBUILD_NOLF=ON -DBUILD_DIEHARD=ON \
         -DBUILD_LAUNCHER=ON "$@" >"$BUILD/configure.log" 2>&1 \
         || { tail -30 "$BUILD/configure.log"; echo "configure failed, see $BUILD/configure.log"; exit 1; }
     echo "configured"

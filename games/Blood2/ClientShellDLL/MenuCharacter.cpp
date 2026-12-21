@@ -530,7 +530,12 @@ DBOOL CMenuCharacter::SaveB2CFile(char *szFile)
 
 	sprintf(str1, "players\\%s.b2c", szFile);
 
+	// b2_path (LinuxCompat) turns the '\' into '/' and matches names without case
+#ifdef _WIN32
 	if(file = fopen(str1, "wb"))
+#else
+	if((file = fopen(b2_path(str1).c_str(), "wb")))
+#endif
 	{
 		fwrite(&m_Player, sizeof(B2C), 1, file);
 		fclose(file);
@@ -550,7 +555,11 @@ DBOOL CMenuCharacter::LoadB2CFile(const char *szFile)
 
 	sprintf(str1, "players\\%s", szFile);
 
+#ifdef _WIN32
 	if(file = fopen(str1, "rb"))
+#else
+	if((file = fopen(b2_path(str1).c_str(), "rb")))
+#endif
 	{
 		fread(&m_Player, sizeof(B2C), 1, file);
 		fclose(file);
@@ -575,7 +584,11 @@ DBOOL CMenuCharacter::DeleteB2CFile(const char *szFile)
 	if(_mbscmp((const unsigned char*)szFile, (const unsigned char*)"ishmael.b2c") == 0)	return DFALSE;
 	if(_mbscmp((const unsigned char*)szFile, (const unsigned char*)"gabby.b2c") == 0)	return DFALSE;
 	
+#ifdef _WIN32
 	if(!remove(str1))
+#else
+	if(!remove(b2_path(str1).c_str()))
+#endif
 		return	DTRUE;
 	else
 		return	DFALSE;

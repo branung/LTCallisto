@@ -9,7 +9,9 @@ else(WIN32)
 	linregmgr.cpp)
 endif(WIN32)
 
-include_directories(../lith
+# PUBLIC because regmgr.h includes <nlohmann/json.hpp>, which NOLF's modules need too
+target_include_directories(${PROJECT_NAME} PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/../lith
     ${CMAKE_SOURCE_DIR}/cppcodec
     ${CMAKE_SOURCE_DIR}/json/single_include)
 

@@ -296,6 +296,21 @@ bool tmgr_FindFontFile(const char* pszFace, std::string& sOut)
 }
 
 
+// The games' text is Windows-1252, where 0x80-0x9F are curly quotes, dashes and the like.
+// The rest matches Unicode
+int tmgr_Cp1252CodePoint(char chText)
+{
+    static const unsigned short k[32] = {
+        0x20AC, 0,      0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+        0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0,      0x017D, 0,
+        0,      0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+        0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0,      0x017E, 0x0178 };
+    const unsigned char c = (unsigned char)chText;
+    if (c >= 0x80 && c <= 0x9F && k[c - 0x80])
+        return k[c - 0x80];
+    return c;
+}
+
 static float GlyphAdvance(const LinuxFont* pFont, int ch)
 {
     int nAdvance = 0, nLeftBearing = 0;
@@ -309,13 +324,13 @@ static void MeasureString(const LinuxFont* pFont, const char* pszText, int nChar
     float fWidth = 0.0f;
     for (int i = 0; i < nChars; ++i)
     {
-        fWidth += GlyphAdvance(pFont, (unsigned char)pszText[i]);
+        fWidth += GlyphAdvance(pFont, tmgr_Cp1252CodePoint(pszText[i]));
         if (i + 1 < nChars)
         {
             fWidth += (float)stbtt_GetCodepointKernAdvance(
                 &pFont->m_Info,
-                (unsigned char)pszText[i],
-                (unsigned char)pszText[i + 1]) * pFont->m_ScaleX;
+                tmgr_Cp1252CodePoint(pszText[i]),
+                tmgr_Cp1252CodePoint(pszText[i + 1])) * pFont->m_ScaleX;
         }
     }
 
@@ -351,7 +366,7 @@ static bool RasterizeString(const LinuxFont* pFont, const char* pszText, int nCh
     float fX = 0.0f;
     for (int i = 0; i < nChars; ++i)
     {
-        int ch = (unsigned char)pszText[i];
+        int ch = tmgr_Cp1252CodePoint(pszText[i]);
 
         // Subpixel positioning, since whole pixels bunch the letters at small sizes
         float fShift = fX - (float)floor(fX);
@@ -400,7 +415,7 @@ static bool RasterizeString(const LinuxFont* pFont, const char* pszText, int nCh
         if (i + 1 < nChars)
         {
             fX += (float)stbtt_GetCodepointKernAdvance(&pFont->m_Info, ch,
-                    (unsigned char)pszText[i + 1]) * pFont->m_ScaleX;
+                    tmgr_Cp1252CodePoint(pszText[i + 1])) * pFont->m_ScaleX;
         }
     }
 
