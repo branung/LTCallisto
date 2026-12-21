@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 150
     env:
       STAMP: ${{ inputs.stamp }}
+      LTCALLISTO_STAMP: ${{ inputs.stamp }}   # for every step, because each make stamps the launcher again
     steps:
     - name: Check the stamp
       if: env.STAMP != ''
@@ -60,7 +61,7 @@ jobs:
       env:
         LT_MAKE_FLAGS: -k   # every error in one run, not only the first
       run: |
-        LTCALLISTO_STAMP="$STAMP" bash tools/mac/build.sh \
+        bash tools/mac/build.sh \
           -DBUILD_BLOOD2_OBJECTDLL=ON -DBUILD_BLOOD2_CLIENTSHELL=ON -DBUILD_BLOOD2_ADDON=ON
 
     - name: App, disk image and zip
