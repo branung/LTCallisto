@@ -545,7 +545,8 @@ if(WIN32)
         foreach(t SHOGO_ClientShellDLL SHOGO_ClientRes SHOGO_ObjectDLL SHOGO_ServerRes
                   BLOOD2_ClientShellDLL BLOOD2_ClientRes BLOOD2_ObjectDLL
                   BLOOD2NM_ClientShellDLL BLOOD2NM_ClientRes BLOOD2NM_ObjectDLL
-                  NOLF2_ClientShellDLL NOLF2_ClientRes NOLF2_ServerRes NOLF2_ObjectDLL NOLF2_ClientFXDLL)
+                  NOLF2_ClientShellDLL NOLF2_ClientRes NOLF2_ServerRes NOLF2_ObjectDLL NOLF2_ClientFXDLL
+                  DIEHARD_ClientShellMatched DIEHARD_ClientRes DIEHARD_ServerRes DIEHARD_ObjectDLL)
             if(TARGET ${t})
                 list(APPEND zip_deps ${t})
             endif()
@@ -589,7 +590,7 @@ else()
         endif()
 
         # The staging targets that copy each game's modules into OUT/Games run first
-        foreach(t lt_stage_NOLF2 lt_stage_NOLF2_Game lt_stage_Shogo lt_stage_Blood2 lt_stage_Blood2NM)
+        foreach(t lt_stage_NOLF2 lt_stage_NOLF2_Game lt_stage_Shogo lt_stage_Blood2 lt_stage_Blood2NM lt_stage_DieHard)
             if(TARGET ${t})
                 list(APPEND tar_deps ${t})
             endif()
