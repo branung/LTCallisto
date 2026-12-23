@@ -124,6 +124,7 @@ public:
 
 #ifdef USE_OPENAL
 ILTSoundSys* copenal_MakeSoundSys();
+ILTSoundSys* copenal_OpenSoundSys();	// NULL when the DirectSound driver should be used. Windows only
 #endif
 
 #ifdef WIN32
@@ -252,8 +253,16 @@ void DisplaySoundSysError( const char* pcErrorString )
 ILTSoundSys* CWin32SoundFactory::MakeSoundSystem( const char* pcSoundSystemName )
 {
 #ifdef USE_OPENAL
-	return copenal_MakeSoundSys();
-#else
+	// A driver named on the command line (+sounddll) is loaded as asked.
+	// Otherwise it's OpenAL, with the DirectSound driver as the fallback.
+	if( pcSoundSystemName == NULL || _stricmp( pcSoundSystemName, "OpenAL" ) == 0 )
+	{
+		ILTSoundSys* pOpenAL = copenal_OpenSoundSys( );
+		if( pOpenAL != NULL )
+			return pOpenAL;
+		pcSoundSystemName = NULL;
+	}
+#endif
 	static char pcDefaultSoundSysName[1024] = { 0 };
 
 	// if no name provided, enumerate and choose the first
@@ -334,7 +343,6 @@ ILTSoundSys* CWin32SoundFactory::MakeSoundSystem( const char* pcSoundSystemName 
 	}
 	LT_MEM_TRACK_ALLOC(m_pSoundSysNodes = new soundSysNode_t( pcSoundSystemName, pSoundSys, m_pSoundSysNodes ),LT_MEM_TYPE_SOUND);
 	return pSoundSys;
-#endif
 }
 
 // ============================================================================

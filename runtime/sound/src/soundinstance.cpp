@@ -767,15 +767,27 @@ LTRESULT CSoundInstance::AcquireStream( )
 
 	if( !m_hStream )
 	{
-		// Open the file directly.
-#if !defined(USE_OPENAL) && defined(_WINDOWS)
-		if( !df_GetRawInfo( m_pSoundBuffer->GetFileIdent( )->m_hFileTree,
-			m_pSoundBuffer->GetFileIdent( )->m_Filename, szFileName, _MAX_PATH, &nFilePos, &nFileSize ))
+		// The DirectSound driver opens the file directly and reads it as it plays.
+		// The others take the whole file from memory.
+#if defined(_WINDOWS)
+#ifdef USE_OPENAL
+		bool copenal_IsSoundSys( ILTSoundSys* pSoundSys );
+		const bool bFromMemory = copenal_IsSoundSys( GetSoundSys( ));
+#else
+		const bool bFromMemory = false;
+#endif
+		if( !bFromMemory )
+		{
+			if( !df_GetRawInfo( m_pSoundBuffer->GetFileIdent( )->m_hFileTree,
+				m_pSoundBuffer->GetFileIdent( )->m_Filename, szFileName, _MAX_PATH, &nFilePos, &nFileSize ))
 			{
 				return LT_ERROR;
 			}
-		m_hStream = GetSoundSys()->OpenStream( szFileName, nFilePos, GetClientILTSoundMgrImpl()->GetDigDriver( ), 0, 0 );
-#else
+			m_hStream = GetSoundSys()->OpenStream( szFileName, nFilePos, GetClientILTSoundMgrImpl()->GetDigDriver( ), 0, 0 );
+		}
+		else
+#endif
+		{
 		strcpy(szFileName, m_pSoundBuffer->GetFileIdent( )->m_Filename);
 		strm = df_Open(m_pSoundBuffer->GetFileIdent( )->m_hFileTree, szFileName, 0);
 		if (!strm)
@@ -792,7 +804,7 @@ LTRESULT CSoundInstance::AcquireStream( )
 			GetClientILTSoundMgrImpl()->GetDigDriver( ), file_buf, file_len );
 
 		delete [] file_buf;
-#endif
+		}
 
 		if( !m_hStream )
 		{
@@ -913,9 +925,6 @@ LTRESULT CSoundInstance::EndLoop( )
 	// Stop looping sound.
 	if( m_hSample )
 	{
-#ifdef USE_OPENAL
-		GetSoundSys()->StopSample(m_hSample);
-#endif
 		GetSoundSys()->SetSampleLoopBlock( m_hSample, 0, -1, false );
 		GetSoundSys()->SetSampleLoop( m_hSample, false );
 	}

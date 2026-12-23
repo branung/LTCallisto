@@ -51,6 +51,7 @@ option(ENABLE_D3D "Enable Direct3D" ON)
 option(ENABLE_DIRECTX "Enable DirectX" ON)
 option(ENABLE_DIRECTSHOW "Enable DirectShow" ON)
 option(ENABLE_OPENAL "Use OpenAL as audio backend" OFF)
+set(OPENAL_SDK_DIR "C:/SDK/openal-soft-1.25.2-bin" CACHE PATH "Root of an OpenAL Soft binary release (ENABLE_OPENAL on Windows)")
 option(ENABLE_DIRECTMUSIC "Use DirectMusic as music backend" ON)
 else(WIN32)
 option(ENABLE_OPENGL "Enable OpenGL 3.3" ${GL})
@@ -72,6 +73,35 @@ if (ENABLE_DXVK)
 	option(ENABLE_D3D "Enable Direct3D" ON)
 	pkg_check_modules(DXVK dxvk-d3d9)
 	add_definitions(-DUSE_DXVK)
+endif()
+
+if (ENABLE_OPENAL AND WIN32)
+	# The runtime is soft_oal.dll, copied beside Lithtech.exe as OpenAL32.dll. MP3 comes from Windows' ACM
+	set(OPENAL_PROBLEM)
+	foreach(f include/AL/al.h include/AL/efx.h libs/Win64/OpenAL32.def bin/Win64/soft_oal.dll)
+		if(NOT OPENAL_PROBLEM AND NOT EXISTS "${OPENAL_SDK_DIR}/${f}")
+			set(OPENAL_PROBLEM "no ${f} at OPENAL_SDK_DIR (${OPENAL_SDK_DIR})")
+		endif()
+	endforeach()
+	set(OPENAL_INCLUDEDIR "${OPENAL_SDK_DIR}/include/AL")
+	# The linker can't delay load through the release's own OpenAL32.lib, so make one from its .def
+	set(OPENAL_IMPORT_LIB "${CMAKE_BINARY_DIR}/OpenAL32.lib")
+	if(NOT OPENAL_PROBLEM AND NOT EXISTS "${OPENAL_IMPORT_LIB}")
+		execute_process(COMMAND "${CMAKE_AR}" /nologo /machine:x64
+			"/def:${OPENAL_SDK_DIR}/libs/Win64/OpenAL32.def" /name:OpenAL32.dll "/out:${OPENAL_IMPORT_LIB}"
+			RESULT_VARIABLE OPENAL_LIB_RESULT OUTPUT_QUIET)
+		if(NOT OPENAL_LIB_RESULT EQUAL 0)
+			set(OPENAL_PROBLEM "could not make ${OPENAL_IMPORT_LIB} from the release's OpenAL32.def")
+		endif()
+	endif()
+	set(OPENAL_LIBRARIES "${OPENAL_IMPORT_LIB}" msacm32)
+	set(OPENAL_RUNTIME_DLL "${OPENAL_SDK_DIR}/bin/Win64/soft_oal.dll")
+	if(OPENAL_PROBLEM)
+		message(WARNING "ENABLE_OPENAL: ${OPENAL_PROBLEM}. Building with DirectSound alone. "
+			"Unpack openal-soft-1.25.2-bin.zip from openal-soft.org there, or set OPENAL_SDK_DIR, and configure again.")
+		# For this configure only, as the cached option stays on for the next one
+		set(ENABLE_OPENAL OFF)
+	endif()
 endif()
 
 if (ENABLE_OPENAL AND NOT WIN32)
@@ -168,9 +198,8 @@ if(BUILD_ENGINE)
 		add_subdirectory(runtime/render_a/src/sys/d3d)	# LIB_D3DRender
 	endif(ENABLE_D3D)
 	 if(WIN32)
-        if(NOT ENABLE_OPENAL)
-            add_subdirectory(runtime/sound/src/sys/s_dx8)	# DLL_SndDrvDX8
-        endif(NOT ENABLE_OPENAL)
+        # With OpenAL too, because the engine falls back to it
+        add_subdirectory(runtime/sound/src/sys/s_dx8)	# DLL_SndDrvDX8
 
         if(ENABLE_DIRECTSHOW)
             add_subdirectory(libs/dshow)					# LIB_DShow
@@ -415,6 +444,11 @@ if(BUILD_TESTS)
     add_subdirectory(tests/ModelABC)
     add_subdirectory(tests/WorldV56)
 endif(BUILD_TESTS)
+
+# testOpenALDriver: the OpenAL driver's own output against the DirectSound driver's laws, with no sound card needed
+if(BUILD_TESTS AND ENABLE_OPENAL)
+    add_subdirectory(tests/OpenALDriver)
+endif()
 
 # testLT2ModelLightVS: LT2's model-light shaders on a real device
 if(BUILD_TESTS AND (ENABLE_DXVK OR WIN32))

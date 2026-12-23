@@ -1301,6 +1301,12 @@ LTRESULT CSoundMgr::Update()
         return LT_ERROR;
     }
 
+#ifdef USE_OPENAL
+    // Follow the output device and the window's focus
+    void copenal_Update( ILTSoundSys* pSoundSys );
+    copenal_Update( g_pSoundSys );
+#endif
+
     // Sometimes it takes a while to get the digital handle back
     if (m_bDigitalHandleReleased && m_bReacquireDigitalHandle)
         ReacquireDigitalHandle();

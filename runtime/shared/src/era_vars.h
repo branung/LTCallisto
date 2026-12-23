@@ -81,6 +81,9 @@ extern int32 g_bLT1IntersectPoly;
 extern int32 g_bLT1BoxHitNormal;
 extern int32 g_bLT1RaySolidOnly;
 
+// Sound
+extern int32 g_bLT1Reverb;
+
 // Server
 extern int32 g_bLT1SoundStep;
 extern int32 g_bLT1AutoDeactivate;

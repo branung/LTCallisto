@@ -119,6 +119,7 @@ int32	g_bLT1DimsDetach = 0; // An object whose box changes size is detached from
 int32	g_bLT1StairSwept = 0; // The stair step's box covers the whole move and moves with each push. Needs LT1StairStep and goes with LT1WorldOnce. Set on both client and server
 int32	g_bLT1WorldOnce = 0; // MoveObject collides with the main world once, after the other objects. Set on both client and server
 int32	g_bLT1SoundStep = 0; // The server's tracked sounds count down by game time rather than system time. Server only
+int32	g_bLT1Reverb = 0; // The room's reverb through the 3D provider's EAX names, as LT1 had it. Only the OpenAL driver answers it. Client only
 int32	g_bLT1AutoDeactivate = 0; // An object nothing has pinged for its deactivation time stops updating. Needs LT1 vis data. Server only
 int32	g_LT1Net = 0; // A console connect speaks LithTech 1.0's protocol through CLT1Driver, to join a retail Shogo or Blood 2 server. Client only
 int32	g_bLT1ServerCommands = 0; // The client sends its command states at the start of each frame, and the server keeps them for IsCommandOn and OnCommandOn, as LT1's did. Both sides
@@ -449,6 +450,13 @@ LTCommandVar	*g_pNameVar = LTNULL;
 LTBOOL		g_bUpdateServer = LTTRUE;
 
 int32	g_nSoundDebugLevel = 0;
+const char*	g_CV_SoundDriver = NULL; // "DirectSound" makes a Windows build with OpenAL use the DirectSound driver. Read when the sound starts
+// Whether the OpenAL driver is heard while another window is in front. DirectSound isn't, so Windows starts at 0
+#ifdef _WIN32
+int32	g_nSoundInBackground = 0;
+#else
+int32	g_nSoundInBackground = 1;
+#endif
 LTBOOL	g_bSoundShowCounts = LTFALSE;
 int32	g_nMusicTrace = 0; // One line per LT1 music section sequenced, rendered and started. Off by default
 
@@ -622,6 +630,8 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("CollideParticles", &g_CV_CollideParticles),
 	EV_LONG("SoundShowCounts", &g_bSoundShowCounts),
 	EV_LONG("SoundDebugLevel", &g_nSoundDebugLevel),
+	EV_STRING("SoundDriver", &g_CV_SoundDriver),
+	EV_LONG("SoundInBackground", &g_nSoundInBackground),
 	EV_LONG("MusicTrace", &g_nMusicTrace),
 	EV_LONG("ErrorLog", &g_bErrorLog),
 	EV_LONG("AlwaysFlushLog", &g_bAlwaysFlushLog),
@@ -661,6 +671,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT1StairSwept", &g_bLT1StairSwept),
 	EV_LONG("LT1WorldOnce", &g_bLT1WorldOnce),
 	EV_LONG("LT1SoundStep", &g_bLT1SoundStep),
+	EV_LONG("LT1Reverb", &g_bLT1Reverb),
 	EV_LONG("LT1AutoDeactivate", &g_bLT1AutoDeactivate),
 	EV_LONG("LT1Net", &g_LT1Net),
 	EV_LONG("LT1ServerCommands", &g_bLT1ServerCommands),

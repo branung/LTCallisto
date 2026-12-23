@@ -248,6 +248,9 @@ if (ENABLE_OPENAL)
 	set(exec_src ${exec_src}
 	../sound/src/sys/openal/openal.cpp
     )
+	if (WIN32)
+		set(exec_src ${exec_src} ../sound/src/sys/openal/openal_acm.cpp)
+	endif()
 elseif (NOT WIN32)
 	set(exec_src ${exec_src}
 	../sound/src/sys/linux/sdl.cpp
@@ -436,6 +439,14 @@ add_executable(${PROJECT_NAME} ${exec_src})
 set_target_properties(${PROJECT_NAME}
 	PROPERTIES OUTPUT_NAME Lithtech)
 target_link_libraries(${PROJECT_NAME} ${libs})
+
+if (WIN32 AND ENABLE_OPENAL AND OPENAL_RUNTIME_DLL)
+	# OpenAL32.dll loads on first use, so the game starts without it and falls back to DirectSound
+	target_link_options(${PROJECT_NAME} PRIVATE /DELAYLOAD:OpenAL32.dll)
+	target_link_libraries(${PROJECT_NAME} delayimp)
+	add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different "${OPENAL_RUNTIME_DLL}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/OpenAL32.dll")
+endif()
 
 if(LINUX)
     set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-g -fpermissive")
