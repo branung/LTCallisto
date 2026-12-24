@@ -32,7 +32,8 @@ Libraries and drivers used by the builds
 - **SDL2**, by Sam Lantinga and the SDL contributors, for windows, input and controllers.
 - **DXVK**, by Philip Rebohle and contributors, runs the Direct3D 9 renderer over Vulkan on Linux and macOS. **dxvk-native**, by Joshua Ashton, was the first native build of it.
 - **KosmicKrisp**, LunarG's Vulkan driver over Metal in Mesa, runs DXVK on macOS.
-- **OpenAL Soft**, by Chris Robinson, and **mpg123**, for sound and music on Linux and macOS.
+- **OpenAL Soft**, by Chris Robinson, for sound on Windows, Linux and macOS. The Windows packages include its library under the LGPL.
+- **mpg123**, for decoding MP3s on Linux and macOS.
 - **libcurl**, by Daniel Stenberg and contributors, which the launcher uses to check for updates.
 - **Microsoft's DirectX SDK** headers and libraries, for the Windows build.
 
