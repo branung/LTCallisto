@@ -2,6 +2,7 @@
 
 #include "soundinstance.h"
 #include "soundbuffer.h"
+#include "era_vars.h"
 #include "de_objects.h"
 #include "clientmgr.h"
 #include "clientshell.h"
@@ -699,6 +700,14 @@ LTRESULT CSoundInstance::Acquire3DSample( )
 		}
 
 		GetSoundSys()->Set3DUserData( m_h3DSample, SAMPLE_BUFFER, ( uintptr_t )m_pSoundBuffer );
+	}
+
+	// Under LT1Reverb, a 3D sample reverberates only when its sound asked for it
+	if( g_bLT1Reverb && GetClientILTSoundMgrImpl()->Use3DReverb( ) && !( m_dwPlaySoundFlags & PLAYSOUND_REVERB ))
+	{
+		char szMix[] = "EAX sample reverb mix";
+		float fReverbMix = 0.0f;
+		GetSoundSys()->Set3DSamplePreference( m_h3DSample, szMix, &fReverbMix );
 	}
 
 	GetSoundSys()->Set3DSampleDistances( m_h3DSample, m_fOuterRadius, m_fInnerRadius );

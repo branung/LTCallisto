@@ -83,6 +83,7 @@ extern int32 g_bLT1RaySolidOnly;
 
 // Sound
 extern int32 g_bLT1Reverb;
+extern int32 g_bLT1SoundOverflow;
 
 // Server
 extern int32 g_bLT1SoundStep;

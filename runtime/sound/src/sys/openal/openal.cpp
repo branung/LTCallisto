@@ -551,7 +551,6 @@ static void Reverb_Apply()
 	Reverb_Load(reverb, fDecay, Reverb_Clamp(fGain, 0.0f, 1.0f));
 }
 
-#ifdef USE_EAX20_HARDWARE_FILTERS
 // EAX levels are in hundredths of a decibel, and the lowest one means silence
 static float Reverb_Gain(float fMillibels, float fMax)
 {
@@ -603,7 +602,6 @@ static void Reverb_SetDirect(int nMillibels)
 	if (g_Reverb.m_bDirect)
 		p_alFilterf(g_Reverb.m_uiDirectFilter, AL_LOWPASS_GAIN, Reverb_Gain((float)nMillibels, 1.0f));
 }
-#endif // USE_EAX20_HARDWARE_FILTERS
 
 // Point a source's first send at the reverb, or at nothing
 static void Reverb_SetSend(ALuint uiSource, bool bSend)
@@ -1857,11 +1855,9 @@ public:
 	virtual S32			GetDigitalMasterVolume( LHDIGDRIVER hDig );
 	virtual S32			DigitalHandleRelease( LHDIGDRIVER hDriver );
 	virtual S32			DigitalHandleReacquire( LHDIGDRIVER hDriver );
-#ifdef USE_EAX20_HARDWARE_FILTERS
 	virtual bool		SetEAX20Filter( bool bEnable, LTSOUNDFILTERDATA* pFilterData );
 	virtual bool		SupportsEAX20Filter() { return g_Reverb.m_bEfx; }
 	virtual bool		SetEAX20BufferSettings( LH3DSAMPLE h3DSample, LTSOUNDFILTERDATA* pFilterData );
-#endif
 
 	// 3d sound provider functions
     virtual void        Set3DProviderMinBuffers(uint32 uiMinBuffers){};
@@ -2187,7 +2183,6 @@ void COpenALSoundSys::Close3DProvider( LHPROVIDER hLib )
 {
 }
 
-#ifdef USE_EAX20_HARDWARE_FILTERS
 // NOLF2's room filters
 bool COpenALSoundSys::SetEAX20Filter( bool bEnable, LTSOUNDFILTERDATA* pFilterData )
 {
@@ -2216,7 +2211,6 @@ bool COpenALSoundSys::SetEAX20BufferSettings( LH3DSAMPLE h3DSample, LTSOUNDFILTE
 	Reverb_SetSend( pSample->source, pSample->m_bReverbSend );
 	return true;
 }
-#endif // USE_EAX20_HARDWARE_FILTERS
 
 // The provider names LT1 set the room's reverb by
 void COpenALSoundSys::Set3DProviderPreference( LHPROVIDER hLib, char* sName, void* pVal )
@@ -3375,6 +3369,7 @@ S32	COpenALSoundSys::DecompressASI( void* pInData, U32 uiInSize, char* sFilename
 
 	char* pData = (char*)pInData;
 	uint32 dwData = uiInSize;
+#ifndef _WIN32	// Windows' decoder takes the RIFF image whole, because it needs its format
 	if (uiInSize >= 12 && !memcmp(pData, "RIFF", 4) && !memcmp(pData + 8, "WAVE", 4))
 	{
 		uint32 dwRiff = 0;
@@ -3396,6 +3391,7 @@ S32	COpenALSoundSys::DecompressASI( void* pInData, U32 uiInSize, char* sFilename
 			pos += 8 + dwLen + (dwLen & 1);
 		}
 	}
+#endif
 
 	WAVEFORMATEX wfmt;
 	memset(&wfmt, 0, sizeof(wfmt));

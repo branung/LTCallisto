@@ -5,6 +5,7 @@
 #include "clientmgr.h" 
 #include "clientshell.h"
 #include "wave.h"
+#include "era_vars.h"
 
 //------------------------------------------------------------------
 //------------------------------------------------------------------
@@ -64,7 +65,7 @@ typedef LHSTREAM                    HSTREAM;
 typedef struct
 {
 	int FilterID;
-	char* FilterName;
+	const char* FilterName;
 } FilterDesc;
 
 FilterDesc FilterList[] =
@@ -432,14 +433,19 @@ LTRESULT CSoundMgr::Init(InitSoundInfo &soundInit)
 
 	    g_pSoundSys->SetListenerDoppler( m_h3DListener, soundInit.m_fDopplerFactor );
 
-
-        // Check for eax support
-#ifdef USE_EAX20_HARDWARE_FILTERS
-		if ( g_pSoundSys->SupportsEAX20Filter() )
-		{
-			m_b3DReverb = true;
-		}
-#endif
+        // LT1's test for reverb: a provider that has it answers with its environment, and others leave the -1
+        if (g_bLT1Reverb)
+        {
+            char szEnvironment[] = "EAX environment selection";
+            int32 nEnvironment = -1;
+            m_b3DReverb = false;
+            g_pSoundSys->Get3DProviderAttribute(m_3DProvider.m_hProvider, szEnvironment, &nEnvironment);
+            if (nEnvironment != -1)
+            {
+                soundInit.m_dwResults |= INITSOUNDINFORESULTS_REVERB;
+                m_b3DReverb = true;
+            }
+        }
     }
 
     if (bRemoveSounds)
@@ -492,6 +498,20 @@ LTRESULT CSoundMgr::Init(InitSoundInfo &soundInit)
 
     soundInit.m_nVolume = LTMIN(soundInit.m_nVolume, 100);
     SetVolume((uint8)soundInit.m_nVolume);
+
+    // LT1 starts every reverb silent, in the generic environment, until the game sets one
+    if (g_bLT1Reverb && (m_bSWReverb || m_b3DReverb))
+    {
+        ReverbProperties reverbProperties;
+        reverbProperties.m_dwParams = REVERBPARAM_VOLUME | REVERBPARAM_ACOUSTICS | REVERBPARAM_REFLECTTIME |
+            REVERBPARAM_DECAYTIME | REVERBPARAM_DAMPING;
+        reverbProperties.m_fVolume = 0.0f;
+        reverbProperties.m_dwAcoustics = 0;
+        reverbProperties.m_fReflectTime = 0.0f;
+        reverbProperties.m_fDecayTime = 0.1f;
+        reverbProperties.m_fDamping = 0.99f;
+        SetReverbProperties(&reverbProperties);
+    }
 
     m_dwCurTime = g_pSoundSys->MsCount();
 
@@ -1460,6 +1480,35 @@ LTRESULT CSoundMgr::Update()
                 continue;
             else
                 continue;
+        }
+
+        // LT1's order: a 3D sound that finds no 3D channel takes an ordinary one, and only then somebody else's
+        if (g_bLT1SoundOverflow)
+        {
+            const bool b3D = pSoundInstance->GetType() == SOUNDTYPE_3D;
+            if (m_nMax3DSamples && (b3D || (m_b3DReverb && (pSoundInstance->GetPlaySoundFlags() & PLAYSOUND_REVERB))) &&
+                pSoundInstance->Acquire3DSample() == LT_OK)
+                continue;
+
+            if (pSoundInstance->AcquireSample() == LT_OK)
+                continue;
+
+            for (dwSearchIndex = m_dwNumSoundInstances - 1; dwSearchIndex > dwIndex; dwSearchIndex--)
+            {
+                pSearchSoundInstance = m_SoundInstanceList[dwSearchIndex];
+
+                const bool bOrdinary = pSearchSoundInstance->GetSample() != LTNULL;
+                if (!bOrdinary && !(b3D && pSearchSoundInstance->Get3DSample()))
+                    continue;
+
+                pSearchSoundInstance->Silence();
+                if (bOrdinary)
+                    pSoundInstance->AcquireSample();
+                else
+                    pSoundInstance->Acquire3DSample();
+                break;
+            }
+            continue;
         }
 
         // Check if sample needs reverb or is 3d
@@ -2465,6 +2514,70 @@ LTRESULT CSoundMgr::UpdateVolumeSettings()
 //----------------------------------------------------------------------------------------------
 LTRESULT CSoundMgr::SetReverbProperties(ReverbProperties *pReverbProperties)
 {
+    // LT1's version. Each field is clamped and written back to the caller's copy, and a change sends the provider
+    // the environment, effect volume and decay time. The reflect time and damping are kept but never sent.
+    if (g_bLT1Reverb)
+    {
+        if (!pReverbProperties)
+            RETURN_ERROR(1, CSoundMgr::SetReverbProperties, LT_INVALIDPARAMS);
+
+        if (!m_bValid || (!m_bSWReverb && !m_b3DReverb))
+            return LT_ERROR;
+
+        bool bUpdate = false;
+        if (pReverbProperties->m_dwParams & REVERBPARAM_ACOUSTICS)
+        {
+            if (pReverbProperties->m_dwAcoustics >= 26)
+                pReverbProperties->m_dwAcoustics = 0;
+            if (m_dwReverbAcoustics != pReverbProperties->m_dwAcoustics)
+            {
+                bUpdate = true;
+                m_dwReverbAcoustics = pReverbProperties->m_dwAcoustics;
+            }
+        }
+        if (pReverbProperties->m_dwParams & REVERBPARAM_VOLUME)
+        {
+            pReverbProperties->m_fVolume = LTCLAMP(pReverbProperties->m_fVolume, 0.0f, 1.0f);
+            if (m_fReverbVolume != pReverbProperties->m_fVolume)
+            {
+                m_fReverbVolume = pReverbProperties->m_fVolume;
+                bUpdate = true;
+            }
+        }
+        if (pReverbProperties->m_dwParams & REVERBPARAM_REFLECTTIME)
+            m_fReverbReflectTime = LTCLAMP(pReverbProperties->m_fReflectTime, 0.0f, 5.0f);
+        if (pReverbProperties->m_dwParams & REVERBPARAM_DECAYTIME)
+        {
+            pReverbProperties->m_fDecayTime = LTCLAMP(pReverbProperties->m_fDecayTime, 0.001f, 20.0f);
+            if (m_fReverbDecayTime != pReverbProperties->m_fDecayTime)
+            {
+                m_fReverbDecayTime = pReverbProperties->m_fDecayTime;
+                bUpdate = true;
+            }
+        }
+        if (pReverbProperties->m_dwParams & REVERBPARAM_DAMPING)
+        {
+            pReverbProperties->m_fDamping = LTCLAMP(pReverbProperties->m_fDamping, 0.0f, 2.0f);
+            if (m_fReverbDamping != pReverbProperties->m_fDamping)
+            {
+                m_fReverbDamping = pReverbProperties->m_fDamping;
+                bUpdate = true;
+            }
+        }
+
+        if (m_b3DReverb && bUpdate)
+        {
+            char szEnvironment[] = "EAX environment selection";
+            char szVolume[] = "EAX effect volume";
+            char szDecay[] = "EAX decay time";
+            int32 nEnvironment = (int32)m_dwReverbAcoustics;
+            g_pSoundSys->Set3DProviderPreference(m_3DProvider.m_hProvider, szEnvironment, &nEnvironment);
+            g_pSoundSys->Set3DProviderPreference(m_3DProvider.m_hProvider, szVolume, &m_fReverbVolume);
+            g_pSoundSys->Set3DProviderPreference(m_3DProvider.m_hProvider, szDecay, &m_fReverbDecayTime);
+        }
+        return LT_OK;
+    }
+
 // This is the old system for setting reverb - MAG - 4/2/02, so I commented it out
 
 /*
@@ -2541,6 +2654,28 @@ LTRESULT CSoundMgr::SetReverbProperties(ReverbProperties *pReverbProperties)
 //----------------------------------------------------------------------------------------------
 LTRESULT CSoundMgr::GetReverbProperties(ReverbProperties *pReverbProperties)
 {
+    // LT1's version, which also tests the decay time's bit for the damping
+    if (g_bLT1Reverb)
+    {
+        if (!pReverbProperties)
+            RETURN_ERROR(1, CSoundMgr::GetReverbProperties, LT_INVALIDPARAMS);
+
+        if (!m_bValid || (!m_bSWReverb && !m_b3DReverb))
+            return LT_ERROR;
+
+        if (pReverbProperties->m_dwParams & REVERBPARAM_ACOUSTICS)
+            pReverbProperties->m_dwAcoustics = m_dwReverbAcoustics;
+        if (pReverbProperties->m_dwParams & REVERBPARAM_VOLUME)
+            pReverbProperties->m_fVolume = m_fReverbVolume;
+        if (pReverbProperties->m_dwParams & REVERBPARAM_REFLECTTIME)
+            pReverbProperties->m_fReflectTime = m_fReverbReflectTime;
+        if (pReverbProperties->m_dwParams & REVERBPARAM_DECAYTIME)
+            pReverbProperties->m_fDecayTime = m_fReverbDecayTime;
+        if (pReverbProperties->m_dwParams & REVERBPARAM_DECAYTIME)
+            pReverbProperties->m_fDamping = m_fReverbDamping;
+        return LT_OK;
+    }
+
 // This is the old system for setting reverb - MAG - 4/2/02, so I commented it out
 /*
     if (!pReverbProperties)
@@ -3036,9 +3171,13 @@ LTRESULT CSoundMgr::SetSoundFilterParam(const char *pParam, float fValue)
 
 LTRESULT CSoundMgr::EnableSoundFilter(bool bEnable)
 {
-	DWORD dwIndex;
+	uint32 dwIndex;
 
 	if (!g_pSoundSys) return LT_ERROR;
+
+	// This moves 2D sounds that ask for reverb to 3D channels, so it waits for a game that uses filters
+	if ( bEnable && m_nMax3DSamples && g_pSoundSys->SupportsEAX20Filter() )
+		m_b3DReverb = true;
 
 	g_pSoundSys->SetEAX20Filter( bEnable, &m_FilterData );
 

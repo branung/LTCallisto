@@ -128,9 +128,7 @@ void dsi_PrintToConsole(const char* pMsg, ...) {}
 void* LTMemAlloc(size_t nSize) { return malloc(nSize); }
 void LTMemFree(void* pMem) { free(pMem); }
 
-#ifdef USE_EAX20_HARDWARE_FILTERS
 void LTFILTERREVERB::SetParam(const char*, float) {}	// In iltsound.cpp, but the test sets the fields
-#endif
 
 static int g_nFailed, g_nPassed;
 
@@ -352,7 +350,6 @@ static Tail Burst(ILTSoundSys* pSys, LHDIGDRIVER hDig, bool b3D)
 	return t;
 }
 
-#ifdef USE_EAX20_HARDWARE_FILTERS
 static void RoomFilters(ILTSoundSys* pSys, LHDIGDRIVER hDig)
 {
 	LTFILTERREVERB f;
@@ -401,7 +398,6 @@ static void RoomFilters(ILTSoundSys* pSys, LHDIGDRIVER hDig)
 	t = Burst(pSys, hDig, true);
 	Check(t.fEarly < -90.0 && Near(t.fDry, none.fDry, 0.01), "the filter off: no tail, and the sound at its own level");
 }
-#endif // USE_EAX20_HARDWARE_FILTERS
 
 // LT1's reverb, and what its 3D channels cost a sound
 static void LT1Reverb(ILTSoundSys* pSys, LHDIGDRIVER hDig, LH3DPOBJECT hListener)
@@ -777,6 +773,19 @@ int main(int argc, char** argv)
 			}
 			Check(fMs[0] > 100.0 && Near(fMs[1], fMs[0] / 2.0, 20.0) && Near(fMs[2], fMs[0], 10.0),
 				"MP3: %.0f ms as recorded, %.0f ms at twice the rate, %.0f ms as recorded again", fMs[0], fMs[1], fMs[2]);
+
+			// As InitFromCompressed asks for it, with the whole file and the data chunk's length
+			char szExt[] = ".mp3";
+			void* pWav = NULL;
+			uint32 uiWav = 0;
+			double fDecoded = 0.0;
+			if (pSys->DecompressASI(mp3.data(), uiData, szExt, &pWav, &uiWav, NULL) && uiWav > 46)
+			{
+				const WAVEFORMATEX* pPcm = (const WAVEFORMATEX*)((const char*)pWav + 20);
+				fDecoded = (uiWav - 46) * 1000.0 / (pPcm->nSamplesPerSec * pPcm->nChannels * 2.0);
+				pSys->MemFreeLock(pWav);
+			}
+			Check(Near(fDecoded, fMs[0], 30.0), "MP3: decoded whole for NOLF2's lip sync, %.0f ms", fDecoded);
 		}
 	}
 
@@ -785,10 +794,8 @@ int main(int argc, char** argv)
 
 	LT1Reverb(pSys, hDig, hListener);
 
-#ifdef USE_EAX20_HARDWARE_FILTERS
 	printf("-- room filters (EAX 2.0)\n");
 	RoomFilters(pSys, hDig);
-#endif
 
 	printf("-- the output and the window\n");
 	{

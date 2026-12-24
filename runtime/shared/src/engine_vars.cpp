@@ -120,6 +120,7 @@ int32	g_bLT1StairSwept = 0; // The stair step's box covers the whole move and mo
 int32	g_bLT1WorldOnce = 0; // MoveObject collides with the main world once, after the other objects. Set on both client and server
 int32	g_bLT1SoundStep = 0; // The server's tracked sounds count down by game time rather than system time. Server only
 int32	g_bLT1Reverb = 0; // The room's reverb through the 3D provider's EAX names, as LT1 had it. Only the OpenAL driver answers it. Client only
+int32	g_bLT1SoundOverflow = 0; // A 3D sound that finds every 3D channel taken plays on an ordinary one, instead of waiting and starting late. Client only
 int32	g_bLT1AutoDeactivate = 0; // An object nothing has pinged for its deactivation time stops updating. Needs LT1 vis data. Server only
 int32	g_LT1Net = 0; // A console connect speaks LithTech 1.0's protocol through CLT1Driver, to join a retail Shogo or Blood 2 server. Client only
 int32	g_bLT1ServerCommands = 0; // The client sends its command states at the start of each frame, and the server keeps them for IsCommandOn and OnCommandOn, as LT1's did. Both sides
@@ -672,6 +673,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT1WorldOnce", &g_bLT1WorldOnce),
 	EV_LONG("LT1SoundStep", &g_bLT1SoundStep),
 	EV_LONG("LT1Reverb", &g_bLT1Reverb),
+	EV_LONG("LT1SoundOverflow", &g_bLT1SoundOverflow),
 	EV_LONG("LT1AutoDeactivate", &g_bLT1AutoDeactivate),
 	EV_LONG("LT1Net", &g_LT1Net),
 	EV_LONG("LT1ServerCommands", &g_bLT1ServerCommands),

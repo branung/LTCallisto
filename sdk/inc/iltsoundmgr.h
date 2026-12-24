@@ -10,10 +10,9 @@
 
 // uncomment one of these for filter support
 // #define USE_DX8_SOFTWARE_FILTERS
-#ifdef _M_IX86
+// The EAX 2.0 filters are always in the interface, and the sound driver says whether it can play them
 #ifndef USE_EAX20_HARDWARE_FILTERS
 #define USE_EAX20_HARDWARE_FILTERS
-#endif
 #endif
 
 /*!  Base sound mgr interface.  (shared between client and server) */
@@ -400,46 +399,6 @@ Used for: Audio.
 
 #endif
 
-#ifdef USE_EAX20_HARDWARE_FILTERS
-
-/*!
-\param  pFilter     Name of the filter.
-
-returns \b LT_NOTFOUND if an unknown filter is requested; otherwise,
-\b LT_OK.
-
-Set a current sound engine filter
-
-Used for: Audio.  
-*/
-    virtual LTRESULT SetSoundFilter(const char *pFilter) = 0;
-
-/*!
-\param  pParam      Name of the parameter.
-\param  fValue      Value of the parameter.
-\return \b LT_ERROR when engine does not support filters, 
-\b LT_NOTFOUND when an unknown parameter is requested;
-otherwise, returns \b LT_OK.
-
-Set a parameter of a filter.
-
-Used for: Audio.  
-*/
-    virtual LTRESULT SetSoundFilterParam(const char *pParam, float fValue) = 0;
-
-/*!
-\param  bEnable    Enable or disable current filter in engine
-\return \b LT_ERROR when engine does not support filters, 
-otherwise, returns \b LT_OK.
-
-Turn on or off the current filter
-
-Used for: Audio.  
-*/
-    virtual LTRESULT EnableSoundFilter( bool bEnable ) = 0;
-
-#endif
-
 /*!
 \param  hSound      Handle to sound.
 \param  pPos        New position of sound. Can be \b NULL.
@@ -527,6 +486,47 @@ Used for: Audio.
 		virtual LTRESULT	SetListener( bool bListenerInClient, 
 			LTVector *pPos, LTRotation *pRot, bool bTeleport ) = 0;
 		
+// Last, so a game module built before they were here still finds the others
+#ifdef USE_EAX20_HARDWARE_FILTERS
+
+/*!
+\param  pFilter     Name of the filter.
+
+returns \b LT_NOTFOUND if an unknown filter is requested; otherwise,
+\b LT_OK.
+
+Set a current sound engine filter
+
+Used for: Audio.  
+*/
+    virtual LTRESULT SetSoundFilter(const char *pFilter) = 0;
+
+/*!
+\param  pParam      Name of the parameter.
+\param  fValue      Value of the parameter.
+\return \b LT_ERROR when engine does not support filters, 
+\b LT_NOTFOUND when an unknown parameter is requested;
+otherwise, returns \b LT_OK.
+
+Set a parameter of a filter.
+
+Used for: Audio.  
+*/
+    virtual LTRESULT SetSoundFilterParam(const char *pParam, float fValue) = 0;
+
+/*!
+\param  bEnable    Enable or disable current filter in engine
+\return \b LT_ERROR when engine does not support filters, 
+otherwise, returns \b LT_OK.
+
+Turn on or off the current filter
+
+Used for: Audio.  
+*/
+    virtual LTRESULT EnableSoundFilter( bool bEnable ) = 0;
+
+#endif
+
 	};
 
 

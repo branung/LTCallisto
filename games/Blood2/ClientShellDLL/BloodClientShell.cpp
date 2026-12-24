@@ -71,6 +71,7 @@ PhysicsState	  g_waterPhysicsState;
 #define max(a,b)	(a > b ? a : b)
 
 #define SOUND_REVERB_UPDATE_PERIOD		0.33f
+#define SOUND_REVERB_DEFAULT_LEVEL		3.0f	// ReverbLevel when it isn't set. The original 1 can't be heard through OpenAL.
 #define PLAYER_MULTI_UPDATE_TIMER		0.14f
 
 #define	MSG_SOUND_STRING	"sounds\\events\\woodclank2a.wav"
@@ -757,7 +758,7 @@ DRESULT CBloodClientShell::InitSound()
 			m_fReverbLevel = g_pClientDE->GetVarValueFloat( hVar );
 		}
 		else
-			m_fReverbLevel = 1.0f;
+			m_fReverbLevel = SOUND_REVERB_DEFAULT_LEVEL;
 
 		reverbProperties.m_dwParams = REVERBPARAM_VOLUME;
 		reverbProperties.m_fVolume = m_fReverbLevel;
@@ -2177,16 +2178,18 @@ void CBloodClientShell::UpdateSoundReverb( )
 		fReverbLevel = g_pClientDE->GetVarValueFloat( hVar );
 	}
 	else
-		fReverbLevel = 1.0f;
+		fReverbLevel = SOUND_REVERB_DEFAULT_LEVEL;
 
 	// Check if reverb was off and is still off
 	if( fReverbLevel < 0.001f && m_fReverbLevel < 0.001f )
 		return;
 
+	// A changed level applies at once, and 0 turns the reverb off
+	const DBOOL bNewLevel = ( fReverbLevel != m_fReverbLevel );
 	m_fReverbLevel = fReverbLevel;
 
 	// Check if it's time yet
-	if( g_pClientDE->GetTime( ) < m_fNextSoundReverbTime )
+	if( !bNewLevel && g_pClientDE->GetTime( ) < m_fNextSoundReverbTime )
 		return;
 
 	// Update timer
@@ -2203,7 +2206,7 @@ void CBloodClientShell::UpdateSoundReverb( )
 	g_pClientDE->Physics( )->GetObjectDims( hPlayerObj, &vPlayerDims );
 
 	// Player must move at least 2x his dims mag before reverb is checked again.
-	if( VEC_DISTSQR( query.m_From, m_vLastReverbPos ) < 4 * VEC_MAGSQR( vPlayerDims ))
+	if( !bNewLevel && VEC_DISTSQR( query.m_From, m_vLastReverbPos ) < 4 * VEC_MAGSQR( vPlayerDims ))
 		return;
 
 	VEC_COPY( m_vLastReverbPos, query.m_From );

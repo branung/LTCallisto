@@ -162,6 +162,15 @@ static const LT1Var s_aLT1Set[] =
     // the server saw every held key a tick late, and every key driven animation with it (both sides)
     { "LT1ServerCommands",     "1", LT1_BOTH },
 
+    // Shogo and Blood 2: the room's reverb, sent to the 3D provider as LT1 did. It needs 3D sound,
+    // and only the OpenAL driver plays it
+    { "LT1Reverb",             "1", LT1_CLIENT },
+
+    // Shogo and Blood 2: a 3D sound that finds every 3D channel taken plays on an ordinary one.
+    // Without it the sound waits, starts late and loses its beginning.
+    // Blood 2: two Mac-10s at once lost the front of about half their shots
+    { "LT1SoundOverflow",      "1", LT1_CLIENT },
+
     // Shogo and Blood 2: the rest of the rows both games set the same way.
     // Each was measured in Shogo and confirmed in Blood 2's own binaries
     
