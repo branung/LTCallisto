@@ -873,6 +873,7 @@ BEGIN
     IDS_SOUND_FX            "sound fx"
     IDS_SOUND_FXVOL         "sound fx volume"
     IDS_SOUND_QUALITY       "sound fx quality"
+    IDS_SOUND_3D            "3d sound"
     IDS_SOUND_NONE          "none"
     IDS_SOUND_IMA           "direct music"
     IDS_LOW                 "low"

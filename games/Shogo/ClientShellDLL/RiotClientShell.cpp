@@ -47,8 +47,15 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <chrono>
 #include "iltmath.h"
 #include "AutoMessage.h"
+
+// The menu's 3D sound row restarts the sound once it has been left alone this long, because a held button keeps flipping it
+static const std::chrono::milliseconds k3DSoundWait(350);
+static std::chrono::steady_clock::time_point s_3DSoundAt;
+static bool s_b3DSoundPending = false;
+static bool s_b3DSoundInForce = false;		// What the last InitSound was asked for
 
 static ILTMath* pMath;
 define_holder(ILTMath, pMath);
@@ -562,6 +569,54 @@ CRiotClientShell::~CRiotClientShell()
 
 // ----------------------------------------------------------------------- //
 //
+//	ROUTINE:	CRiotClientShell::Is3DSoundOn
+//
+//	PURPOSE:	Whether InitSound looks for a 3D provider. It does when neither variable is set.
+//				Set3DSound writes "none" over a provider's name to turn it off.
+//
+// ----------------------------------------------------------------------- //
+
+LTBOOL CRiotClientShell::Is3DSoundOn()
+{
+	HCONSOLEVAR hVar = g_pLTClient->GetConsoleVar( "3DSoundProvider" );
+	const bool bUnset = !hVar;
+	if( hVar )
+	{
+		const uint32 dwProviderID = ( uint32 )g_pLTClient->GetVarValueFloat( hVar );
+		if( dwProviderID != SOUND3DPROVIDERID_NONE && dwProviderID != SOUND3DPROVIDERID_UNKNOWN )
+			return LTTRUE;
+	}
+
+	hVar = g_pLTClient->GetConsoleVar( "3DSoundProviderName" );
+	if( !hVar )
+		return bUnset ? LTTRUE : LTFALSE;
+	const char* pName = g_pLTClient->GetVarValueString( hVar );
+	return ( pName && pName[0] && _stricmp( pName, "none" ) != 0 ) ? LTTRUE : LTFALSE;
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CRiotClientShell::Set3DSound
+//
+//	PURPOSE:	Saves the sound menu's 3D sound choice, and has Update restart the sound with it
+//
+// ----------------------------------------------------------------------- //
+
+void CRiotClientShell::Set3DSound( LTBOOL bOn )
+{
+	if( ( bOn != LTFALSE ) == ( Is3DSoundOn() != LTFALSE ) )
+		return;
+
+	g_pLTClient->RunConsoleString( bOn ? "+3DSoundProvider 1" : "+3DSoundProvider 0" );
+	if( !bOn && g_pLTClient->GetConsoleVar( "3DSoundProviderName" ))
+		g_pLTClient->RunConsoleString( "+3DSoundProviderName none" );
+
+	s_b3DSoundPending = true;
+	s_3DSoundAt = std::chrono::steady_clock::now();
+}
+
+// ----------------------------------------------------------------------- //
+//
 //	ROUTINE:	CRiotClientShell::InitSound
 //
 //	PURPOSE:	Initialize the sounds
@@ -588,6 +643,7 @@ void CRiotClientShell::InitSound()
 	if (AdvancedDisableSound())
 		return;
 
+	s_b3DSoundInForce = ( Is3DSoundOn() != LTFALSE );
 	soundInfo.Init();
 
 	// Reload the sounds if there are any
@@ -601,6 +657,11 @@ void CRiotClientShell::InitSound()
 	}
 	else
 		dwProviderID = SOUND3DPROVIDERID_NONE;
+
+	// With neither variable set, 3D sound is on. A driver with no 3D provider then plays without one instead of failing.
+	const bool b3DByDefault = !hVar && !g_pLTClient->GetConsoleVar( "3DSoundProviderName" );
+	if( b3DByDefault )
+		dwProviderID = SOUND3DPROVIDERID_DS3D_HARDWARE;
 
 	// Can also be set by provider name, in which case the id will be set to UNKNOWN.
 	if( dwProviderID == SOUND3DPROVIDERID_NONE || dwProviderID == SOUND3DPROVIDERID_UNKNOWN )
@@ -618,7 +679,7 @@ void CRiotClientShell::InitSound()
 	if( dwProviderID != SOUND3DPROVIDERID_NONE )
 	{
 		((ILTClientSoundMgr*)g_pLTClient->SoundMgr())->GetSound3DProviderLists( pSound3DProviderList, LTFALSE, 16 );
-		if( !pSound3DProviderList )
+		if( !pSound3DProviderList && !b3DByDefault )
 		{
 			m_resSoundInit = LT_NO3DSOUNDPROVIDER;
 			return;
@@ -639,6 +700,17 @@ void CRiotClientShell::InitSound()
 
 			// Not this one, try next one.
 			pSound3DProvider = pSound3DProvider->m_pNextProvider;
+		}
+
+		// A number the sound driver doesn't offer takes DirectSound's default, which plays without 3D channels,
+		// or the first provider there is. OpenAL only offers 1, and DirectSound on current Windows only 2 and 3
+		if( !pSound3DProvider && dwProviderID != SOUND3DPROVIDERID_UNKNOWN )
+		{
+			pSound3DProvider = pSound3DProviderList;
+			while( pSound3DProvider && pSound3DProvider->m_dwProviderID != SOUND3DPROVIDERID_DS3D_DEFAULT )
+				pSound3DProvider = pSound3DProvider->m_pNextProvider;
+			if( !pSound3DProvider )
+				pSound3DProvider = pSound3DProviderList;
 		}
 
 		// Check if we found one.
@@ -689,12 +761,22 @@ void CRiotClientShell::InitSound()
 
 	// Go initialize the sounds.
 	m_bUseReverb = LTFALSE;
-	if(( m_resSoundInit = ((ILTClientSoundMgr*)g_pLTClient->SoundMgr())->InitSound(&soundInfo)) == LT_OK )
+	m_resSoundInit = ((ILTClientSoundMgr*)g_pLTClient->SoundMgr())->InitSound(&soundInfo);
+	if( m_resSoundInit == LT_NO3DSOUNDPROVIDER && b3DByDefault )
+	{
+		soundInfo.m_sz3DProvider[0] = 0;
+		m_resSoundInit = ((ILTClientSoundMgr*)g_pLTClient->SoundMgr())->InitSound(&soundInfo);
+	}
+	if( m_resSoundInit == LT_OK )
 	{
 		if( soundInfo.m_dwResults & INITSOUNDINFORESULTS_REVERB )
 		{
 			m_bUseReverb = LTTRUE;
 		}
+
+		// The driver starts again with no room, so send the player's at once instead of after the next walk
+		VEC_INIT( m_vLastReverbPos );
+		m_fNextSoundReverbTime = 0.0f;
 
 		hVar = g_pLTClient->GetConsoleVar( "ReverbLevel" );
 		if( hVar )
@@ -1812,6 +1894,14 @@ void CRiotClientShell::PreUpdate()
 void CRiotClientShell::Update()
 {
 	if (!g_pLTClient) return;
+
+	// The sound menu's 3D sound row, once it has been left alone
+	if (s_b3DSoundPending && std::chrono::steady_clock::now() - s_3DSoundAt >= k3DSoundWait)
+	{
+		s_b3DSoundPending = false;
+		if (( Is3DSoundOn() != LTFALSE ) != s_b3DSoundInForce)
+			InitSound();
+	}
 
 	// SHOGO_RANDTRACE=3: the client's draws since the last update, and the stream's state
 	if (s_nClientRandTrace == 3)

@@ -28,6 +28,10 @@ public:
 	virtual void		Return();
 	virtual void		Esc();
 
+	// A click flips the 3D sound row
+	virtual void		Activate (int nItem);
+	virtual int			GetItemWidth (int nItem);
+
 	virtual void		Draw (HSURFACE hScreen, int nScreenWidth, int nScreenHeight, int nTextOffset = 0);
 
 protected:
@@ -45,6 +49,7 @@ protected:
 
 	GENERIC_ITEM		m_MusicSource;
 	GENERIC_ITEM		m_SoundFx;
+	GENERIC_ITEM		m_Sound3D;
 	GENERIC_ITEM		m_SoundQuality;
 	CSlider				m_sliderMusicVolume;
 	CSlider				m_sliderSoundVolume;

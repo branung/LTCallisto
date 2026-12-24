@@ -162,6 +162,8 @@ class CBloodClientShell : public CClientShellDE
 		void			StartNewGame(const char *pszWorld);
 		DBOOL			StartNewWorld(const char *pszWorld, DBYTE nGameType, DBYTE nLoadType, DBYTE nDifficulty = DIFFICULTY_EASY);
 		DRESULT			InitSound();
+		DBOOL			Is3DSoundOn();
+		void			Set3DSound(DBOOL bOn);
 
 		HSOUNDDE		PlaySound(char* sSound, DBOOL bStream=DFALSE, DBOOL bLoop=DFALSE, DBOOL bGetHandle=DFALSE);
 

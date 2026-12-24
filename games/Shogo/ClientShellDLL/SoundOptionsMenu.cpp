@@ -206,6 +206,23 @@ void CSoundOptionsMenu::Left()
 			pClientShell->InitSound();
 		}
 	}
+	else if (m_nSelection == 5)
+	{
+		// 3D sound, and the room reverb that needs it
+		if (!pSettings->SoundEnabled())
+		{
+			pClientShell->DoMessageBox (IDS_NOSOUNDCHANGE, TH_ALIGN_CENTER);
+			return;
+		}
+
+		pClientShell->Set3DSound (!pClientShell->Is3DSoundOn());
+
+		if (m_Sound3D.hMenuItem) m_pClientDE->DeleteSurface (m_Sound3D.hMenuItem);
+		if (m_Sound3D.hMenuItemSelected) m_pClientDE->DeleteSurface (m_Sound3D.hMenuItemSelected);
+
+		m_Sound3D.hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, m_pRiotMenu->GetFont12n(), pClientShell->Is3DSoundOn() ? IDS_ON : IDS_OFF);
+		m_Sound3D.hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, m_pRiotMenu->GetFont12s(), pClientShell->Is3DSoundOn() ? IDS_ON : IDS_OFF);
+	}
 	
 	CBaseMenu::Left();
 }
@@ -260,7 +277,7 @@ void CSoundOptionsMenu::Right()
 		pSettings->Sound[RS_SND_SOUNDVOL].nValue = (LTFLOAT)m_sliderSoundVolume.GetPos() * 9;
 		pSettings->ImplementSoundVolume();
 	}
-	else if (m_nSelection == 4)
+	else if (m_nSelection == 4 || m_nSelection == 5)
 	{
 		Left();
 		return;
@@ -293,7 +310,7 @@ void CSoundOptionsMenu::Return()
 {
 	if (!m_pRiotMenu) return;
 
-	if (m_nSelection == 5)
+	if (m_nSelection == 6)
 	{
 		m_pRiotMenu->SetCurrentMenu (m_pParent);
 		CBaseMenu::Return();
@@ -303,6 +320,27 @@ void CSoundOptionsMenu::Return()
 void CSoundOptionsMenu::Esc()
 {
 	CBaseMenu::Esc();
+}
+
+void CSoundOptionsMenu::Activate (int nItem)
+{
+	if (nItem == 5)
+		Left();
+	else
+		CBaseMenu::Activate (nItem);
+}
+
+int CSoundOptionsMenu::GetItemWidth (int nItem)
+{
+	// Out to the row's ON or OFF, so a click on it counts
+	if (nItem == 5 && m_pClientDE && m_Sound3D.hMenuItem)
+	{
+		uint32 nWidth, nHeight;
+		m_pClientDE->GetSurfaceDims (m_Sound3D.hMenuItem, &nWidth, &nHeight);
+		return m_nSecondColumn + (int)nWidth;
+	}
+
+	return CBaseMenu::GetItemWidth (nItem);
 }
 
 void CSoundOptionsMenu::Draw (HSURFACE hScreen, int nScreenWidth, int nScreenHeight, int nTextOffset)
@@ -321,6 +359,8 @@ void CSoundOptionsMenu::Draw (HSURFACE hScreen, int nScreenWidth, int nScreenHei
 	m_sliderSoundVolume.Draw (hScreen, m_nMenuX + m_nSecondColumn, y);
 	y += m_GenericItem[3].szMenuItem.cy + m_nMenuSpacing;
 	m_pClientDE->DrawSurfaceToSurfaceTransparent (hScreen, m_nSelection == 4 ? m_SoundQuality.hMenuItemSelected : m_SoundQuality.hMenuItem, LTNULL, m_nMenuX + m_nSecondColumn, y, LTNULL);
+	y += m_GenericItem[4].szMenuItem.cy + m_nMenuSpacing;
+	m_pClientDE->DrawSurfaceToSurfaceTransparent (hScreen, m_nSelection == 5 ? m_Sound3D.hMenuItemSelected : m_Sound3D.hMenuItem, LTNULL, m_nMenuX + m_nSecondColumn, y, LTNULL);
 }
 
 LTBOOL CSoundOptionsMenu::LoadSurfaces()
@@ -331,6 +371,9 @@ LTBOOL CSoundOptionsMenu::LoadSurfaces()
 
 	CRiotSettings* pSettings = m_pRiotMenu->GetSettings();
 	if (!pSettings) return LTFALSE;
+
+	CRiotClientShell* pClientShell = m_pRiotMenu->GetClientShell();
+	if (!pClientShell) return LTFALSE;
 	
 	// create the menu surfaces
 
@@ -342,22 +385,27 @@ LTBOOL CSoundOptionsMenu::LoadSurfaces()
 	m_GenericItem[2].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_SOUND_FX);
 	m_GenericItem[3].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_SOUND_FXVOL);
 	m_GenericItem[4].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_SOUND_QUALITY);
-	m_GenericItem[5].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_BACK);
+	m_GenericItem[5].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_SOUND_3D);
+	m_GenericItem[6].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_BACK);
 
 	m_MusicSource.hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, pSettings->Sound[RS_SND_MUSICENABLED].nValue ? IDS_ON : IDS_OFF);
 	m_SoundFx.hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, pSettings->Sound[RS_SND_FX].nValue == 1 ? IDS_ON : IDS_OFF);
 	m_SoundQuality.hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, pSettings->Sound[RS_SND_16BIT].nValue == 1 ? IDS_HIGH : IDS_LOW);
+	m_Sound3D.hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, pClientShell->Is3DSoundOn() ? IDS_ON : IDS_OFF);
 	
 	m_GenericItem[0].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_SOUND_MUSICENABLED);
 	m_GenericItem[1].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_SOUND_MUSICVOL);
 	m_GenericItem[2].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_SOUND_FX);
 	m_GenericItem[3].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_SOUND_FXVOL);
 	m_GenericItem[4].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_SOUND_QUALITY);
-	m_GenericItem[5].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_BACK);
+	m_GenericItem[5].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_SOUND_3D);
+	m_GenericItem[6].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_BACK);
 
 	m_MusicSource.hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, pSettings->Sound[RS_SND_MUSICENABLED].nValue ? IDS_ON : IDS_OFF);
 	m_SoundFx.hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, pSettings->Sound[RS_SND_FX].nValue == 1 ? IDS_ON : IDS_OFF);
 	m_SoundQuality.hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, pSettings->Sound[RS_SND_16BIT].nValue == 1 ? IDS_HIGH : IDS_LOW);
+
+	m_Sound3D.hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, pClientShell->Is3DSoundOn() ? IDS_ON : IDS_OFF);
 
 	// crop the music source setting...
 	//m_MusicSource.hMenuItem = CropMenuItemTop (m_MusicSource.hMenuItem);
@@ -366,7 +414,7 @@ LTBOOL CSoundOptionsMenu::LoadSurfaces()
 	m_hMenuTitle = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_TITLE_SOUND);
 	m_pClientDE->GetSurfaceDims (m_hMenuTitle, &m_szMenuTitle.cx, &m_szMenuTitle.cy);
 	
-	for (int i = 0; i < 6; i++)
+	for (int i = 0; i < 7; i++)
 	{
 		if (!m_GenericItem[i].hMenuItem || !m_GenericItem[i].hMenuItemSelected)
 		{
@@ -375,13 +423,13 @@ LTBOOL CSoundOptionsMenu::LoadSurfaces()
 		}
 	}
 
-	if (!m_MusicSource.hMenuItem || !m_MusicSource.hMenuItemSelected || !m_SoundFx.hMenuItem || !m_SoundFx.hMenuItemSelected || !m_SoundQuality.hMenuItem || !m_SoundQuality.hMenuItemSelected)
+	if (!m_MusicSource.hMenuItem || !m_MusicSource.hMenuItemSelected || !m_SoundFx.hMenuItem || !m_SoundFx.hMenuItemSelected || !m_SoundQuality.hMenuItem || !m_SoundQuality.hMenuItemSelected || !m_Sound3D.hMenuItem || !m_Sound3D.hMenuItemSelected)
 	{
 		UnloadSurfaces();
 		return LTFALSE;
 	}
 
-	for (int i = 0; i < 6; i++)
+	for (int i = 0; i < 7; i++)
 	{
 		m_pClientDE->GetSurfaceDims (m_GenericItem[i].hMenuItem, &m_GenericItem[i].szMenuItem.cx, &m_GenericItem[i].szMenuItem.cy);
 	}
@@ -393,7 +441,7 @@ void CSoundOptionsMenu::UnloadSurfaces()
 {
 	if (!m_pClientDE) return;
 
-	for (int i = 0; i < 6; i++)
+	for (int i = 0; i < 7; i++)
 	{
 		if (m_GenericItem[i].hMenuItem) m_pClientDE->DeleteSurface (m_GenericItem[i].hMenuItem);
 		if (m_GenericItem[i].hMenuItemSelected) m_pClientDE->DeleteSurface (m_GenericItem[i].hMenuItemSelected);
@@ -417,6 +465,11 @@ void CSoundOptionsMenu::UnloadSurfaces()
 	m_SoundQuality.hMenuItem = LTNULL;
 	m_SoundQuality.hMenuItemSelected = LTNULL;
 
+	if (m_Sound3D.hMenuItem) m_pClientDE->DeleteSurface (m_Sound3D.hMenuItem);
+	if (m_Sound3D.hMenuItemSelected) m_pClientDE->DeleteSurface (m_Sound3D.hMenuItemSelected);
+	m_Sound3D.hMenuItem = LTNULL;
+	m_Sound3D.hMenuItemSelected = LTNULL;
+
 	if (m_hMenuTitle) m_pClientDE->DeleteSurface (m_hMenuTitle);
 	m_hMenuTitle = LTNULL;
 	
@@ -439,6 +492,8 @@ void CSoundOptionsMenu::PostCalculateMenuDims()
 	if (m_nSecondColumn + (int)nSettingWidth > nMenuMaxWidth) nMenuMaxWidth = m_nSecondColumn + nSettingWidth;
 	if (m_nSecondColumn + m_sliderSoundVolume.GetWidth() > nMenuMaxWidth) nMenuMaxWidth = m_nSecondColumn + m_sliderSoundVolume.GetWidth();
 	m_pClientDE->GetSurfaceDims (m_SoundQuality.hMenuItem, &nSettingWidth, &nSettingHeight);
+	if (m_nSecondColumn + (int)nSettingWidth > nMenuMaxWidth) nMenuMaxWidth = m_nSecondColumn + nSettingWidth;
+	m_pClientDE->GetSurfaceDims (m_Sound3D.hMenuItem, &nSettingWidth, &nSettingHeight);
 	if (m_nSecondColumn + (int)nSettingWidth > nMenuMaxWidth) nMenuMaxWidth = m_nSecondColumn + nSettingWidth;
 
 	m_nMenuX = 0;

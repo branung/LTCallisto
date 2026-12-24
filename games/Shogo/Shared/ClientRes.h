@@ -206,6 +206,8 @@
 #define IDS_GENERAL_SKIPCUTSCENES       3812
 // The Mouse menu's wheel weapon change row (RS_CTRL_USEWHEEL)
 #define IDS_MOUSE_USEWHEEL              3813
+// The sound menu's 3D sound row
+#define IDS_SOUND_3D                    3814
 #define IDS_SOUND_TITLE                 423
 #define IDS_SOUND_MUSICENABLED          424
 #define IDS_SOUND_MUSICVOL              425

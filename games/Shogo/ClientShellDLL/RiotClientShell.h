@@ -180,6 +180,8 @@ class CRiotClientShell : public IClientShellStub
 		
 		CMusic*		GetMusic()		{ return &m_Music; }
 		void		InitSound();
+		LTBOOL		Is3DSoundOn();
+		void		Set3DSound(LTBOOL bOn);
 
 		void		ToggleDebugCheat(CheatCode eCheat);
 		void		ShowPlayerPos(LTBOOL bShow=LTTRUE)	{ m_bDebugInfoChanged = LTTRUE; m_bShowPlayerPos = bShow; }

@@ -12,6 +12,7 @@
 // includes...
 #include <stdarg.h>
 #include <stdio.h>
+#include <chrono>
 #include "BloodClientShell.h"
 #include "de_lt1defaults.h"
 #include "Blood2LT1Vars.h"
@@ -37,6 +38,12 @@
 #include "SoundTypes.h"
 #include "physics_lt.h"
 #include "iltcursor.h"
+
+// The menu's 3D sound row restarts the sound once it has been left alone this long, because a held button keeps flipping it
+static const std::chrono::milliseconds k3DSoundWait(350);
+static std::chrono::steady_clock::time_point s_3DSoundAt;
+static bool s_b3DSoundPending = false;
+static bool s_b3DSoundInForce = false;		// What the last InitSound was asked for
 
 PhysicsState	  g_normalPhysicsState;
 PhysicsState	  g_waterPhysicsState;
@@ -616,6 +623,54 @@ CBloodClientShell::~CBloodClientShell()
 
 // ----------------------------------------------------------------------- //
 //
+//	ROUTINE:	CBloodClientShell::Is3DSoundOn
+//
+//	PURPOSE:	Whether InitSound looks for a 3D provider. It does when neither variable is set.
+//				Set3DSound writes "none" over a provider's name to turn it off.
+//
+// ----------------------------------------------------------------------- //
+
+DBOOL CBloodClientShell::Is3DSoundOn()
+{
+	HCONSOLEVAR hVar = g_pClientDE->GetConsoleVar( "3DSoundProvider" );
+	const bool bUnset = !hVar;
+	if( hVar )
+	{
+		const DDWORD dwProviderID = ( DDWORD )g_pClientDE->GetVarValueFloat( hVar );
+		if( dwProviderID != SOUND3DPROVIDERID_NONE && dwProviderID != SOUND3DPROVIDERID_UNKNOWN )
+			return DTRUE;
+	}
+
+	hVar = g_pClientDE->GetConsoleVar( "3DSoundProviderName" );
+	if( !hVar )
+		return bUnset ? DTRUE : DFALSE;
+	const char* pName = g_pClientDE->GetVarValueString( hVar );
+	return ( pName && pName[0] && _stricmp( pName, "none" ) != 0 ) ? DTRUE : DFALSE;
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CBloodClientShell::Set3DSound
+//
+//	PURPOSE:	Saves the sound menu's 3D sound choice, and has Update restart the sound with it
+//
+// ----------------------------------------------------------------------- //
+
+void CBloodClientShell::Set3DSound( DBOOL bOn )
+{
+	if( ( bOn != DFALSE ) == ( Is3DSoundOn() != DFALSE ) )
+		return;
+
+	g_pClientDE->RunConsoleString( bOn ? "+3DSoundProvider 1" : "+3DSoundProvider 0" );
+	if( !bOn && g_pClientDE->GetConsoleVar( "3DSoundProviderName" ))
+		g_pClientDE->RunConsoleString( "+3DSoundProviderName none" );
+
+	s_b3DSoundPending = true;
+	s_3DSoundAt = std::chrono::steady_clock::now();
+}
+
+// ----------------------------------------------------------------------- //
+//
 //	ROUTINE:	CBloodClientShell::InitSound
 //
 //	PURPOSE:	Initialize the sounds
@@ -636,6 +691,7 @@ DRESULT CBloodClientShell::InitSound()
 	if( !pClientDE )
 		return LT_ERROR;
 
+	s_b3DSoundInForce = ( Is3DSoundOn() != DFALSE );
 	soundInfo.Init();
 
 	// Reload the sounds if there are any
@@ -649,6 +705,11 @@ DRESULT CBloodClientShell::InitSound()
 	}
 	else
 		dwProviderID = SOUND3DPROVIDERID_NONE;
+
+	// With neither variable set, 3D sound is on. A driver with no 3D provider then plays without one instead of failing.
+	const bool b3DByDefault = !hVar && !pClientDE->GetConsoleVar( "3DSoundProviderName" );
+	if( b3DByDefault )
+		dwProviderID = SOUND3DPROVIDERID_DS3D_HARDWARE;
 
 	// Can also be set by provider name, in which case the id will be set to UNKNOWN.
 	if( dwProviderID == SOUND3DPROVIDERID_NONE || dwProviderID == SOUND3DPROVIDERID_UNKNOWN )
@@ -666,7 +727,7 @@ DRESULT CBloodClientShell::InitSound()
 	if( dwProviderID != SOUND3DPROVIDERID_NONE )
 	{
 		pClientDE->GetSound3DProviderLists( pSound3DProviderList, DFALSE );
-		if( !pSound3DProviderList )
+		if( !pSound3DProviderList && !b3DByDefault )
 			return LT_NO3DSOUNDPROVIDER;
 
 		pSound3DProvider = pSound3DProviderList;
@@ -684,6 +745,17 @@ DRESULT CBloodClientShell::InitSound()
 
 			// Not this one, try next one.
 			pSound3DProvider = pSound3DProvider->m_pNextProvider;
+		}
+
+		// A number the sound driver doesn't offer takes DirectSound's default, which plays without 3D channels,
+		// or the first provider there is. OpenAL only offers 1, and DirectSound on current Windows only 2 and 3
+		if( !pSound3DProvider && dwProviderID != SOUND3DPROVIDERID_UNKNOWN )
+		{
+			pSound3DProvider = pSound3DProviderList;
+			while( pSound3DProvider && pSound3DProvider->m_dwProviderID != SOUND3DPROVIDERID_DS3D_DEFAULT )
+				pSound3DProvider = pSound3DProvider->m_pNextProvider;
+			if( !pSound3DProvider )
+				pSound3DProvider = pSound3DProviderList;
 		}
 
 		// Check if we found one.
@@ -745,12 +817,22 @@ DRESULT CBloodClientShell::InitSound()
 
 	// Go initialize the sounds.
 	m_bUseReverb = DFALSE;
-	if(( res = pClientDE->InitSound(&soundInfo)) == LT_OK )
+	res = pClientDE->InitSound(&soundInfo);
+	if( res == LT_NO3DSOUNDPROVIDER && b3DByDefault )
+	{
+		soundInfo.m_sz3DProvider[0] = 0;
+		res = pClientDE->InitSound(&soundInfo);
+	}
+	if( res == LT_OK )
 	{
 		if( soundInfo.m_dwResults & INITSOUNDINFORESULTS_REVERB )
 		{
 			m_bUseReverb = DTRUE;
 		}
+
+		// The driver starts again with no room, so send the player's at once instead of after the next walk
+		VEC_INIT( m_vLastReverbPos );
+		m_fNextSoundReverbTime = 0.0f;
 
 		hVar = pClientDE->GetConsoleVar( "ReverbLevel" );
 		if( hVar )
@@ -2607,6 +2689,14 @@ void CBloodClientShell::Update()
 		StartDemoPlayback(szDemo);
 		m_bDemoStartFrame = DTRUE;
 		return;
+	}
+
+	// The sound menu's 3D sound row, once it has been left alone
+	if (s_b3DSoundPending && std::chrono::steady_clock::now() - s_3DSoundAt >= k3DSoundWait)
+	{
+		s_b3DSoundPending = false;
+		if (( Is3DSoundOn() != DFALSE ) != s_b3DSoundInForce)
+			InitSound();
 	}
 
 	m_pMoveMgr->Update();

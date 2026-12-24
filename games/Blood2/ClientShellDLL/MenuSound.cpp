@@ -21,10 +21,12 @@ CMenuSound::CMenuSound()
 	m_nMusicVolume=50;
 	m_bSoundQuality=DFALSE;
 	m_bOldSoundQuality = DFALSE;
+	m_b3DSound=DFALSE;
 
 	m_pSoundVolumeCtrl=DNULL;
 	m_pMusicVolumeCtrl=DNULL;
 	m_pSoundQualityCtrl=DNULL;
+	m_p3DSoundCtrl=DNULL;
 }
 
 CMenuSound::~CMenuSound()
@@ -47,6 +49,7 @@ void CMenuSound::Build()
 
 	m_pSoundVolumeCtrl=AddSliderOption(IDS_MENU_AUDIO_SOUND_VOLUME, m_pMainMenus->GetSmallFont(), 100, m_pMainMenus->GetSurfaceSliderBar(), m_pMainMenus->GetSurfaceSliderTab(), &m_nSoundVolume);
 	m_pSoundQualityCtrl=AddOnOffOption(IDS_MENU_AUDIO_16BIT_SOUND, m_pMainMenus->GetSmallFont(), 100, &m_bSoundQuality);
+	m_p3DSoundCtrl=AddOnOffOption(IDS_MENU_AUDIO_3D_SOUND, m_pMainMenus->GetSmallFont(), 100, &m_b3DSound);
 
 	AddOnOffOption(IDS_MENU_AUDIO_MUSIC, m_pMainMenus->GetSmallFont(), 100, &m_bMusicOn);
 
@@ -80,6 +83,7 @@ void CMenuSound::EnableDisableControls()
 		{
 			m_pSoundVolumeCtrl->Enable(DFALSE);
 			m_pSoundQualityCtrl->Enable(DFALSE);
+			m_p3DSoundCtrl->Enable(DFALSE);
 		}	
 	}
 	else
@@ -88,6 +92,7 @@ void CMenuSound::EnableDisableControls()
 		{
 			m_pSoundVolumeCtrl->Enable(DTRUE);
 			m_pSoundQualityCtrl->Enable(DTRUE);
+			m_p3DSoundCtrl->Enable(DTRUE);
 		}	
 	}
 
@@ -148,6 +153,8 @@ void CMenuSound::LoadSoundSettings()
 	{
 		m_bOldSoundQuality = m_bSoundQuality=(m_pClientDE->GetVarValueFloat(hVar) == 0.0f) ? DFALSE : DTRUE;
 	}		
+
+	m_b3DSound = g_pBloodClientShell->Is3DSoundOn();
 }
 
 // Save the sound settings
@@ -189,6 +196,9 @@ void CMenuSound::SaveSoundSettings()
 	m_pClientDE->SetSoundVolume(m_nSoundVolume);
 	m_pClientDE->SetMusicVolume(m_nMusicVolume);
 
+	// Does nothing unless it changed
+	g_pBloodClientShell->Set3DSound(m_b3DSound);
+
 	// Enable/Disable the volume controls based on m_bSoundOn and m_bMusicOn
 	EnableDisableControls();
 }
@@ -206,6 +216,14 @@ void CMenuSound::OnRight()
 	CMenuBase::OnRight();
 
 	SaveSoundSettings();
+}
+
+DBOOL CMenuSound::OnLButtonDown(int x, int y)
+{
+	const DBOOL bHit = CMenuBase::OnLButtonDown(x, y);
+	if (bHit)
+		SaveSoundSettings();
+	return bHit;
 }
 
 DDWORD CMenuSound::OnCommand(DDWORD dwCommand, DDWORD dwParam1, DDWORD dwParam2)

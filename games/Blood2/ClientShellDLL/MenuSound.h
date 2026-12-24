@@ -25,6 +25,9 @@ public:
 	void	OnRight();
 	void	OnFocus(DBOOL bFocus);
 
+	// A click changes a control as Left and Right do, so save it as they do
+	DBOOL	OnLButtonDown(int x, int y);
+
 protected:
 	void	LoadSoundSettings();
 	void	SaveSoundSettings();
@@ -39,10 +42,12 @@ protected:
 	int		m_nMusicVolume;
 	DBOOL	m_bSoundQuality;
 	DBOOL	m_bOldSoundQuality;
+	DBOOL	m_b3DSound;
 
 	CLTGUISliderCtrl	*m_pSoundVolumeCtrl;
 	CLTGUISliderCtrl	*m_pMusicVolumeCtrl;
 	CLTGUIOnOffCtrl		*m_pSoundQualityCtrl;
+	CLTGUIOnOffCtrl		*m_p3DSoundCtrl;
 
 	DDWORD	OnCommand(DDWORD dwCommand, DDWORD dwParam1, DDWORD dwParam2);
 };
