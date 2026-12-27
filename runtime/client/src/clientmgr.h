@@ -245,6 +245,8 @@ class CClientMgr {
 
         // The server mirror console state.
         ConsoleState            m_ServerConsoleMirror;
+        // True only while connected, because the mirror is uninitialized before that and freed after
+        bool                    m_bServerConsoleMirror = false;
 
 		// Returns false if the command is off, or bigger than MAX_CLIENT_COMMANDS
         bool					IsCommandOn(uint32 nCommand) const;

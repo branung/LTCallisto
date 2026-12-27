@@ -366,6 +366,12 @@ LTRESULT ILTModel::GetNodeTransform( HOBJECT hObj, HMODELNODE hNode,
 }
 
 
+// ToModel is only a cast, so the pModel checks below need this type test to refuse an object that isn't a model
+static inline ModelInstance* ModelOrNull(HOBJECT hObj)
+{
+	return (hObj && hObj->m_ObjectType == OT_MODEL) ? hObj->ToModel() : LTNULL;
+}
+
 LTRESULT ILTModel::ApplyAnimations(HOBJECT hObj)
 {
 	FN_NAME(ILTModel::ApplyAnimations);
@@ -434,7 +440,7 @@ LTRESULT ILTModel::GetPlaybackState(HOBJECT hModel, ANIMTRACKERID TrackerID,
 	FN_NAME(ILTModel::GetPlaybackState);
 	flags = 0;
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -452,7 +458,7 @@ LTRESULT ILTModel::AddTracker(HOBJECT hModel, ANIMTRACKERID TrackerID)
 
 	FN_NAME(ILTModel::AddTracker);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	if( TrackerID == MAIN_TRACKER || pModel->GetTracker(TrackerID) )
@@ -515,7 +521,7 @@ LTRESULT ILTModel::RemoveTracker(HOBJECT hModel, ANIMTRACKERID TrackerID)
 	}
 
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
     LTAnimTracker **ppPrev;
@@ -562,7 +568,7 @@ LTRESULT ILTModel::GetCurAnim(HOBJECT hModel, ANIMTRACKERID TrackerID,
 {
 	FN_NAME(ILTModel::GetCurAnim);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -576,7 +582,7 @@ LTRESULT ILTModel::SetCurAnim(HOBJECT hModel, ANIMTRACKERID TrackerID,
 {
 	FN_NAME(ILTModel::SetCurAnim);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -599,7 +605,7 @@ LTRESULT ILTModel::ResetAnim(HOBJECT hModel, ANIMTRACKERID TrackerID)
 {
 	FN_NAME(ILTModel::ResetAnim);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -620,7 +626,7 @@ LTRESULT ILTModel::GetLooping(HOBJECT hModel, ANIMTRACKERID TrackerID)
 {
 	FN_NAME(ILTModel::GetLooping);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -636,7 +642,7 @@ LTRESULT ILTModel::SetLooping(HOBJECT hModel, ANIMTRACKERID TrackerID, bool bLoo
 {
 	FN_NAME(ILTModel::SetLooping);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -654,7 +660,7 @@ LTRESULT ILTModel::GetPlaying(HOBJECT hModel, ANIMTRACKERID TrackerID)
 {
 	FN_NAME(ILTModel::GetPlaying);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -670,7 +676,7 @@ LTRESULT ILTModel::SetPlaying(HOBJECT hModel, ANIMTRACKERID TrackerID, bool bPla
 {
 	FN_NAME(ILTModel::SetPlaying);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -690,7 +696,7 @@ LTRESULT ILTModel::GetAnimLength(HOBJECT hModel, HMODELANIM hAnim,
 	length = 0;
 	FN_NAME(ILTModel::GetCurAnimLength);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 	CHECK_PARAMS2(hAnim < pModel->GetModelDB()->NumAnims());
 
@@ -710,7 +716,7 @@ LTRESULT ILTModel::GetCurAnimLength(HOBJECT hModel, ANIMTRACKERID TrackerID,
 	length = 0;
 	FN_NAME(ILTModel::GetCurAnimLength);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -732,7 +738,7 @@ LTRESULT ILTModel::GetCurAnimTime(HOBJECT hModel, ANIMTRACKERID TrackerID,
 	curTime = 0;
 	FN_NAME(ILTModel::GetCurAnimTime);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -748,7 +754,7 @@ LTRESULT ILTModel::SetCurAnimTime(
 {
 	FN_NAME(ILTModel::SetCurAnimTime);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -772,7 +778,7 @@ LTRESULT ILTModel::SetHintNode(
 {
 	FN_NAME(ILTModel::SetCurAnimTime);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -791,7 +797,7 @@ LTRESULT ILTModel::SetAnimRate( HOBJECT hModel, ANIMTRACKERID TrackerID, float f
 {
 	FN_NAME(ILTModel::SetAnimRate);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -811,7 +817,7 @@ LTRESULT ILTModel::GetAnimRate( HOBJECT hModel, ANIMTRACKERID TrackerID, float &
 
 	FN_NAME(ILTModel::GetAnimRate);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -827,7 +833,7 @@ LTRESULT ILTModel::GetWeightSet(
 {
 	FN_NAME(ILTModel::GetWeightSet);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -842,7 +848,7 @@ LTRESULT ILTModel::SetWeightSet(HOBJECT hModel, ANIMTRACKERID TrackerID,
 {
 	FN_NAME(ILTModel::SetWeightSet);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
 	LTAnimTracker* pTracker = pModel->GetTracker(TrackerID);
@@ -864,7 +870,7 @@ LTRESULT ILTModel::GetNumLODs( HOBJECT hModel, HMODELPIECE hPiece, uint32 & num_
     FN_NAME(ILTModel::GetNumLODs);
     
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
     if(!pModel->GetNumLOD(hPiece, num_lods))
@@ -876,7 +882,7 @@ LTRESULT ILTModel::GetLODValFromDist( HOBJECT hModel, HMODELPIECE hPiece, float 
 {
     FN_NAME(ILTModel::GetLODValFromDist);
 	CHECK_PARAMS2(hModel);
-	ModelInstance* pModel = hModel->ToModel();
+	ModelInstance* pModel = ModelOrNull(hModel);
 	CHECK_PARAMS2(pModel);
 
     if(!pModel->GetLODValFromDist( hPiece, dist, lod_index ))

@@ -2080,6 +2080,7 @@ void CClientMgr::OnEnterServer() {
     m_ServerConsoleMirror.Alloc = dalloc;
     m_ServerConsoleMirror.Free = dfree;
     cc_InitState(&m_ServerConsoleMirror);
+    m_bServerConsoleMirror = true;
 
     m_nLT2_5LastCommands = 0;
 }
@@ -2095,7 +2096,9 @@ void CClientMgr::OnExitServer(CClientShell *pShell) {
     client_file_mgr->OnDisconnect();
 
     // Shutdown the server mirror console state.
-    cc_TermState(&m_ServerConsoleMirror);
+    if (m_bServerConsoleMirror)
+        cc_TermState(&m_ServerConsoleMirror);
+    m_bServerConsoleMirror = false;
 }
 
 void CClientMgr::RunCommandLine(uint32 flags)
@@ -2447,6 +2450,8 @@ bool CClientMgr::MakeCubicEnvMap(CameraInstance *pCamera, uint32 nSize, const ch
 
     Desc.m_Rect.right  = Desc.m_Rect.left + width;
     Desc.m_Rect.bottom = Desc.m_Rect.top + height;
+
+    wide_CorrectSceneFOV(Desc.m_xFov, width, height, width, height);
 
     Desc.m_GlobalLightScale = m_GlobalLightScale;
 

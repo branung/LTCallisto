@@ -204,6 +204,12 @@ inline intptr_t _findfirst(const char* filespec, _finddata_t* fileinfo)
 		if (nKeep >= sizeof(pState->sDirPath)) return -1;
 		memcpy(pState->sDirPath, filespec, nKeep);
 		pState->sDirPath[nKeep] = '\0';
+
+		// The split takes either separator, but opendir and stat need the host's
+		for (char* p = sDirOnly; *p != '\0'; ++p)
+			if (*p == '\\') *p = REZ_PATH_SEPARATOR;
+		for (char* p = pState->sDirPath; *p != '\0'; ++p)
+			if (*p == '\\') *p = REZ_PATH_SEPARATOR;
 	}
 
 	strncpy(pState->sPattern, pPattern, sizeof(pState->sPattern) - 1);

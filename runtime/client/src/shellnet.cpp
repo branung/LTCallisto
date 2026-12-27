@@ -1472,7 +1472,8 @@ static LTRESULT OnConsoleVar(CClientShell *pShell, CPacket_Read &cPacket)
 	char *pszStringVal = (char*)alloca(nValueLength);
 	cPacket.ReadString(pszStringVal, nValueLength);
 
-    cc_SetConsoleVariable(&g_pClientMgr->m_ServerConsoleMirror, pszVarName, pszStringVal);
+    if (g_pClientMgr->m_bServerConsoleMirror)
+        cc_SetConsoleVariable(&g_pClientMgr->m_ServerConsoleMirror, pszVarName, pszStringVal);
 
     return LT_OK;
 }

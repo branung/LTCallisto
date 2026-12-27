@@ -173,6 +173,9 @@ LTBOOL SMoveAbstract::CanOptimizeObject(LTObject *pObj)
 
 const char* SMoveAbstract::GetObjectClassName(LTObject *pObject)
 {
+    // An object being removed may have lost its class already
+    if (!pObject || !pObject->sd || !pObject->sd->m_pClass)
+        return "?";
     return pObject->sd->m_pClass->m_ClassName;
 }
 

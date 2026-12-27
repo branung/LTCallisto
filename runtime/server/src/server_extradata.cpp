@@ -292,7 +292,7 @@ static LTRESULT se_InitWorldModel(LTObject *pObject, ObjectCreateStruct *pStruct
 	}
 	else
 	{
-		RETURN_ERROR(1, se_InitWorldModel, LT_MISSINGWORLDMODEL);
+		RETURN_ERROR_PARAM(1, se_InitWorldModel, LT_MISSINGWORLDMODEL, pStruct->m_Filename);
 	}
 }
 

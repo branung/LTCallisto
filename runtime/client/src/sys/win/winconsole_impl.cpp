@@ -1703,6 +1703,10 @@ void CConsole::PrintString(CONCOLOR theColor, int filterLevel, const char *pMsg)
 				pMsg = &pNewLine[1];
 			}
 
+			// A tab is drawn as a space, because no console font has a glyph for it
+			for ( char* p = pLine->m_Text; *p; ++p )
+				if ( *p == '\t' ) *p = ' ';
+
 			// Add it to the end of the list
 			m_TextLines.AddTail( pLine );
 

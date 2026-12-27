@@ -940,7 +940,7 @@ static bool ClipBoxIntoTree2
 	//swept aabb
 	// SetupBox returns false when the move is too short to sweep, before writing move_pts, the spheres or the box.
 	// LT1 stops there. Jupiter ignores the answer and classifies uninitialized stack, 
-	// and LT1SetupBoxCheck (set only by the LT1 games, through de_lt1defaults.cpp) restores the stop, 
+	// and LT1SetupBoxCheck restores the stop for the games that set it,
 	// so Jupiter games keep the stock path
 	const bool bSwept = SetupBox(	P0, P1,
 									request.m_Dims,
@@ -1063,7 +1063,7 @@ static bool ClipBoxIntoTree2
 									// LT1 sweeps again from the new position. 
 									// whole_sphere and box come from SetupBox, 
 									// so without the rebuild the intersect test above never changes.
-									// LT1 games only. Jupiter games take the stock test below
+									// Jupiter games take the stock test below
 									if( !SetupBox(	P0, P1,
 													request.m_Dims,
 													offset,

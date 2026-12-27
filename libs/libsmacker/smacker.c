@@ -1466,11 +1466,36 @@ static char smk_render_video(struct smk_video_t * s, unsigned char * p, unsigned
 	return 0;
 }
 
+/* A chunk can hold more sound than the header's max_buffer says, so the buffer grows to fit.
+	The extra bytes are for a sample pair, which is written whole. */
+#define SMK_MAX_AUDIO_CHUNK 0x4000000UL
+static char smk_audio_room(struct smk_audio_t * s, unsigned long need)
+{
+	unsigned char * grown;
+
+	if (need > SMK_MAX_AUDIO_CHUNK) {
+		fprintf(stderr, "libsmacker::smk_audio_room() - ERROR: audio chunk of %lu bytes.\n", need);
+		return -1;
+	}
+
+	need += 8;
+
+	if (s->buffer != NULL && need <= s->max_buffer)
+		return 0;
+
+	if ((grown = realloc(s->buffer, need)) == NULL)
+		return -1;
+
+	s->buffer = grown;
+	s->max_buffer = need;
+	return 0;
+}
+
 /* Decompress audio track i. */
 static char smk_render_audio(struct smk_audio_t * s, unsigned char * p, unsigned long size)
 {
 	unsigned int j, k;
-	unsigned char * t = s->buffer;
+	unsigned char * t;
 	struct smk_bit_t bs;
 	char bit;
 	short unpack, unpack2;
@@ -1482,6 +1507,12 @@ static char smk_render_audio(struct smk_audio_t * s, unsigned char * p, unsigned
 
 	if (!s->compress) {
 		/* Raw PCM data, update buffer size and perform copy */
+		s->buffer_size = 0;
+
+		if (smk_audio_room(s, size) < 0)
+			goto error;
+
+		t = s->buffer;
 		s->buffer_size = size;
 		memcpy(t, p, size);
 	} else if (s->compress == 1) {
@@ -1497,6 +1528,13 @@ static char smk_render_audio(struct smk_audio_t * s, unsigned char * p, unsigned
 			((unsigned int) p[2] << 16) |
 			((unsigned int) p[1] << 8) |
 			((unsigned int) p[0]);
+
+		if (smk_audio_room(s, s->buffer_size) < 0) {
+			s->buffer_size = 0;
+			goto error;
+		}
+
+		t = s->buffer;
 		p += 4;
 		size -= 4;
 		/* Compressed audio: must unpack here */

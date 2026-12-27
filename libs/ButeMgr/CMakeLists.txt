@@ -19,3 +19,6 @@ include_directories(.
 	../stdlith
 	../lith
 	../MFCStub)
+
+# butemgr.cpp allocates through stdlith's StructBank, and GNU ld needs the archives in dependency order
+target_link_libraries(${PROJECT_NAME} LIB_StdLith)

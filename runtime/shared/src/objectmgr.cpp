@@ -1,5 +1,7 @@
 #include "bdefs.h"
 
+#include <map>
+
 #include "ltobjectcreate.h"
 
 #include "objectmgr.h"
@@ -1264,8 +1266,30 @@ bool ModelInstance::UpdateCachedTransformsWithPath()
 	// animations to update.
 	for (pCur=m_AnimTrackers; pCur; pCur=(LTAnimTracker*)pCur->m_Link.m_pNext)
 	{
-		ASSERT( tMaker.m_nAnims <= MAX_GVP_ANIMS );
-			
+		// AddTracker allows more trackers than m_Anims holds, and one too many would write past the array.
+		// The model and its trackers are named once.
+		if (tMaker.m_nAnims >= MAX_GVP_ANIMS)
+		{
+			static std::map<const ModelInstance*, bool> s_Reported;
+			if (!s_Reported[this])
+			{
+				s_Reported[this] = true;
+				char szIDs[256] = "";
+				size_t nLen = 0;
+				int nCount = 0;
+				for (LTAnimTracker *pT = m_AnimTrackers; pT; pT = (LTAnimTracker*)pT->m_Link.m_pNext, ++nCount)
+					if (nLen < sizeof(szIDs) - 16)
+					{
+						LTSNPrintF(szIDs + nLen, sizeof(szIDs) - nLen, " %u", (unsigned)pT->m_ID);
+						nLen = strlen(szIDs);
+					}
+				dsi_ConsolePrint("ModelInstance: %s has %d animation trackers, more than the %d a transform can blend; "
+					"its transforms are not updated (IDs:%s)", GetModelDB() ? GetModelDB()->GetFilename() : "?",
+					nCount, MAX_GVP_ANIMS, szIDs);
+			}
+			return false;
+		}
+
 		tMaker.m_Anims[ tMaker.m_nAnims ] = pCur->m_TimeRef;
 		tMaker.m_nAnims++;
 	}
@@ -1280,7 +1304,14 @@ bool ModelInstance::UpdateCachedTransformsWithPath()
 	// evaluate the hierarchy with paths.
 	if (!tMaker.SetupTransformsWithPath()) 
 	{
-		dsi_ConsolePrint("ModelInstance::UpdateCachedTransforms failed for %s. Possible missing weightset(s)", GetModelDB()->GetFilename());
+		// A tracker added on the client has no weight set until the server's animation info reaches it,
+		// so only an assigned weight set that is out of range is reported
+		bool bUnassigned = false;
+		for (LTAnimTracker *pT = m_AnimTrackers ? m_AnimTrackers->GetNext() : LTNULL; pT; pT = pT->GetNext())
+			if (pT->m_TimeRef.m_iWeightSet == INVALID_MODEL_WEIGHTSET)
+				bUnassigned = true;
+		if (!bUnassigned)
+			dsi_ConsolePrint("ModelInstance::UpdateCachedTransforms failed for %s. Possible missing weightset(s)", GetModelDB()->GetFilename());
 		return false; 
 	}
 	

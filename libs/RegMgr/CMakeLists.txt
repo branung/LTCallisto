@@ -17,5 +17,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 
 if(LINUX)
     set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-fpermissive -fPIC")
+    # GCC makes the inline statics in json and cppcodec GNU unique, which stops glibc unloading a game module
+    target_compile_options(${PROJECT_NAME} PRIVATE $<$<CXX_COMPILER_ID:GNU>:-fno-gnu-unique>)
 endif(LINUX)
 
