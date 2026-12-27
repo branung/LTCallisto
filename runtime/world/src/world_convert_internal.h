@@ -251,8 +251,16 @@ struct WorldModel
 		std::vector<int32> m_Nodes; // 3 per node: the parent's polygon, child 0, child 1
 		int32 m_nRoot;
 		std::vector<uint32> m_Polies;
+
+		// The section's path down the world tree: two bits per level, low bits first, then the depth
+		uint8 m_Path[4];
+		uint32 m_nPathDepth;
 	};
 	std::vector<TerrainSection> m_TerrainSections;
+
+	// A terrain section's world tree cell, min then max, which LT2 gives the section's object as its box.
+	// Empty on every other model.
+	std::vector<float> m_CellBox;
 
 	// The v66/v70 file's PBlockTable. Not in the image, the writer hands it to the stream.
 	WorldV66PBlocks m_PBlocks;
@@ -273,6 +281,13 @@ struct SourceWorld
 	// LT2_5NoLightGrid: no light reaches the object light grid
 	bool m_bNoGridLights;
 
+	// A v66 world's tree root box, min then max, which the terrain sections' cells are cut from. Empty for v56.
+	std::vector<float> m_TreeBox;
+
+	// That tree's node count and packed subdivide bits, which v85 stores the same way. Empty for v56.
+	uint32 m_nTreeNodes;
+	std::vector<uint8> m_TreeLayout;
+
 	// A v66 world's header extents, min then max, which LT2 compresses object positions over. Empty for v56.
 	std::vector<float> m_HeaderBox;
 
@@ -280,7 +295,7 @@ struct SourceWorld
 	// Empty for anything else.
 	std::vector<WorldV66LightAnim> m_LightAnims;
 
-	SourceWorld() : m_bSourceWorldInfoFlags(false), m_bLT25Lights(false), m_bNoGridLights(false) {}
+	SourceWorld() : m_bSourceWorldInfoFlags(false), m_bLT25Lights(false), m_bNoGridLights(false), m_nTreeNodes(0) {}
 };
 
 

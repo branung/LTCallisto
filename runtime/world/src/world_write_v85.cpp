@@ -1986,9 +1986,14 @@ void WriteWorldModel(Writer &w, const WorldModel &m, const std::string &sName, b
 	w.U32(nVisLists);	// nLeafLists
 	w.U32(m.m_nNodes);
 
-	// The bounds of this model's own points
+	// The bounds of this model's own points, or a terrain section's world tree cell
 	float boxMin[3], boxMax[3];
-	if (m.m_nPoints)
+	if (m.m_CellBox.size() == 6)
+	{
+		memcpy(boxMin, &m.m_CellBox[0], 12);
+		memcpy(boxMax, &m.m_CellBox[3], 12);
+	}
+	else if (m.m_nPoints)
 	{
 		for (int k = 0; k < 3; ++k) { boxMin[k] = 1e30f; boxMax[k] = -1e30f; }
 		for (uint32 i = 0; i < m.m_nPoints; ++i)
@@ -2202,7 +2207,17 @@ LTRESULT worldconv::BuildV85ImageFromSource(const SourceWorld &src, uint8 **ppIm
 	w.V3(bmax);
 	w.V3(0.0f, 0.0f, 0.0f); // World offset
 
-	// World tree: a uniform quadtree over the level box
+	// World tree: the source's own where it has one (v66 and v70), because its terrain sections are cut to that tree's cells
+	if (!src.m_TreeLayout.empty() && src.m_TreeBox.size() == 6)
+	{
+		w.V3(&src.m_TreeBox[0]);
+		w.V3(&src.m_TreeBox[3]);
+		w.U32(src.m_nTreeNodes);	// Node count
+		w.U32(0);					// Dummy terrain depth
+		w.Raw(&src.m_TreeLayout[0], src.m_TreeLayout.size());
+	}
+	// Otherwise a uniform quadtree over the level box
+	else
 	{
 		std::vector<uint8> layout;
 		uint32 nWTNodes = WorldTreeLayout(bmin, bmax, layout);
@@ -2222,7 +2237,8 @@ LTRESULT worldconv::BuildV85ImageFromSource(const SourceWorld &src, uint8 **ppIm
 		if (src.m_bSourceWorldInfoFlags)
 		{
 			// v66 keeps every model's own name, since renaming one breaks the objects bound to it.
-			// Recenter only a model translated to the origin whose box isn't centered there, which is v56's reason.
+			// Recenter a model translated to the origin whose box isn't centered there, which is v56's reason,
+			// and a terrain section, whose object LT2 puts at its cell's center.
 			const WorldModel &sm = src.m_Models[i];
 			bool bAtOrigin = true, bCentreOffOrigin = false;
 			for (int k = 0; k < 3; ++k)
@@ -2231,7 +2247,7 @@ LTRESULT worldconv::BuildV85ImageFromSource(const SourceWorld &src, uint8 **ppIm
 				if (fabsf(sm.m_Translation[k]) >= 0.01f) bAtOrigin = false;
 				if (fabsf(fCentre) >= 0.01f) bCentreOffOrigin = true;
 			}
-			WriteWorldModel(w, sm, sm.m_sName, false, true, sm.m_nSrcWorldInfoFlags, bAtOrigin && bCentreOffOrigin);
+			WriteWorldModel(w, sm, sm.m_sName, false, true, sm.m_nSrcWorldInfoFlags, (bAtOrigin && bCentreOffOrigin) || sm.m_CellBox.size() == 6);
 		}
 		else
 		{

@@ -384,7 +384,10 @@ static bool ReadWorldModelV66(Reader &r, WorldModel &m, bool bV70)
 				rs.U16();
 				rs.Skip((uint32)nCount * 6);
 			}
-			rs.Skip(8 + 12); // NodePath and centre
+			for (int k = 0; k < 4; ++k) // NodePath
+				ts.m_Path[k] = rs.U8();
+			ts.m_nPathDepth = rs.U32();
+			rs.Skip(12); // Center
 		}
 		if (!rs.Bad() && rs.Pos() == nNextPos)
 			m.m_TerrainSections.swap(Secs);
@@ -856,6 +859,27 @@ static void TerrainSectionModel(const WorldModel &m, uint32 si, const WorldModel
 	s.m_bSkyObject = false;
 }
 
+// The world tree cell a section's path leads to, cut as WorldTreeNode::Subdivide cuts it: child = nX*2 + nZ, split at
+// the center in x and z, with y kept from the root. In float, as the engine does it.
+static bool TerrainSectionCell(const std::vector<float> &Root, const WorldModel::TerrainSection &ts, float *pBox)
+{
+	if (Root.size() != 6 || ts.m_nPathDepth >= 16) return false;
+	for (int k = 0; k < 6; ++k) pBox[k] = Root[k];
+	for (uint32 i = 0; i < ts.m_nPathDepth; ++i)
+	{
+		const uint32 iChild = (ts.m_Path[i / 4] >> ((i % 4) * 2)) & 3;
+		for (int a = 0; a < 3; a += 2)
+		{
+			const float fHalf = (pBox[3 + a] - pBox[a]) * 0.5f;
+			const float fCentre = pBox[a] + fHalf;
+			const bool bHigh = a == 0 ? (iChild >> 1) != 0 : (iChild & 1) != 0;
+			if (bHigh) { pBox[a] = fCentre; pBox[3 + a] = fCentre + fHalf; }
+			else       { pBox[a] = fCentre - fHalf; pBox[3 + a] = fCentre; }
+		}
+	}
+	return true;
+}
+
 // Appends the sections of every terrain model, parents and sections in file order. The parent is kept as it is, and a
 // model with any unsound section is left whole
 static void SplitTerrainSections(SourceWorld &out)
@@ -875,6 +899,9 @@ static void SplitTerrainSections(SourceWorld &out)
 		{
 			Added.push_back(WorldModel());
 			TerrainSectionModel(m, (uint32)k, m.m_TerrainSections[k], Added.back());
+			float Cell[6];
+			if (TerrainSectionCell(out.m_TreeBox, m.m_TerrainSections[k], Cell))
+				Added.back().m_CellBox.assign(Cell, Cell + 6);
 		}
 	}
 	out.m_Models.insert(out.m_Models.end(), Added.begin(), Added.end());
@@ -899,11 +926,16 @@ bool ReadV66(const uint8 *pData, uint32 nSize, SourceWorld &out)
 	out.m_HeaderBox.resize(6); // World extents
 	r.V3(&out.m_HeaderBox[0]);
 	r.V3(&out.m_HeaderBox[3]);
-	r.Skip(12 + 12); // The world tree's own box
+	out.m_TreeBox.resize(6); // The world tree's root box
+	r.V3(&out.m_TreeBox[0]);
+	r.V3(&out.m_TreeBox[3]);
 	uint32 nNodes = r.U32();
 	r.U32(); // Dummy terrain depth
 	if (r.Bad() || nNodes == 0 || nNodes >= (1u << 22)) return false;
+	const uint32 nTreeStart = r.Pos();
 	if (!SkipWorldTreeV66(r, nNodes)) return false;
+	out.m_nTreeNodes = nNodes;
+	out.m_TreeLayout.assign(pData + nTreeStart, pData + r.Pos());
 
 	// The world models come before the object block, and must end exactly at it
 	uint32 nModels = r.U32();
