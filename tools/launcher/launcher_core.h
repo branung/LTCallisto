@@ -15,6 +15,7 @@ struct LaunchSpec
     std::vector<std::string> m_Rez; // The necessary .rez files, passed with -rez (aka SHOGO.REZ)
     std::vector<std::string> m_EngineRez; // Necessary too, but the engine opens them itself (NOLF2's)
     std::vector<std::string> m_SeedDirs; // Folders the game reads loose from its working directory (NOLF2's Profiles), seeded from the data folder
+    std::vector<std::string> m_SeedFiles; // Single files it reads the same way (NOLF's defctrls.cfg)
     std::vector<std::string> m_OptionalRez; // Passed with -rez when present
 };
 
@@ -120,6 +121,7 @@ bool PrepareStateFolders(const std::string &sModulesRoot, const std::string &sSt
 GameProfile ShogoProfile(const std::string &sExeDir);
 GameProfile Blood2Profile(const std::string &sExeDir);
 GameProfile NOLF2Profile(const std::string &sExeDir);
+GameProfile NOLFProfile(const std::string &sExeDir);
 GameProfile DieHardProfile(const std::string &sExeDir);
 
 // Every archive the game can't start without
@@ -175,7 +177,7 @@ bool SaveSelectedGame(const std::string &sPath, const std::string &sKey);
 // The engine opens m_EngineRez itself from there, so another data folder passes them too, and itself as GameDataDir
 std::vector<std::string> BuildCommandLine(const LaunchSpec &spec);
 
-// Copies each m_SeedDirs folder's files from the data folder into the game folder, leaving any file already there alone.
+// Copies each m_SeedDirs folder's files and each m_SeedFiles file from the data folder into the game folder, leaving any file already there alone.
 // The game reads them by a path relative to its working directory, so a data folder alone doesn't reach them.
 // Does nothing without a data folder. False when a file couldn't be copied, with its path in sError
 bool SeedFromDataDir(const LaunchSpec &spec, std::string &sError);

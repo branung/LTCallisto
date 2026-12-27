@@ -564,6 +564,13 @@ if(WIN32)
             LAUNCHER Blood2)
     endif()
 
+    if(BUILD_NOLF)
+        lt_game_package(NOLF
+            TARGETS NOLF_ClientShellDLL NOLF_ClientRes NOLF_ServerRes NOLF_ObjectDLL
+            DIRS Custom
+            LAUNCHER NOLF)
+    endif()
+
     if(BUILD_NOLF2)
         lt_game_package(NOLF2
             TARGETS NOLF2_ClientShellDLL NOLF2_ClientRes NOLF2_ServerRes NOLF2_ObjectDLL
@@ -601,6 +608,7 @@ if(WIN32)
         foreach(t SHOGO_ClientShellDLL SHOGO_ClientRes SHOGO_ObjectDLL SHOGO_ServerRes
                   BLOOD2_ClientShellDLL BLOOD2_ClientRes BLOOD2_ObjectDLL
                   BLOOD2NM_ClientShellDLL BLOOD2NM_ClientRes BLOOD2NM_ObjectDLL
+                  NOLF_ClientShellDLL NOLF_ClientRes NOLF_ServerRes NOLF_ObjectDLL
                   NOLF2_ClientShellDLL NOLF2_ClientRes NOLF2_ServerRes NOLF2_ObjectDLL NOLF2_ClientFXDLL
                   DIEHARD_ClientShellMatched DIEHARD_ClientRes DIEHARD_ServerRes DIEHARD_ObjectDLL)
             if(TARGET ${t})
@@ -623,7 +631,7 @@ if(WIN32)
                 "-DARCH=${zip_arch}"
                 "-DTOP_FILES=${zip_top}"
                 "-DCONFIG_FILES=${zip_cfgs}"
-                "-DEMPTY_DIRS=Games/Shogo/Custom|Games/Blood2/Custom"
+                "-DEMPTY_DIRS=Games/Shogo/Custom|Games/Blood2/Custom|Games/NOLF/Custom"
                 "-DSTAMP_FILE=${LT_LAUNCHER_STAMP_TXT}"
                 -P "${CMAKE_SOURCE_DIR}/tools/launcher/package_zip.cmake"
             VERBATIM)
@@ -646,7 +654,7 @@ else()
         endif()
 
         # The staging targets that copy each game's modules into OUT/Games run first
-        foreach(t lt_stage_NOLF2 lt_stage_NOLF2_Game lt_stage_Shogo lt_stage_Blood2 lt_stage_Blood2NM lt_stage_DieHard)
+        foreach(t lt_stage_NOLF2 lt_stage_NOLF2_Game lt_stage_Shogo lt_stage_Blood2 lt_stage_Blood2NM lt_stage_NOLF lt_stage_DieHard)
             if(TARGET ${t})
                 list(APPEND tar_deps ${t})
             endif()
@@ -668,7 +676,7 @@ else()
                 "-DARCHIVE=tar.gz"
                 "-DTOP_FILES=${tar_top}"
                 "-DCONFIG_FILES=${tar_cfgs}"
-                "-DEMPTY_DIRS=Games/Shogo/Custom|Games/Blood2/Custom"
+                "-DEMPTY_DIRS=Games/Shogo/Custom|Games/Blood2/Custom|Games/NOLF/Custom"
                 "-DSTAMP_FILE=${LT_LAUNCHER_STAMP_TXT}"
                 -P "${CMAKE_SOURCE_DIR}/tools/launcher/package_zip.cmake"
             VERBATIM)
@@ -680,7 +688,7 @@ endif(WIN32)
 # Built only on request: cmake --build . --target LTCallisto_DMG. The app is signed ad hoc, not notarized.
 if(APPLE AND TARGET LTCallisto AND TARGET EXE_Lithtech)
     set(dmg_deps LTCallisto EXE_Lithtech)
-    foreach(t lt_stage_Shogo lt_stage_Blood2 lt_stage_Blood2NM lt_stage_DieHard lt_stage_NOLF2 lt_stage_NOLF2_Game)
+    foreach(t lt_stage_Shogo lt_stage_Blood2 lt_stage_Blood2NM lt_stage_NOLF lt_stage_DieHard lt_stage_NOLF2 lt_stage_NOLF2_Game)
         if(TARGET ${t})
             list(APPEND dmg_deps ${t})
         endif()
@@ -689,7 +697,7 @@ if(APPLE AND TARGET LTCallisto AND TARGET EXE_Lithtech)
         COMMAND bash "${CMAKE_SOURCE_DIR}/tools/launcher/bundle_mac.sh"
             "${CMAKE_BINARY_DIR}/OUT" "${CMAKE_SOURCE_DIR}" "${LT_LAUNCHER_STAMP_TXT}"
             # The games LTCallisto_Package ships
-            Shogo Blood2 Blood2NM DieHard NOLF2
+            Shogo Blood2 Blood2NM NOLF DieHard NOLF2
         COMMENT "Making LTCallisto.app and its .dmg"
         VERBATIM)
     add_dependencies(LTCallisto_DMG ${dmg_deps})

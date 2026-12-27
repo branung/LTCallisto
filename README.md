@@ -13,6 +13,7 @@ Currently Supported Games
 
 - Shogo: Mobile Armor Division
 - Blood II: The Chosen and its Nightmares Expansion
+- The Operative: No One Lives Forever
 - Die Hard: Nakatomi Plaza
 - No One Lives Forever 2: A Spy in H.A.R.M.'s Way*
 

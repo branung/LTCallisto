@@ -49,7 +49,8 @@ std::vector<GameProfile> CombinedProfiles(const std::string &sExeDir)
 
 std::vector<GameProfile> CombinedProfiles(const std::string &sExeDir, const std::string &sGames)
 {
-    const std::vector<GameProfile> all = { ShogoProfile(sExeDir), Blood2Profile(sExeDir), DieHardProfile(sExeDir), NOLF2Profile(sExeDir) };
+    const std::vector<GameProfile> all = { ShogoProfile(sExeDir), Blood2Profile(sExeDir), NOLFProfile(sExeDir),
+                                           DieHardProfile(sExeDir), NOLF2Profile(sExeDir) };
     std::vector<GameProfile> out;
     for (GameProfile game : all)
     {
@@ -104,6 +105,25 @@ GameProfile NOLF2Profile(const std::string &sExeDir)
     game.m_Spec.m_EngineRez = { "Engine.REZ", "GAME.REZ", "GAME2.REZ", "SOUND.REZ" };
     game.m_Spec.m_OptionalRez = { "Update_v1x3.rez" }; // The 1.3 patch
     game.m_Spec.m_SeedDirs = { "Profiles" }; // CProfileMgr parses Profiles\Default.prf from the working directory to make a profile, and the game won't start without one
+    game.m_bSeedConfig = true;
+    return game;
+}
+
+// No One Lives Forever: the Game of the Year archives in retail's order, then the install folder for the files it keeps loose
+GameProfile NOLFProfile(const std::string &sExeDir)
+{
+    GameProfile game;
+    game.m_sCaption = game.m_sTitle = "The Operative: No One Lives Forever";
+    game.m_sName = "No One Lives Forever";
+    game.m_sLaunch = "Launch NOLF";
+    game.m_sKey = "NOLF";
+    game.m_sSplashRez = "NOLF2.REZ";
+    game.m_sSplashPath = "MENU\\ART\\SPLASH.PCX";
+    game.m_Spec.m_sEngineDir = game.m_Spec.m_sGameDir = sExeDir;
+    game.m_Spec.m_Rez = { "NOLF.REZ" };
+    game.m_Spec.m_OptionalRez = { "NOLF2.REZ", "nolfc002.rez", "nolfu003.rez", "NOLFGOTY.REZ", "NOLFU004.REZ", "." };
+    game.m_Spec.m_SeedFiles = { "defctrls.cfg" }; // The controls menu's defaults, read from the working directory
+    // Without the install's autoexec.cfg nothing is bound
     game.m_bSeedConfig = true;
     return game;
 }
@@ -532,6 +552,24 @@ std::vector<std::string> BuildCommandLine(const LaunchSpec &spec)
 bool SeedFromDataDir(const LaunchSpec &spec, std::string &sError)
 {
     if (spec.m_sDataDir.empty()) return true;
+
+    for (const std::string &sFile : spec.m_SeedFiles)
+    {
+        const std::string sDest = JoinPath(spec.m_sGameDir, sFile);
+        if (FileExists(sDest)) continue;
+
+        // An install may spell the name in any case, and the game opens it as written
+        for (const std::string &sName : ListFiles(spec.m_sDataDir, sFile))
+        {
+            if (!EqualNoCase(sName, sFile)) continue;
+            if (!WriteTextFile(sDest, ReadTextFile(JoinPath(spec.m_sDataDir, sName))))
+            {
+                sError = "Couldn't copy " + sName + " into " + spec.m_sGameDir;
+                return false;
+            }
+            break;
+        }
+    }
 
     for (const std::string &sFolder : spec.m_SeedDirs)
     {

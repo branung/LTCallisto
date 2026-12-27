@@ -85,7 +85,7 @@ add_default games/Shogo/Config/autoexec.cfg Shogo
 add_default games/Blood2/Config/autoexec.cfg Blood2
 add_default games/Blood2/Config/autoexec.cfg Blood2NM
 if [ -d "$C/Resources/Games/Shogo" ]; then cp "$SRC/games/Shogo/Config/defkeybd.cfg" "$C/Resources/Games/Shogo/"; fi
-for g in Shogo Blood2; do [ -d "$C/Resources/Games/$g" ] && mkdir -p "$C/Resources/Games/$g/Custom"; done
+for g in Shogo Blood2 NOLF; do [ -d "$C/Resources/Games/$g" ] && mkdir -p "$C/Resources/Games/$g/Custom"; done
 
 # The run-time libraries, under the names their users open them by
 add_lib() { cp "$1" "$FW/$2"; chmod u+w "$FW/$2"; }
