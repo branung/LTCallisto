@@ -211,8 +211,20 @@ RW="$OUT/LTCallisto_rw.dmg"
 rm -f "$RW"
 hdiutil create -volname "$VOL" -srcfolder "$STAGE" -ov -format UDRW \
     -size $(( $(du -sm "$STAGE" | cut -f1) + 20 ))m "$RW" >/dev/null
-MNT=$(hdiutil attach -readwrite -noverify -noautoopen "$RW" | awk -F'\t' '/\/Volumes\//{print $NF}')
-[ "$MNT" = "/Volumes/$VOL" ] || { [ -n "$MNT" ] && hdiutil detach "$MNT" -quiet; die "mounted at '$MNT'"; }
+ATTACHED=$(hdiutil attach -readwrite -noverify -noautoopen "$RW")
+MNT=$(awk -F'\t' '/\/Volumes\//{print $NF}' <<<"$ATTACHED")
+DEV=$(awk 'NR == 1 {print $1}' <<<"$ATTACHED")
+# Finder or Spotlight can hold the new volume for a moment, and ejecting it then fails with "Resource busy".
+# The disk is named by its device, because a failed try can still have unmounted the volume.
+eject() {
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        hdiutil detach "$DEV" -quiet && return
+        sleep 2
+    done
+    echo "bundle_mac: $DEV is still busy, forcing it to eject" >&2
+    hdiutil detach "$DEV" -force
+}
+[ "$MNT" = "/Volumes/$VOL" ] || { eject || true; die "mounted at '$MNT'"; }
 # Positions are icon centers from the window's top left, and the bounds add the title bar to the picture's height
 if ! osascript >/dev/null <<EOF
 tell application "Finder"
@@ -239,14 +251,14 @@ tell application "Finder"
 end tell
 EOF
 then
-    hdiutil detach "$MNT" -quiet
+    eject || true
     die "Finder could not lay out the image: allow this terminal to control Finder (System Settings > Privacy & Security > Automation)"
 fi
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$MNT/.DS_Store" ] && break; sleep 1; done
-[ -f "$MNT/.DS_Store" ] || { hdiutil detach "$MNT" -quiet; die "Finder wrote no layout"; }
+[ -f "$MNT/.DS_Store" ] || { eject || true; die "Finder wrote no layout"; }
 rm -rf "$MNT/.fseventsd"
 sync
-hdiutil detach "$MNT" -quiet
+eject
 hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -ov -o "$DMG" >/dev/null
 rm -f "$RW"
 # The staged app is in the image and the zip now.
