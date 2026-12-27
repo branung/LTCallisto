@@ -119,13 +119,18 @@ ILTStream* IServerFileMgr::OpenFile2(const char *pFilename, int bAddUsedFile, sh
 
 
     // Now try all the file trees..
+    // The name is formatted first, as OpenFile3 does, because a folder on Linux and macOS needs '/' separators.
+    // The used file table keeps the caller's spelling.
+    char formattedFilename[256];
+    CHelpers::FormatFilename(pFilename, formattedFilename, sizeof(formattedFilename));
+
     SERVERFILEMGR_ELEMENT *cur = file_tree_list.First();
     while (file_tree_list.IsHead(cur) == false) {
         //get the file tree handle.
         HLTFileTree *hTree = cur->Item();
 
         //try to open the file.
-        ILTStream *pRet = df_Open(hTree, pFilename, 0);
+        ILTStream *pRet = df_Open(hTree, formattedFilename, 0);
         if (pRet) {
             //found the file.
             if(bAddUsedFile) {
