@@ -589,6 +589,24 @@ public:
     }
 
     /*!
+        LT2 answers the origin and no rotation for a NULL object, where Jupiter leaves the caller's variable unwritten.
+        The unused argument keeps these from overriding the engine's virtuals, because no engine object is a CLTServer.
+    */
+    LTRESULT GetObjectPos(HOBJECT hObj, LTVector *pPos, int /*not an override*/ = 0)
+    {
+        if (!hObj && pPos)
+            pPos->Init(0.0f, 0.0f, 0.0f);
+        return static_cast<ILTServer *>(this)->GetObjectPos(hObj, pPos);
+    }
+
+    LTRESULT GetObjectRotation(HOBJECT hObj, LTRotation *pRotation, int /*not an override*/ = 0)
+    {
+        if (!hObj && pRotation)
+            pRotation->Init(0.0f, 0.0f, 0.0f, 1.0f);
+        return static_cast<ILTServer *>(this)->GetObjectRotation(hObj, pRotation);
+    }
+
+    /*!
         SetObjectDims / SetObjectDims2. SetObjectDims2 pushes objects, as LT1's does.
         That reading is from LT1 and has not been checked in an LT2 binary.
         If it is backwards, objects sink into or stand above the floor after a dims change.
@@ -618,13 +636,15 @@ public:
     }
 
     //! The ILTCSBase spelling with pointers, which NOLF calls. Jupiter kept only ILTMath's.
+    //! pUp may be NULL, and LT2 then takes (0,1,0).
     void     AlignRotation(LTRotation *pRotation, LTVector *pVector,
                            LTVector *pUp)
     {
-        if (!pRotation || !pVector || !pUp) return;
+        if (!pRotation || !pVector) return;
         ILTMath* pMath = GetMathLT();
+        LTVector vUp(0.0f, 1.0f, 0.0f);
         if (pMath)
-            pMath->AlignRotation(*pRotation, *pVector, *pUp);
+            pMath->AlignRotation(*pRotation, *pVector, pUp ? *pUp : vUp);
     }
 };
 

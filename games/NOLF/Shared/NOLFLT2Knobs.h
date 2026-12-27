@@ -33,6 +33,15 @@ static const LT2Knob g_aNOLFLT2Knobs[] =
     // Every optimized 2D blend mode NOLF's text uses needs surface tiles, which the renderer builds only with this
     { "OptimizeSurfaces",          "1", LT2_CLIENT },
 
+    // Optimized 2D draws over the whole target, so a letterboxed camera doesn't clip it
+    { "Optimized2DFullViewport",   "1", LT2_CLIENT },
+
+    // A vertex animated model's stream is dynamic, because rewriting a static one every frame stalls on the GPU
+    { "VAMeshDynamicVB",           "1", LT2_CLIENT },
+
+    // The menus and folders compare key presses against Windows virtual key codes
+    { "LT1VirtualKeys",            "1", LT2_CLIENT },
+
     // A newly set animation holds for its interpolation time with its clock stopped and no key fired
     { "LT2AnimTransition",         "1", LT2_BOTH },
 
@@ -55,11 +64,20 @@ static const LT2Knob g_aNOLFLT2Knobs[] =
     // LT1PlaneRecheck, LT1SweepRebuild: box movers only
     { "LT1PlaneRecheck",           "1", LT2_BOTH },
     { "LT1SweepRebuild",           "1", LT2_BOTH },
+    // LT1SetupBoxCheck: a move too short to sweep ends the sweep there
+    { "LT1SetupBoxCheck",          "1", LT2_BOTH },
+    // LT1ZeroMoveSkip: a move under 0.0001 on every axis skips the world walk
+    { "LT1ZeroMoveSkip",           "1", LT2_BOTH },
+    // LT1RaySolidOnly: only solid polys stop a ray.
+    // Both sides, because the client casts its own weapon rays and the server casts the AIs' sight.
+    { "LT1RaySolidOnly",           "1", LT2_BOTH },
     // LT1ModelAnimNoRestart: the server ignores a request for the animation already playing.
     // Server only, because LT 2.2's client restarts it.
     { "LT1ModelAnimNoRestart",     "1", LT2_SERVER },
     // LT1SoundStep: the server updates sounds by the game step
     { "LT1SoundStep",              "1", LT2_SERVER },
+    // LT1ClientIDFromOne: client ids start at 1, and 0 is no player
+    { "LT1ClientIDFromOne",        "1", LT2_SERVER },
 
     // The music plays live: cues change on the beat, and the motifs NOLF plays sound over the cue
     { "LT2_5LiveMusic",            "1", LT2_CLIENT },

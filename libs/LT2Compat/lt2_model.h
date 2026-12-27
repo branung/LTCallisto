@@ -249,6 +249,15 @@ public:
     {
         if (!hObj || !pTracker) return LT_ERROR;
 
+        // LT2 answers LT_ALREADYEXISTS for a tracker the model already has, and leaves it as it is.
+        // The engine is asked too, because a model change drops its trackers and an object's address can be used again.
+        HOBJECT hBound;
+        ANIMTRACKERID nBound;
+        HMODELWEIGHTSET hSetBound;
+        if (BoundTracker(pTracker, hBound, nBound) && hBound == hObj && nBound != MAIN_TRACKER &&
+            static_cast<ILTModel*>(this)->GetWeightSet(hObj, nBound, hSetBound) == LT_OK)
+            return LT_ALREADYEXISTS;
+
         for (uint32 nId = 0; nId < MAX_TRACKERS_PER_MODEL; ++nId)
         {
             const ANIMTRACKERID id = (ANIMTRACKERID)nId;
