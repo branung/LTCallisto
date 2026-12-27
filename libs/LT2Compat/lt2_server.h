@@ -111,7 +111,7 @@ public:
         Auto deactivation.
 
         LithTech 2.5's auto deactivation, implemented in the engine under LT2AutoDeactivate.
-        It decides the order the server updates its objects in. With the knob off these do nothing.
+        It decides the order the server updates its objects in. With the var off these do nothing.
      * -------------------------------------------------------------------- */
     void     SetDeactivationTime(HOBJECT hObj, LTFLOAT fDeactivationTime)
     {

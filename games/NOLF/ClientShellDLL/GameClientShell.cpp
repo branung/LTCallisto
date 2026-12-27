@@ -45,7 +45,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
-#include "NOLFLT2Knobs.h"
+#include "NOLFLT2Vars.h"
 #ifndef _WIN32
 // dladdr, which finds the client shell's path below
 #include <dlfcn.h>
@@ -1013,8 +1013,8 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
     g_vtFOVYMinUW.Init(g_pLTClient, "FOVYUWMin", NULL, 77.0f);
     g_vtUWFOVRate.Init(g_pLTClient, "FOVUWRate", NULL, 0.3f);
 
-	// This game's knobs, both shells' in one table (Shared/NOLFLT2Knobs.h)
-	LT2Compat_ApplyLT2ClientKnobs(g_pLTClient, NOLF_LT2_KNOBS);
+	// This game's engine vars, both shells' in one table (Shared/NOLFLT2Vars.h)
+	LT2Compat_ApplyLT2ClientVars(g_pLTClient, NOLF_LT2_VARS);
 
     HCONSOLEVAR hIsSet = g_pLTClient->GetConsoleVar("UpdateRateInitted");
     if (!hIsSet || g_pLTClient->GetVarValueFloat(hIsSet) != 1.0f)

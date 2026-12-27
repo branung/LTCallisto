@@ -39,7 +39,7 @@ using std::ends;
 
 #include "CRC32.h"
 #include "lt2_lt2defaults.h"
-#include "NOLFLT2Knobs.h"
+#include "NOLFLT2Vars.h"
 
 #define MAX_CLIENT_NAME_LENGTH		100
 #define CLIENT_PING_UPDATE_RATE		3.0f
@@ -143,13 +143,13 @@ LTRESULT CGameServerShell::OnServerInitialized()
 
 	// Make sure we are using autodeactivation...
 
-    // The engine knob LT2AutoDeactivate, which NOLF's knob table sets, gives this its LT 2.2 behavior
+    // The engine var LT2AutoDeactivate, which NOLF's var table sets, gives this its LT 2.2 behavior
     g_pLTServer->RunGameConString("autodeactivate 1.0");
 
-	// The shared LT2 set's server half, before NOLF's own knobs so that NOLF's win
+	// The shared LT2 set's server half, before NOLF's own vars so that NOLF's win
 	LT2Compat_ApplyLT2ServerDefaults(g_pLTServer);
-	// NOLF's engine knobs (NOLFLT2Knobs.h)
-	LT2Compat_ApplyLT2ServerKnobs(g_pLTServer, NOLF_LT2_KNOBS);
+	// NOLF's engine vars (NOLFLT2Vars.h)
+	LT2Compat_ApplyLT2ServerVars(g_pLTServer, NOLF_LT2_VARS);
 
 	// The part of LT2's constructor that uses g_pLTServer
 	SetupGameInfo();

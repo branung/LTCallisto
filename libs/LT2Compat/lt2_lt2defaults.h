@@ -16,11 +16,11 @@
 class ILTClient;
 class ILTServer;
 
-//! One row of an LT2 table: a console setting and the sides it applies on, with the name bare.
+//! One row of an LT2 var table: a console setting and the sides it applies on, with the name bare.
 //! Each walker supplies its side's prefix.
 enum LT2Side { LT2_CLIENT = 1, LT2_SERVER = 2, LT2_BOTH = LT2_CLIENT | LT2_SERVER };
 
-struct LT2Knob
+struct LT2Var
 {
     const char *pszName;
     const char *pszValue;
@@ -29,8 +29,8 @@ struct LT2Knob
 
 //! Walks a table for one side in order and prints the line naming what was applied.
 //! A game walks its own table with these as well.
-void LT2Compat_ApplyLT2ClientKnobs(ILTClient *pClientDE, const char *pszSet, const LT2Knob *pa, unsigned n);
-void LT2Compat_ApplyLT2ServerKnobs(ILTServer *pServerDE, const char *pszSet, const LT2Knob *pa, unsigned n);
+void LT2Compat_ApplyLT2ClientVars(ILTClient *pClientDE, const char *pszSet, const LT2Var *pa, unsigned n);
+void LT2Compat_ApplyLT2ServerVars(ILTServer *pServerDE, const char *pszSet, const LT2Var *pa, unsigned n);
 
 //! Applies the LT2 client defaults. Safe to call more than once.
 //! Call it after SetRenderMode, because some variables are registered only once the renderer exists.

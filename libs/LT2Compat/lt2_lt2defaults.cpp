@@ -12,7 +12,7 @@
 
 
 // The LT2 set. The client walker gives each row a '-' prefix and the server walker gives none.
-static const LT2Knob s_aLT2Set[] =
+static const LT2Var s_aLT2Set[] =
 {
     //! The engine era, selecting the LT2 era's implementations on both sides
     { "EngineEra",               "3", LT2_BOTH },
@@ -46,17 +46,17 @@ static const LT2Knob s_aLT2Set[] =
 
 
 // Prints the walker's line naming every row it applied. CPrint formats into 512 bytes, and on Linux
-// without a bound, so a set prints as lines of at most kKnobLineMax characters.
-static const int kKnobLineMax = 400;
+// without a bound, so a set prints as lines of at most kVarLineMax characters.
+static const int kVarLineMax = 400;
 
 template <class T>
-static void PrintKnobLines(T *p, const char *pszSet, const char *pszSide, const LT2Knob *pa, unsigned n, unsigned nSide)
+static void PrintVarLines(T *p, const char *pszSet, const char *pszSide, const LT2Var *pa, unsigned n, unsigned nSide)
 {
     unsigned nApplied = 0;
     for (unsigned i = 0; i < n; ++i)
         if (pa[i].nSides & nSide)
             ++nApplied;
-    char szLine[kKnobLineMax + 64];
+    char szLine[kVarLineMax + 64];
     int nLen = snprintf(szLine, sizeof(szLine), "LT2Compat: %s %s set applied (%u) --", pszSet, pszSide, nApplied);
     for (unsigned i = 0; i < n; ++i)
     {
@@ -66,7 +66,7 @@ static void PrintKnobLines(T *p, const char *pszSet, const char *pszSide, const 
         int nItem = snprintf(szItem, sizeof(szItem), " %s=%s", pa[i].pszName, pa[i].pszValue);
         if (nItem >= (int)sizeof(szItem))
             nItem = (int)sizeof(szItem) - 1;
-        if (nLen + nItem > kKnobLineMax)
+        if (nLen + nItem > kVarLineMax)
         {
             p->CPrint("%s", szLine);
             nLen = snprintf(szLine, sizeof(szLine), "LT2Compat: %s %s set, continued --", pszSet, pszSide);
@@ -78,7 +78,7 @@ static void PrintKnobLines(T *p, const char *pszSet, const char *pszSide, const 
 }
 
 
-void LT2Compat_ApplyLT2ClientKnobs(ILTClient *pClientDE, const char *pszSet, const LT2Knob *pa, unsigned n)
+void LT2Compat_ApplyLT2ClientVars(ILTClient *pClientDE, const char *pszSet, const LT2Var *pa, unsigned n)
 {
     if (!pClientDE || !pa)
         return;
@@ -96,11 +96,11 @@ void LT2Compat_ApplyLT2ClientKnobs(ILTClient *pClientDE, const char *pszSet, con
         pClientDE->RunConsoleString(sz);
     }
 
-    PrintKnobLines(pClientDE, pszSet, "client", pa, n, LT2_CLIENT);
+    PrintVarLines(pClientDE, pszSet, "client", pa, n, LT2_CLIENT);
 }
 
 
-void LT2Compat_ApplyLT2ServerKnobs(ILTServer *pServerDE, const char *pszSet, const LT2Knob *pa, unsigned n)
+void LT2Compat_ApplyLT2ServerVars(ILTServer *pServerDE, const char *pszSet, const LT2Var *pa, unsigned n)
 {
     if (!pServerDE || !pa)
         return;
@@ -115,18 +115,18 @@ void LT2Compat_ApplyLT2ServerKnobs(ILTServer *pServerDE, const char *pszSet, con
         pServerDE->RunGameConString(sz);
     }
 
-    PrintKnobLines(pServerDE, pszSet, "server", pa, n, LT2_SERVER);
+    PrintVarLines(pServerDE, pszSet, "server", pa, n, LT2_SERVER);
 }
 
 
 void LT2Compat_ApplyLT2ClientDefaults(ILTClient *pClientDE)
 {
-    LT2Compat_ApplyLT2ClientKnobs(pClientDE, "LT2", s_aLT2Set, sizeof(s_aLT2Set) / sizeof(s_aLT2Set[0]));
+    LT2Compat_ApplyLT2ClientVars(pClientDE, "LT2", s_aLT2Set, sizeof(s_aLT2Set) / sizeof(s_aLT2Set[0]));
 }
 
 
 void LT2Compat_ApplyLT2ServerDefaults(ILTServer *pServerDE)
 {
     // No row but EngineEra carries LT2_SERVER
-    LT2Compat_ApplyLT2ServerKnobs(pServerDE, "LT2", s_aLT2Set, sizeof(s_aLT2Set) / sizeof(s_aLT2Set[0]));
+    LT2Compat_ApplyLT2ServerVars(pServerDE, "LT2", s_aLT2Set, sizeof(s_aLT2Set) / sizeof(s_aLT2Set[0]));
 }

@@ -10,7 +10,7 @@
 #include "proplist_dh.h"
 #include <map>
 #include <string>
-#include "DieHardLT2Knobs.h"
+#include "DieHardLT2Vars.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -235,9 +235,9 @@ CGameServerShell::CGameServerShell()
 	m_vSavedPos.Init(0.0f, 0.0f, 0.0f);
 	m_rSavedRot.Init();
 
-	// The LT2 server defaults, then Die Hard's knobs
+	// The LT2 server defaults, then Die Hard's vars
 	LT2Compat_ApplyLT2ServerDefaults(g_pLTServer);
-	LT2Compat_ApplyLT2ServerKnobs(g_pLTServer, DIEHARD_LT2_KNOBS);
+	LT2Compat_ApplyLT2ServerVars(g_pLTServer, DIEHARD_LT2_VARS);
 }
 
 CGameServerShell::~CGameServerShell()

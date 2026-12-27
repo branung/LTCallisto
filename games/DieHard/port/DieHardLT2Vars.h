@@ -1,7 +1,7 @@
-#ifndef __DIEHARDLT2KNOBS_H__
-#define __DIEHARDLT2KNOBS_H__
+#ifndef __DIEHARDLT2VARS_H__
+#define __DIEHARDLT2VARS_H__
 
-// Die Hard's engine knobs for both shells. Each shell walks the table for its own side right after the shared
+// Die Hard's engine vars for both shells. Each shell walks the table for its own side right after the shared
 // LT2 set, so a row here overrides that set.
 
 // The walkers take the engine's ILTClient and ILTServer, which Die Hard's units see as CDHLTClient and
@@ -14,7 +14,7 @@
 #pragma pop_macro("ILTClient")
 #pragma pop_macro("ILTServer")
 
-static const LT2Knob g_aDieHardLT2Knobs[] =
+static const LT2Var g_aDieHardLT2Vars[] =
 {
     // Off: the shared set's model light law is LT2's lerp, which Die Hard uses only on its ABC models
     { "LT2ModelLights",            "0", LT2_CLIENT },
@@ -225,6 +225,6 @@ static const LT2Knob g_aDieHardLT2Knobs[] =
     { "LT2_5PieceMaterial",        "1", LT2_CLIENT },
 };
 
-#define DIEHARD_LT2_KNOBS	"DieHard", g_aDieHardLT2Knobs, (unsigned)(sizeof(g_aDieHardLT2Knobs) / sizeof(g_aDieHardLT2Knobs[0]))
+#define DIEHARD_LT2_VARS	"DieHard", g_aDieHardLT2Vars, (unsigned)(sizeof(g_aDieHardLT2Vars) / sizeof(g_aDieHardLT2Vars[0]))
 
-#endif // __DIEHARDLT2KNOBS_H__
+#endif // __DIEHARDLT2VARS_H__

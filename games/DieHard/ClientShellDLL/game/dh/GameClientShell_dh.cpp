@@ -2,7 +2,7 @@
 
 #include "GameClientShell_dh.h"
 #include "iltmessage.h"
-#include "DieHardLT2Knobs.h"	// the engine knobs
+#include "DieHardLT2Vars.h"	// the engine vars
 #include "GameSettings_dh.h"
 IClientShell* CreateClientShell(ILTClient *pClientDE)
 {
@@ -1920,7 +1920,7 @@ LTRESULT CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 
 	// The LT2 set and then Die Hard's table over it, after the render mode because some variables exist only once the renderer does
 	LT2Compat_ApplyLT2ClientDefaults(g_pLTClient);
-	LT2Compat_ApplyLT2ClientKnobs(g_pLTClient, DIEHARD_LT2_KNOBS);
+	LT2Compat_ApplyLT2ClientVars(g_pLTClient, DIEHARD_LT2_VARS);
 
 	DieHard_DebugPrint("CGameClientShell::OnEngineInitialized() 5");
 
