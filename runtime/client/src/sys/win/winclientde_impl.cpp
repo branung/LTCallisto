@@ -1788,10 +1788,7 @@ static LTRESULT cis_FillRect(HSURFACE hDest, LTRect *pRect, HLTCOLOR hColor)
 		theRect.bottom = pDest->m_Height;
 	}
 
-	// The screen: the rectangle is cleared on the device, as cis_ClearScreen clears it, rather
-	// than written through a lock, which waits for the GPU to finish the frame and reads it back.
-	// The pixels are the same, and the 2D blits around it are drawn at their call, so the order is
-	// too. The interface upscale's margins and a mod script's mod.hud.rect fill the screen this way.
+	// The screen is cleared on the device, because locking the backbuffer waits for the GPU and reads the frame back
 	if (pDest == &g_ScreenSurface && r_GetRenderStruct() && r_GetRenderStruct()->Clear)
 	{
 		LTRGBColor fill;

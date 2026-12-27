@@ -161,6 +161,9 @@ class CClientShell : public CNetHandler
 		// The host for this game.
 		CBaseConn               *m_HostID;
 
+		// Term has run. A shell replaced during its own update is terminated by EndShell and deleted later,
+		// and a second Term would tear down the new game's server and net handler
+		bool					m_bTermed;
 
 		// This client's ID on the server it's connected to.
 		uint16					m_ClientID;

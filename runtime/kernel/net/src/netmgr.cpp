@@ -157,9 +157,9 @@ void ParsePacket(const CPacket_Read &cPacket, bool bFirst, char *aMsgBuff, uint3
 							}
 
 							uint32 nFlags1 = cParsePacket.Readuint32();
-							uint16 nFlags2 = cParsePacket.Readuint16();
+							uint32 nFlags2 = cParsePacket.Readuint32();
 							uint32 nUserFlags = cParsePacket.Readuint32();
-							LTSNPrintF(aTemp, sizeof(aTemp), "|%08hx %04hx %08x| ", nFlags1, (uint16)nFlags2, nUserFlags);
+							LTSNPrintF(aTemp, sizeof(aTemp), "|%08hx %08x %08x| ", nFlags1, nFlags2, nUserFlags);
 							LTStrCat(aMsgBuff, aTemp, nBufferSize);
 						}
 						if (nFlags & (1<<6)) //CF_COLORINFO

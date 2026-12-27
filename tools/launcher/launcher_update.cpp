@@ -25,6 +25,14 @@ const char *kLauncherFile = "LTCallisto.exe";
 const char *kReleaseArch = "win32";
 const char *kReleaseArchive = ".zip";
 const char *kLauncherFile = "LTCallisto.exe";
+#elif defined(__APPLE__)
+#if defined(__aarch64__) || defined(__arm64__)
+const char *kReleaseArch = "macos-arm64";
+#else
+const char *kReleaseArch = "macos-x86_64";
+#endif
+const char *kReleaseArchive = ".zip";
+const char *kLauncherFile = "Contents/MacOS/LTCallisto";
 #else
 const char *kReleaseArch = "linux64";
 const char *kReleaseArchive = ".tar.gz";
@@ -176,6 +184,7 @@ struct ZipEntry
     std::string m_sName;
     uint16_t m_nMethod = 0, m_nFlags = 0;
     uint32_t m_nCrc = 0;
+    uint32_t m_nMode = 0; // The Unix mode, when the zip was made on Unix
     uint64_t m_nPacked = 0, m_nSize = 0, m_nLocal = 0;
 };
 
@@ -204,6 +213,7 @@ bool ReadZipDirectory(const std::vector<unsigned char> &d, std::vector<ZipEntry>
         e.m_nSize = Get32(d, nPos + 24);
         const uint16_t nName = Get16(d, nPos + 28), nExtra = Get16(d, nPos + 30), nComment = Get16(d, nPos + 32);
         e.m_nLocal = Get32(d, nPos + 42);
+        if ((Get16(d, nPos + 4) >> 8) == 3) e.m_nMode = Get32(d, nPos + 38) >> 16;
         if (nPos + 46 + nName + nExtra > d.size()) return false;
         e.m_sName.assign((const char *)&d[nPos + 46], nName);
 
@@ -629,6 +639,16 @@ bool ExtractZip(const std::string &sZip, const std::string &sDestDir, std::vecto
     std::vector<ZipEntry> entries;
     if (!ReadZipDirectory(d, entries, sError)) return false;
 
+    // macOS's resource fork files, which an app must not gain
+    for (size_t i = entries.size(); i-- > 0;)
+    {
+        const std::string sName = SafeName(entries[i].m_sName);
+        const size_t nSlash = sName.rfind('/', sName.size() > 1 ? sName.size() - 2 : 0);
+        const std::string sLeaf = nSlash == std::string::npos ? sName : sName.substr(nSlash + 1);
+        if (sName.compare(0, 9, "__MACOSX/") == 0 || sLeaf.compare(0, 2, "._") == 0)
+            entries.erase(entries.begin() + (std::ptrdiff_t)i);
+    }
+
     // The folder every entry sits in, which isn't unpacked
     std::string sTop;
     for (size_t i = 0; i < entries.size(); ++i)
@@ -658,6 +678,8 @@ bool ExtractZip(const std::string &sZip, const std::string &sDestDir, std::vecto
             continue;
         }
 
+        if ((e.m_nMode & 0170000) == 0120000)
+        { sError = "The update holds " + sName + ", which isn't a plain file"; return false; }
         if (e.m_nFlags & 1) { sError = "The update's zip is encrypted"; return false; }
         if (e.m_nLocal + 30 > d.size() || Get32(d, (size_t)e.m_nLocal) != 0x04034b50)
         { sError = "The update's zip is damaged"; return false; }
@@ -685,6 +707,10 @@ bool ExtractZip(const std::string &sZip, const std::string &sDestDir, std::vecto
         fs::create_directories(out.parent_path(), ec);
         if (!WriteFile(out, data.empty() ? 0 : &data[0], data.size()))
         { sError = "Could not unpack " + sName; return false; }
+#ifndef _WIN32
+        // Programs stay executable, and only the owner can change them
+        if (e.m_nMode) fs::permissions(out, fs::perms(e.m_nMode & 0755), ec);
+#endif
         files.push_back(sName);
     }
     return true;
@@ -902,6 +928,77 @@ int RemoveOldFiles(const std::string &sInstallDir)
         if (!fs::remove(it->path(), e) || e) ++nLeft;
     }
     return nLeft;
+}
+
+namespace {
+
+fs::path BundlePath(const std::string &sBundle)
+{
+    fs::path bundle(sBundle);
+    if (bundle.filename().empty()) bundle = bundle.parent_path();
+    return bundle;
+}
+
+} // namespace
+
+bool ApplyBundleUpdate(const std::string &sStageDir, const std::string &sBundle, std::string &sError)
+{
+    std::error_code ec;
+    const fs::path bundle = BundlePath(sBundle), stage(sStageDir);
+    fs::path old = bundle, fresh = bundle;
+    old += kOldSuffix;
+    fresh += ".ltcupdate-new";
+    fs::remove_all(old, ec);
+    fs::remove_all(fresh, ec);
+    if (!fs::is_directory(stage / "Contents", ec))
+    {
+        sError = "The download is not an LTCallisto app";
+        return false;
+    }
+
+    // The new app goes beside the old one first, copied when the Update folder is on another volume
+    fs::rename(stage, fresh, ec);
+    if (ec)
+    {
+        ec.clear();
+        fs::copy(stage, fresh, fs::copy_options::recursive | fs::copy_options::copy_symlinks, ec);
+        if (ec)
+        {
+            std::error_code e;
+            fs::remove_all(fresh, e);
+            sError = "Could not put the update in " + bundle.parent_path().string() +
+                     ". Move LTCallisto to a folder you can change, or free some space";
+            return false;
+        }
+    }
+
+    fs::rename(bundle, old, ec);
+    if (ec)
+    {
+        std::error_code e;
+        fs::remove_all(fresh, e);
+        sError = "Could not replace LTCallisto in " + bundle.parent_path().string() + ". Move it to a folder you can change";
+        return false;
+    }
+    fs::rename(fresh, bundle, ec);
+    if (ec)
+    {
+        std::error_code e;
+        fs::rename(old, bundle, e);
+        fs::remove_all(fresh, e);
+        sError = "Could not install the update";
+        return false;
+    }
+    fs::remove_all(old, ec);
+    return true;
+}
+
+void RemoveOldBundle(const std::string &sBundle)
+{
+    fs::path old = BundlePath(sBundle);
+    old += kOldSuffix;
+    std::error_code ec;
+    fs::remove_all(old, ec);
 }
 
 bool InBuildTree(const std::string &sDir)

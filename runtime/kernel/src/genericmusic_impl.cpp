@@ -5,6 +5,8 @@
 #include "genericmusic_impl.h"
 #include "ltdirectmusiccontrolfile.h"
 #include "iltclient.h"
+#include "music_live.h"
+#include "era_vars.h"
 //instantiate our implementation class of ILTDirectMusicMgr
 define_interface(CLTDirectMusicMgr, ILTDirectMusicMgr);
 
@@ -19,6 +21,10 @@ define_holder(IClientFileMgr, client_file_mgr);
 
 #define DEFAULT_PCHANNELS	256
 #include <string>
+
+extern int32 g_CV_ForceSoundDisable;
+extern LTBOOL g_bMusicEnable;
+extern LTBOOL g_bSoundEnable;
 
 #ifndef NOLITHTECH
 extern int32 g_CV_LTDMConsoleOutput;
@@ -454,6 +460,12 @@ CLTDirectMusicMgr::CLTDirectMusicMgr()
 #endif
 	m_pLastCommand = LTNULL;
 
+	m_pLive = LTNULL;
+	m_pLiveQueued = LTNULL;
+	m_pLiveNext = LTNULL;
+	m_nLiveLoops = 0;
+	m_bLiveSounding = false;
+
 	m_nPaused = 0;
 };
 
@@ -726,6 +738,8 @@ LTRESULT CLTDirectMusicMgr::InitLevel(const char* sWorkingDirectory, const char*
 		return LT_ERROR;
 	}
 
+	InitLive();
+
 	// read in and set up DLS Banks
 	ReadDLSBanks(controlFile);
 
@@ -743,6 +757,8 @@ LTRESULT CLTDirectMusicMgr::InitLevel(const char* sWorkingDirectory, const char*
 
 	// read in transition matrix
 	ReadTransitions(controlFile);
+
+	StartLive(controlFile);
 
 	// set level initialized to true we have succeeded
 	m_bLevelInitialized = true;
@@ -793,6 +809,9 @@ LTRESULT CLTDirectMusicMgr::TermLevel()
 
 	// terminate any reverb effects
 	TermReverb();
+
+	delete m_pLive;
+	m_pLive = LTNULL;
 
 	// release all primairy and secondary segments
 	m_lstSegments.CleanupSegments(this);
@@ -930,6 +949,17 @@ LTRESULT CLTDirectMusicMgr::Stop(const LTDMEnactTypes nStart)
 	while (m_nPaused)
 		UnPause();
 
+	if (m_pLive)
+	{
+		m_pLive->Lock();
+		m_pLive->Stop();
+		m_pLiveQueued = LTNULL;
+		m_pLiveNext = LTNULL;
+		m_nLiveLoops = 0;
+		m_bLiveSounding = false;
+		m_nCurIntensity = 0;
+		m_pLive->Unlock();
+	}
 
 	// clear command queue
 	{
@@ -996,12 +1026,13 @@ LTRESULT CLTDirectMusicMgr::UnPause()
 {
 	LTDMConOutMsg(4, "CLTDirectMusicMgr::UnPause\n");
 
-	if (m_bInitialized)
+	// Fail when not initialized, as Pause does. Stop unpauses in a loop until m_nPaused is 0.
+	if (m_bInitialized == false)
 	{
 		return LT_ERROR;
 	}
 
-	if (m_bLevelInitialized)
+	if (m_bLevelInitialized == false)
 	{
 		return LT_ERROR;
 	}
@@ -1029,6 +1060,13 @@ LTRESULT CLTDirectMusicMgr::SetVolume(const long nVolume)
 	CSoundInstance** array;
 	float fVolume = 0.0f;
 	unsigned int i, num_instances;
+
+	if (m_pLive)
+	{
+		m_pLive->SetVolume((int32)nVolume + m_nVolumeOffset);
+		return LT_OK;
+	}
+
 	fVolume = 100.0f / 7500.0f;
 	fVolume *= ((float)nVolume + 2500.0f);
 	m_nVolume = (uint16)fVolume;
@@ -1090,6 +1128,9 @@ LTRESULT CLTDirectMusicMgr::ChangeIntensity(const int nNewIntensity, const LTDME
 
 		return LT_OK;
 	}
+
+	if (m_pLive)
+		return ChangeIntensityLive(nNewIntensity, nStart);
 
 	// get the transition that we will be using
 
@@ -1387,6 +1428,13 @@ LTRESULT CLTDirectMusicMgr::PlayMotif(const char* sMotifName, const LTDMEnactTyp
 	// if the segment is not found we can't play it so fail
 	if (pMainSegment == LTNULL) return LT_ERROR;
 
+	if (pMainSegment->GetLiveMotif() != LTNULL)
+	{
+		m_pLive->PlayMotif(pMainSegment->GetLiveMotif(),
+			(MusicLiveWhen)LiveWhen(nStart == LTDMEnactDefault ? pMainSegment->GetDefaultEnact() : nStart, LTNULL));
+		return LT_OK;
+	}
+
 	instances = pMainSegment->GetSoundInstanceArray();
 	if (instances == LTNULL) return LT_ERROR;
 
@@ -1586,6 +1634,81 @@ void CLTDirectMusicMgr::SetRezFile(const char* sRezFile)
 }
 #endif
 
+namespace
+{
+	uint32 RiffU32(const uint8* p) { return (uint32)p[0] | ((uint32)p[1] << 8) | ((uint32)p[2] << 16) | ((uint32)p[3] << 24); }
+
+	// A .sgt's mtLength (segh) and tempo (tetr), read off the RIFF chunks without the dmusic library
+	void WalkSegmentLength(const uint8* pBuf, uint32 nStart, uint32 nEnd,
+	                       int32& mtLength, double& dTempo, int nDepth)
+	{
+		if (nDepth > 16) return;
+		uint32 p = nStart;
+		while (p + 8 <= nEnd)
+		{
+			const uint8* pTag = pBuf + p;
+			const uint32 nSize = RiffU32(pBuf + p + 4);
+			const uint32 nBody = p + 8;
+			if (nSize > nEnd - nBody) return;   // a size past the end: stop reading
+			const bool bList = (memcmp(pTag, "RIFF", 4) == 0) || (memcmp(pTag, "LIST", 4) == 0);
+			if (bList)
+			{
+				if (nSize >= 4)
+					WalkSegmentLength(pBuf, nBody + 4, nBody + nSize, mtLength, dTempo, nDepth + 1);
+			}
+			else if (memcmp(pTag, "segh", 4) == 0 && nSize >= 8)
+			{
+				// DMUS_IO_SEGMENT_HEADER: dwRepeats, mtLength, ...
+				mtLength = (int32)RiffU32(pBuf + nBody + 4);
+			}
+			else if (memcmp(pTag, "tetr", 4) == 0 && dTempo <= 0.0 && nSize >= 4)
+			{
+				// DMUS_IO_TEMPO_ITEM array: item size, then { MUSIC_TIME lTime; DWORD pad; double dblTempo }.
+				// The double is 8 aligned, so the item is 16 bytes, not 12.
+				const uint32 nItem = RiffU32(pBuf + nBody);
+				if (nItem >= 12 && nSize >= 4 + nItem)
+				{
+					double d = 0.0;
+					memcpy(&d, pBuf + nBody + 4 + (nItem >= 16 ? 8 : 4), sizeof(d));
+					if (d > 0.0 && d < 1000.0) dTempo = d;
+				}
+			}
+			p = nBody + nSize + (nSize & 1);
+		}
+	}
+}
+
+bool CLTDirectMusicMgr::ReadSegmentLengthMs(const char* sFullPath, uint32* pLengthMs)
+{
+	*pLengthMs = 0;
+	if (!ilt_client || !sFullPath) return false;
+
+	ILTStream* pStream = LTNULL;
+	if (ilt_client->OpenFile(sFullPath, &pStream) != LT_OK || !pStream) return false;
+
+	uint32 nLen = 0;
+	pStream->GetLen(&nLen);
+	if (nLen < 12 || nLen > (16u << 20)) { pStream->Release(); return false; }
+
+	uint8* pBuf = LTNULL;
+	LT_MEM_TRACK_ALLOC(pBuf = new uint8[nLen], LT_MEM_TYPE_MUSIC);
+	if (!pBuf) { pStream->Release(); return false; }
+	if (pStream->Read(pBuf, nLen) != LT_OK) { delete[] pBuf; pStream->Release(); return false; }
+	pStream->Release();
+
+	int32 mtLength = -1;
+	double dTempo = 0.0;
+	WalkSegmentLength(pBuf, 0, nLen, mtLength, dTempo, 0);
+	delete[] pBuf;
+
+	if (mtLength < 0) return false;
+	if (dTempo <= 0.0) dTempo = 120.0;   // DirectMusic's default
+
+	// MUSIC_TIME is 768 ticks to the quarter note, whatever the time signature
+	*pLengthMs = (uint32)((double)mtLength * (60000.0 / dTempo) / 768.0 + 0.5);
+	return true;
+}
+
 bool CLTDirectMusicMgr::LoadSegment(const char* sSegmentName)
 {
 	int hr = 1;
@@ -1621,6 +1744,23 @@ bool CLTDirectMusicMgr::LoadSegment(const char* sSegmentName)
 		return true;
 	}
 
+	if (m_pLive)
+	{
+		DmSegment* pLiveSegment = m_pLive->Load(sSegmentName);
+		if (pLiveSegment == LTNULL)
+		{
+			LTDMConOutWarning("WARNING! LTDirectMusic failed to load segment %s\n", sSegmentName);
+			return false;
+		}
+
+		LT_MEM_TRACK_ALLOC(pSegment = new CSegment, LT_MEM_TYPE_MUSIC);
+		if (pSegment == LTNULL) return false;
+		pSegment->SetSegmentName(sSegmentName);
+		pSegment->SetLiveSegment(pLiveSegment);
+		m_lstSegments.Insert(pSegment);
+		return true;
+	}
+
 
 	ilt_client->OpenFile(full_file.c_str(), &stream);
 	if (!stream)
@@ -1645,6 +1785,14 @@ bool CLTDirectMusicMgr::LoadSegment(const char* sSegmentName)
 						wav_full_name += file[0];
 						stream->Read(file, 1); //ignore blank
 					}
+					// wav_len counts the name's terminating NUL, which the loop copies in
+					while (!wav_full_name.empty() &&
+					       wav_full_name[wav_full_name.size() - 1] == '\0')
+						wav_full_name.erase(wav_full_name.size() - 1);
+
+					if (wav_full_name.empty())
+						continue;
+
 					wav_full_name = std::string(m_sWorkingDirectoryAny) + "\\" + wav_full_name;
 					wavs.push_back(wav_full_name);
 				}
@@ -1654,20 +1802,39 @@ bool CLTDirectMusicMgr::LoadSegment(const char* sSegmentName)
 
 	stream->Release();
 
-	if (wavs.size() > 0)
+	// Only the waves can be played here. A style or a DLS bank the segment names has no sound buffer.
+	std::vector<std::string> sources;
+	for (w = 0; w < wavs.size(); w++)
 	{
+		const std::string &s_ = wavs[w];
+		if (s_.size() >= 4 && stricmp(s_.c_str() + s_.size() - 4, ".wav") == 0)
+			sources.push_back(s_);
+	}
 
-		pSoundInstances = new CSoundInstance*[wavs.size()];
-		//only allow 1 wav per segment instead of wavs.size() for now
-		for (w = 0; w < wavs.size(); w++)
+	if (sources.size() > 0)
+	{
+		pSoundInstances = new CSoundInstance*[sources.size()];
+		for (w = 0; w < sources.size(); w++)
 		{
-			FileRef playSoundFileRef{FILE_CLIENTFILE, wavs[w].c_str()};
+			pSoundInstances[w] = LTNULL;
+
+			FileRef playSoundFileRef{FILE_CLIENTFILE, sources[w].c_str()};
 			pIdent = client_file_mgr->GetFileIdentifier(&playSoundFileRef, TYPECODE_SOUND);
 
 			if (pIdent)
 			{
 				strncpy(psi.m_szSoundName, playSoundFileRef.m_pFilename, _MAX_PATH);
 				pSoundBuffer = soundmgr->CreateBuffer(*pIdent);
+
+				// CreateBuffer fails for anything the sound loader cannot read
+				if (pSoundBuffer == LTNULL)
+				{
+					LTDMConOutWarning("WARNING! LTDirectMusic could not make a sound buffer for %s\n",
+						sources[w].c_str());
+					hr = 0;
+					continue;
+				}
+
 				pSoundInstances[w] = new CLocalSoundInstance();
 				pSoundInstances[w]->Init(*pSoundBuffer, psi, 0);
 #ifndef ACQUIRE_SAMPLE_ON_PLAY
@@ -1695,7 +1862,11 @@ bool CLTDirectMusicMgr::LoadSegment(const char* sSegmentName)
 		if (pSegment == LTNULL) return false;
 		// set the new segment up
 		pSegment->SetSegmentName(sSegmentName);
-		pSegment->SetSoundInstances(pSoundInstances, wavs.size());
+		pSegment->SetSoundInstances(pSoundInstances, sources.size());
+
+		uint32 nLengthMs = 0;
+		ReadSegmentLengthMs(full_file.c_str(), &nLengthMs);
+		pSegment->SetLengthMs(nLengthMs);
 		m_lstSegments.Insert(pSegment);
 
 		// output debut info
@@ -1716,6 +1887,19 @@ bool CLTDirectMusicMgr::LoadDLSBank(const char* sFileName)
 
 bool CLTDirectMusicMgr::LoadStyleAndBands(char* sStyleFileName, CControlFileMgr& controlFile)
 {
+	// A segment brings its style along. Its instruments come from the bands named here.
+	for (CControlFileKey* pKey = m_pLive ? controlFile.GetKey(LTNULL, "BAND") : LTNULL; pKey != LTNULL;
+		pKey = pKey->NextWithSameName())
+	{
+		CControlFileWord* pStyle = pKey->GetFirstWord();
+		CControlFileWord* pBand = pStyle ? pStyle->Next() : LTNULL;
+		if (pBand != LTNULL && stricmp(pStyle->GetVal(), sStyleFileName) == 0 &&
+			!m_pLive->SetBand(sStyleFileName, pBand->GetVal()))
+		{
+			LTDMConOutWarning("WARNING! LTDirectMusic failed to load band %s\n", pBand->GetVal());
+		}
+	}
+
 	return true; //RKNSTUB
 }
 
@@ -1852,7 +2036,7 @@ bool CLTDirectMusicMgr::ReadIntensities(CControlFileMgr& controlFile)
 			// find the loaded segment in the master segment list
 			CSegment* pMasterSegment = m_lstSegments.Find(pWord->GetVal());
 			if (pMasterSegment == LTNULL) break;
-			if (pMasterSegment->GetNumInstances() == 0) break;
+			if (pMasterSegment->GetNumInstances() == 0 && pMasterSegment->GetLiveSegment() == LTNULL) break;
 
 			// add the segment to this intensity
 			CSegment* pNewSeg;
@@ -1862,6 +2046,8 @@ bool CLTDirectMusicMgr::ReadIntensities(CControlFileMgr& controlFile)
 				pMasterSegment->GetNumInstances());
 			//~ pNewSeg->SetSoundInstance(pMasterSegment->GetSoundInstance());
 			pNewSeg->SetSegmentName(pWord->GetVal());
+			pNewSeg->SetLengthMs(pMasterSegment->GetLengthMs());
+			pNewSeg->SetLiveSegment(pMasterSegment->GetLiveSegment());
 			m_aryIntensities[nIntensity].GetSegmentList().InsertLast(pNewSeg);
 
 			// get the next word which is the next segment
@@ -1917,6 +2103,27 @@ bool CLTDirectMusicMgr::ReadSecondarySegments(CControlFileMgr& controlFile)
 
 bool CLTDirectMusicMgr::ReadMotifs(CControlFileMgr& controlFile)
 {
+	// MOTIF <style> <motif> [<enact time>]
+	for (CControlFileKey* pKey = m_pLive ? controlFile.GetKey(LTNULL, "MOTIF") : LTNULL; pKey != LTNULL;
+		pKey = pKey->NextWithSameName())
+	{
+		CControlFileWord* pStyle = pKey->GetFirstWord();
+		CControlFileWord* pMotif = pStyle ? pStyle->Next() : LTNULL;
+		if (pMotif == LTNULL) continue;
+
+		const MusicLiveMotif* pLiveMotif = m_pLive->FindMotif(pStyle->GetVal(), pMotif->GetVal());
+		if (pLiveMotif == LTNULL) continue;
+
+		CSegment* pSegment;
+		LT_MEM_TRACK_ALLOC(pSegment = new CSegment, LT_MEM_TYPE_MUSIC);
+		if (pSegment == LTNULL) return false;
+		pSegment->SetSegmentName(pMotif->GetVal());
+		pSegment->SetLiveMotif(pLiveMotif);
+		if (pMotif->Next() != LTNULL)
+			pSegment->SetDefaultEnact(StringToEnactType(pMotif->Next()->GetVal()));
+		m_lstMotifs.Insert(pSegment);
+	}
+
 	return true; //RKNSTUB
 }
 
@@ -2037,6 +2244,7 @@ bool CLTDirectMusicMgr::ReadTransitions(CControlFileMgr& controlFile)
 			{
 				transition->SetSoundInstances(pMasterSegment->GetSoundInstanceArray(),
 					pMasterSegment->GetNumInstances());
+				transition->SetLiveSegment(pMasterSegment->GetLiveSegment());
 			}
 			else
 			{
@@ -2593,6 +2801,150 @@ bool CLTDirectMusicMgr::PlayInstance(CSoundInstance* instance, int reset_prev)
 	return false;
 }
 
+/////////////////////////////////////////////////////////////////////////////
+// The live player's side. The segments and transitions are the same, played by one DirectMusic performance
+// (music_live.h), which asks NextLive for the next segment where the other path runs its command queue.
+
+// A file beside the control file, for a segment that names it
+static void* ResolveLive(void* pUser, const char* sName, size_t* pLen)
+{
+	std::string sPath = std::string((const char*)pUser) + "\\" + sName;
+	ILTStream* pStream = LTNULL;
+	if (ilt_client->OpenFile(sPath.c_str(), &pStream) != LT_OK || pStream == LTNULL) return LTNULL;
+
+	uint32 nLen = 0;
+	pStream->GetLen(&nLen);
+
+	// The player frees it
+	void* pData = nLen ? malloc(nLen) : LTNULL;
+	if (pData != LTNULL && pStream->Read(pData, nLen) != LT_OK)
+	{
+		free(pData);
+		pData = LTNULL;
+	}
+
+	pStream->Release();
+	*pLen = nLen;
+	return pData;
+}
+
+void CLTDirectMusicMgr::InitLive()
+{
+#ifdef ENABLE_LT1_MUSIC
+	if (g_bLT2_5LiveMusic)
+		m_pLive = CMusicLive::Create(ResolveLive, m_sWorkingDirectoryAny, NextLiveStub, this);
+#endif
+}
+
+void CLTDirectMusicMgr::StartLive(CControlFileMgr& controlFile)
+{
+	// The levels of DirectX's waves reverb, and what Die Hard fills in for one the control file leaves out
+	MusicLiveParams params;
+	params.m_nSampleRate = (uint32)m_nSynthSampleRate;
+	params.m_nChannels = (uint32)m_nNumPChannels;
+	params.m_bReverb = false;
+	params.m_fReverbInGain = 0.0f;
+	params.m_fReverbMix = 0.0f;
+	params.m_fReverbTime = 1000.0f;
+	params.m_fReverbHFRatio = 0.001f;
+
+	if (m_pLive == LTNULL || !g_bMusicEnable || !g_bSoundEnable || g_CV_ForceSoundDisable) return;
+
+	CControlFileKey* pKey = controlFile.GetKey(LTNULL, "REVERB");
+	CControlFileWord* pWord = pKey ? pKey->GetFirstWord() : LTNULL;
+	params.m_bReverb = pWord != LTNULL && stricmp(pWord->GetVal(), "ON") == 0;
+	controlFile.GetKeyVal(LTNULL, "REVERBINGAIN", params.m_fReverbInGain);
+	controlFile.GetKeyVal(LTNULL, "REVERBMIX", params.m_fReverbMix);
+	controlFile.GetKeyVal(LTNULL, "REVERBTIME", params.m_fReverbTime);
+	controlFile.GetKeyVal(LTNULL, "REVERBHIGHFREQRTRATIO", params.m_fReverbHFRatio);
+
+	if (!m_pLive->Start(params))
+		LTDMConOutWarning("WARNING! LTDirectMusic could not open an audio device for the music\n");
+}
+
+DmSegment* CLTDirectMusicMgr::EnterIntensityLive(int nNewIntensity, CTransition* pTransition)
+{
+	m_nCurIntensity = nNewIntensity;
+	m_nLiveLoops = m_aryIntensities[nNewIntensity].GetNumLoops();
+	m_pLiveNext = m_aryIntensities[nNewIntensity].GetSegmentList().GetFirst();
+
+	DmSegment* pFirst = pTransition->GetLiveSegment();
+	if (pFirst == LTNULL && m_pLiveNext != LTNULL)
+	{
+		pFirst = m_pLiveNext->GetLiveSegment();
+		m_pLiveNext = m_pLiveNext->Next();
+	}
+	return pFirst;
+}
+
+int CLTDirectMusicMgr::LiveWhen(LTDMEnactTypes nEnact, DmSegment* pSegment)
+{
+	switch (nEnact)
+	{
+		case LTDMEnactDefault :		return pSegment ? m_pLive->DefaultWhen(pSegment) : MUSICLIVE_NOW;
+		case LTDMEnactNextBeat :	return MUSICLIVE_BEAT;
+		case LTDMEnactNextMeasure :	return MUSICLIVE_MEASURE;
+		case LTDMEnactNextGrid :	return MUSICLIVE_GRID;
+		case LTDMEnactNextSegment :	return MUSICLIVE_QUEUE;
+		default :					return MUSICLIVE_NOW;
+	}
+}
+
+LTRESULT CLTDirectMusicMgr::ChangeIntensityLive(int nNewIntensity, LTDMEnactTypes nStart)
+{
+	m_pLive->Lock();
+
+	CTransition* pTransition = GetTransition(m_nCurIntensity, nNewIntensity);
+	DmSegment* pFirst = EnterIntensityLive(nNewIntensity, pTransition);
+	m_pLiveQueued = LTNULL;
+
+	if (pFirst != LTNULL)
+	{
+		const MusicLiveWhen eWhen =
+			(MusicLiveWhen)LiveWhen(nStart == LTDMEnactInvalid ? pTransition->GetEnactTime() : nStart, pFirst);
+
+		if (eWhen == MUSICLIVE_QUEUE && m_bLiveSounding)
+			m_pLiveQueued = pFirst;
+		else
+			m_pLive->Play(pFirst, eWhen);
+		m_bLiveSounding = true;
+	}
+
+	m_pLive->Unlock();
+	return LT_OK;
+}
+
+DmSegment* CLTDirectMusicMgr::NextLive()
+{
+	if (m_pLiveQueued != LTNULL)
+	{
+		DmSegment* pQueued = m_pLiveQueued;
+		m_pLiveQueued = LTNULL;
+		return pQueued;
+	}
+
+	CIntensity& intensity = m_aryIntensities[m_nCurIntensity];
+	if (m_pLiveNext == LTNULL && m_nLiveLoops != 0)
+	{
+		if (m_nLiveLoops < 0 || --m_nLiveLoops > 0)
+			m_pLiveNext = intensity.GetSegmentList().GetFirst();
+	}
+
+	if (m_pLiveNext != LTNULL)
+	{
+		DmSegment* pNext = m_pLiveNext->GetLiveSegment();
+		m_pLiveNext = m_pLiveNext->Next();
+		return pNext;
+	}
+
+	const int nFollowing = intensity.GetIntensityToSetAtFinish();
+	if (nFollowing > 0 && nFollowing <= m_nNumIntensities && nFollowing != m_nCurIntensity)
+		return EnterIntensityLive(nFollowing, GetTransition(m_nCurIntensity, nFollowing));
+
+	m_bLiveSounding = false;
+	return LTNULL;
+}
+
 void CLTDirectMusicMgr::EnactTypeToString(LTDMEnactTypes nType, char* sName)
 {
 	switch (nType)
@@ -2691,10 +3043,12 @@ int CLTDirectMusicMgr::GetVolumeOffset()
 	return m_nVolumeOffset;
 };
 
+// The next instance takes over at the segment's declared end, which DirectMusic keeps to even when the wave runs on
+// past it. The outgoing wave is left to ring out.
 void CLTDirectMusicMgr::Update(uint32 dt)
 {
 	uint32 timer;
-	uint32 half;
+	uint32 lead;
 
 	CSegmentState* pSegmentState = m_lstPrimairySegmentsPlaying.GetFirst();
 	CSegmentState* pNextSegmentState;
@@ -2714,9 +3068,20 @@ void CLTDirectMusicMgr::Update(uint32 dt)
 			instance = array[i];
 			timer = instance->GetTimer();
 			instance->UpdateTimer(dt);
-			half = instance->GetDuration() / 2;
 
-			if (timer > half && instance->GetTimer() <= half)
+			// The segment's declared length on the instance's own clock, shared equally by its instances.
+			// Unknown, or longer than the wave, it is the wave's own end.
+			{
+				const uint32 nDuration = instance->GetDuration();
+				const unsigned int nNumInstances = pSegmentState->GetNumInstances();
+				uint32 nSegMs = pSegment ? pSegment->GetLengthMs() : 0;
+				if (nNumInstances > 1 && nSegMs > 0)
+					nSegMs = (nSegMs + nNumInstances / 2) / nNumInstances;
+				if (nSegMs == 0 || nSegMs > nDuration) nSegMs = nDuration;
+				lead = nDuration - nSegMs;
+			}
+
+			if (timer > lead && instance->GetTimer() <= lead)
 			{
 				if (instance_index < pSegmentState->GetNumInstances())
 				{

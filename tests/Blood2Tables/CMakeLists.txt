@@ -16,27 +16,27 @@ set(BLOOD2TABLES_SRC
 	objectfx.cpp
 	pickups.cpp
 	strings.cpp
-	../../Blood2/Shared/WeaponDefs.cpp
-	../../Blood2/Shared/BloodModTable.cpp
-	../../Blood2/Shared/BloodModWeapons.cpp
-	../../Blood2/Shared/CharacterValues.cpp
-	../../Blood2/Shared/BloodModCharacters.cpp
-	../../Blood2/Shared/AmmoValues.cpp
-	../../Blood2/Shared/BloodModAmmo.cpp
-	../../Blood2/Shared/BloodModLasers.cpp
-	../../Blood2/Shared/BloodModObjectFX.cpp
-	../../Blood2/Shared/BloodModRules.cpp
-	../../Blood2/Shared/BloodModExplosions.cpp
-	../../Blood2/ObjectDLL/BloodModAI.cpp
-	../../Blood2/ObjectDLL/BloodModProjectiles.cpp
-	../../Blood2/ObjectDLL/BloodModWeaponClasses.cpp
-	../../Blood2/ObjectDLL/BloodModPickups.cpp
-	../../Blood2/Shared/BloodModStrings.cpp)
+	../../games/Blood2/Shared/WeaponDefs.cpp
+	../../games/Blood2/Shared/BloodModTable.cpp
+	../../games/Blood2/Shared/BloodModWeapons.cpp
+	../../games/Blood2/Shared/CharacterValues.cpp
+	../../games/Blood2/Shared/BloodModCharacters.cpp
+	../../games/Blood2/Shared/AmmoValues.cpp
+	../../games/Blood2/Shared/BloodModAmmo.cpp
+	../../games/Blood2/Shared/BloodModLasers.cpp
+	../../games/Blood2/Shared/BloodModObjectFX.cpp
+	../../games/Blood2/Shared/BloodModRules.cpp
+	../../games/Blood2/Shared/BloodModExplosions.cpp
+	../../games/Blood2/ObjectDLL/BloodModAI.cpp
+	../../games/Blood2/ObjectDLL/BloodModProjectiles.cpp
+	../../games/Blood2/ObjectDLL/BloodModWeaponClasses.cpp
+	../../games/Blood2/ObjectDLL/BloodModPickups.cpp
+	../../games/Blood2/Shared/BloodModStrings.cpp)
 set(BLOOD2TABLES_INC
 	# Before DECompat: the stub server_de.h, scalar types only
 	stub
-	../../Blood2/Shared
-	../../Blood2/ObjectDLL
+	../../games/Blood2/Shared
+	../../games/Blood2/ObjectDLL
 	../../sdk/inc
 	../../libs/DECompat)
 # The example mods, which the selftest loads as the shells would, and where the string module is
@@ -45,10 +45,10 @@ set(BLOOD2TABLES_DEFS
 	BLOOD2_BALANCE_MOD="${CMAKE_CURRENT_SOURCE_DIR}/balance_mod/Mod/Weapons.txt"
 	BLOOD2_CHARACTERS_MOD="${CMAKE_CURRENT_SOURCE_DIR}/characters_mod/Mod/Characters.txt"
 	BLOOD2_AI_MOD="${CMAKE_CURRENT_SOURCE_DIR}/ai_mod/Mod/AI.txt"
-	BLOOD2_OBJECTDLL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Blood2/ObjectDLL"
+	BLOOD2_OBJECTDLL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../games/Blood2/ObjectDLL"
 	BLOOD2_STRINGS_MOD="${CMAKE_CURRENT_SOURCE_DIR}/strings_mod/Mod/Strings.txt"
-	BLOOD2_SCRIPT_EXAMPLES="${CMAKE_CURRENT_SOURCE_DIR}/../../Blood2/ModReference"
-	BLOOD2_CLIENTRES_H="${CMAKE_CURRENT_SOURCE_DIR}/../../Blood2/Shared/ClientRes.h")
+	BLOOD2_SCRIPT_EXAMPLES="${CMAKE_CURRENT_SOURCE_DIR}/../../games/Blood2/ModReference"
+	BLOOD2_CLIENTRES_H="${CMAKE_CURRENT_SOURCE_DIR}/../../games/Blood2/Shared/ClientRes.h")
 
 add_executable(${PROJECT_NAME} ${BLOOD2TABLES_SRC})
 target_include_directories(${PROJECT_NAME} PRIVATE ${BLOOD2TABLES_INC})

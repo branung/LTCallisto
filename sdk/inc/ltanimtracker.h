@@ -135,6 +135,7 @@ Movement encoding hint.
 		m_tfLastHint.m_Pos.Init();
 		m_tfLastHint.m_Rot.Init();
 		m_bDirty = true;
+		m_nLT2_5Send = 0;
 	}
 
 /*!
@@ -217,6 +218,11 @@ Tracker dirty?
 */
 	//NEW
 	bool			m_bDirty;
+
+/*!
+LT2_5TrackerSend: the send word Die Hard keeps in an LT2.5 tracker. Last, so the fields before it keep their offsets.
+*/
+	uint32			m_nLT2_5Send;
 };
 
 #endif  //! __LTANIMTRACKER_H__

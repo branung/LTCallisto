@@ -20,6 +20,7 @@ uint32 CRenderModelInfoList::QueueModelInfo(ModelInstance* pInstance)
 
 	//setup the instance pointer
 	m_cInfoList[nIndex].m_pInstance			= pInstance;
+	m_cInfoList[nIndex].m_LT2Lighting.Clear();
 
 	//give the user the index so they can refer to the data
 	return nIndex;
@@ -38,6 +39,13 @@ ModelHookData& CRenderModelInfoList::GetModelHookData(uint32 nIndex)
 	//sanity check
 	assert((nIndex < m_cInfoList.size()) && "Out of bounds access in the model information");
 	return m_cInfoList[nIndex].m_ModelHookData;
+}
+
+//accesses LT2's lighting record for the specified model (LT2ModelLights)
+SLT2ModelLighting& CRenderModelInfoList::GetLT2Lighting(uint32 nIndex)
+{
+	assert((nIndex < m_cInfoList.size()) && "Out of bounds access in the model information");
+	return m_cInfoList[nIndex].m_LT2Lighting;
 }
 
 //called to free any list memory, this should be called between levels or so

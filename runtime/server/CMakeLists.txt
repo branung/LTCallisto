@@ -18,8 +18,10 @@ set(libsources
 	../shared/src/transformlt_impl.cpp
 	src/world_server_bsp.cpp
 	../world/src/world_shared_bsp.cpp
-	../world/src/world_v56.cpp
-	../world/src/world_v56_stream.cpp
+	../world/src/world_read_v56.cpp
+	../world/src/world_read_lt2.cpp
+	../world/src/world_write_v85.cpp
+	../world/src/world_convert_stream.cpp
 	../shared/src/interface_linkage.cpp
 	../model/src/animtracker.cpp
 	../shared/src/bdefs.cpp
@@ -30,6 +32,7 @@ set(libsources
 	../shared/src/era/lt1/collidewithworld.cpp
 	../shared/src/era/lt1/calcmotion.cpp
 	../shared/src/era/lt1/moveobject.cpp
+	../shared/src/era/lt2_5/calcmotion.cpp
 	../shared/src/compress.cpp
 	../shared/src/concommand.cpp
 	../shared/src/conparse.cpp
@@ -83,6 +86,7 @@ set(libsources
 	src/s_net.cpp
 	src/s_object.cpp
 	src/s_lt1deactivate.cpp
+	src/s_lt25deactivate.cpp
 	src/s_lt1vis.cpp
 	src/server_consolestate.cpp
 	src/server_extradata.cpp
@@ -202,6 +206,10 @@ target_link_libraries(${PROJECT_NAME}
 	LIB_Random
 	LIB_StdLith
 	LIB_LTMem)
+# It resolves client and renderer symbols against the engine executable at load time, which Apple's ld refuses by default
+if(APPLE)
+	target_link_options(${PROJECT_NAME} PRIVATE -Wl,-undefined,dynamic_lookup)
+endif()
 
 if(WIN32)
 	target_link_libraries(${PROJECT_NAME}

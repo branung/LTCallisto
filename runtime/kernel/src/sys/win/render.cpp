@@ -631,9 +631,23 @@ LTRESULT r_InitRender(RMode *pMode, const char* window_name)
 	// Read on every window creation so it holds across a mode change
 	if (g_CV_BorderlessWindow)
 		flags |= SDL_WINDOW_BORDERLESS;
-	SDL_DestroyWindow(window);
-	window = SDL_CreateWindow(window_name, SDL_WINDOWPOS_UNDEFINED,
-		SDL_WINDOWPOS_UNDEFINED, pMode->m_Width, pMode->m_Height, flags);
+#if defined(USE_DXVK) && defined(__APPLE__)
+	// A mode change resets the same device onto this window, and DXVK keeps one presenter per window.
+	// Destroying a Vulkan window frees its Metal layer under that presenter, so it is changed in place.
+	if (window && (SDL_GetWindowFlags(window) & SDL_WINDOW_VULKAN))
+	{
+		SDL_SetWindowTitle(window, window_name);
+		SDL_SetWindowBordered(window, g_CV_BorderlessWindow ? SDL_FALSE : SDL_TRUE);
+		SDL_SetWindowSize(window, pMode->m_Width, pMode->m_Height);
+		SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+	}
+	else
+#endif
+	{
+		SDL_DestroyWindow(window);
+		window = SDL_CreateWindow(window_name, SDL_WINDOWPOS_UNDEFINED,
+			SDL_WINDOWPOS_UNDEFINED, pMode->m_Width, pMode->m_Height, flags);
+	}
 #ifdef USE_DXVK
 	dsi_SetSDL2Window(window);
 #else

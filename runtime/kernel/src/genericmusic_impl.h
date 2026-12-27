@@ -56,6 +56,9 @@ enum LTDMFileTypes
 // forward class defines
 class CControlFileMgr;
 class CSoundInstance;
+class CMusicLive;
+struct DmSegment;
+struct MusicLiveMotif;
 
 // Main class for LTDirectMusicMgr
 class CLTDirectMusicMgr
@@ -424,6 +427,9 @@ public:
 				m_nDefaultEnact = LTDMEnactNextMeasure;
 				m_sound_instances = LTNULL;
 				m_num_sound_instances = 0;
+				m_nLengthMs = 0;
+				m_pLiveSegment = LTNULL;
+				m_pLiveMotif = LTNULL;
 			}
 			~CSegment()
 			{
@@ -463,6 +469,16 @@ public:
 			// get the default enact time
 			LTDMEnactTypes GetDefaultEnact() { return m_nDefaultEnact; };
 
+			// The length the segment's own header declares, which can be shorter than its wave. 0 if unknown
+			void SetLengthMs(uint32 nLengthMs) { m_nLengthMs = nLengthMs; }
+			uint32 GetLengthMs() const { return m_nLengthMs; }
+
+			// What the live player knows this segment by. LTNULL when it is played as sound instances
+			void SetLiveSegment(DmSegment* pLiveSegment) { m_pLiveSegment = pLiveSegment; }
+			DmSegment* GetLiveSegment() const { return m_pLiveSegment; }
+			void SetLiveMotif(const MusicLiveMotif* pLiveMotif) { m_pLiveMotif = pLiveMotif; }
+			const MusicLiveMotif* GetLiveMotif() const { return m_pLiveMotif; }
+
 			// Chunk allocation new and delete operators
 			void *operator new(size_t sz) { ASSERT(sz == sizeof(CSegment)); return (void*)m_ChunkAllocator.Alloc(); };
 			void operator delete(void* p) { m_ChunkAllocator.Free((CSegment*)p); };
@@ -473,6 +489,9 @@ public:
 		private:
 				CSoundInstance** m_sound_instances;
 				unsigned int m_num_sound_instances;
+				uint32 m_nLengthMs;
+				DmSegment* m_pLiveSegment;
+				const MusicLiveMotif* m_pLiveMotif;
 
 				// the name of the segment if it is shorter than 64 characters
 				char m_sSegmentName[64];
@@ -755,6 +774,12 @@ public:
 		class CTransition
 		{
 		public:
+			CTransition() : m_nEnactTime(LTDMEnactNextMeasure), m_bManual(true), m_sound_instances(LTNULL),
+				m_num_sound_instances(0), m_pLiveSegment(LTNULL) {}
+
+			void SetLiveSegment(DmSegment* pLiveSegment) { m_pLiveSegment = pLiveSegment; }
+			DmSegment* GetLiveSegment() const { return m_pLiveSegment; }
+
 			// Get the EnactTime for this transition
 			LTDMEnactTypes GetEnactTime() { return m_nEnactTime; };
 
@@ -789,6 +814,7 @@ public:
 
 			CSoundInstance** m_sound_instances;
 			unsigned int m_num_sound_instances;
+			DmSegment* m_pLiveSegment;
 		};
 
 
@@ -877,6 +903,10 @@ public:
 		// Load Segment
 		bool LoadSegment(const char* sSegmentName);
 
+		// A .sgt's declared length, from its segh chunk and its tempo track, or 120 bpm without one.
+		// False, and 0, if the file cannot be read or has no segh.
+		bool ReadSegmentLengthMs(const char* sFullPath, uint32* pLengthMs);
+
 		// Load DLS Bank
 		bool LoadDLSBank(const char* sFileName);
 
@@ -908,6 +938,25 @@ public:
 		bool TermReverb();
 
 		bool PlayInstance(CSoundInstance* instance, int reset_prev = 1);
+
+		////////////////////////////////////////////
+		// the live player's side (LT2_5LiveMusic)
+
+		// Creates it for a level, and opens its output once the segments are loaded
+		void InitLive();
+		void StartLive(CControlFileMgr& controlFile);
+
+		LTRESULT ChangeIntensityLive(int nNewIntensity, LTDMEnactTypes nStart);
+
+		// Makes the intensity current and gives the segment that opens it. Under the player's lock.
+		DmSegment* EnterIntensityLive(int nNewIntensity, CTransition* pTransition);
+
+		// a MusicLiveWhen; what the default is depends on the segment
+		int LiveWhen(LTDMEnactTypes nEnact, DmSegment* pSegment);
+
+		// The segment that follows the one that has just ended. Called on the player's thread.
+		DmSegment* NextLive();
+		static DmSegment* NextLiveStub(void* pUser) { return ((CLTDirectMusicMgr*)pUser)->NextLive(); }
 
 		////////////////////////////////////////////
 		// internal static functions
@@ -1030,6 +1079,14 @@ public:
 
 		// contains the FX descriptor for the reverb
 		//DSEFFECTDESC	m_ReverbDesc; RKNSTUB
+
+		// The live player, or LTNULL. The four after it are its place in the current intensity, under its lock.
+		CMusicLive* m_pLive;
+
+		DmSegment* m_pLiveQueued;		// to play before anything else
+		CSegment* m_pLiveNext;			// the intensity's next segment, LTNULL at the end of its list
+		int m_nLiveLoops;				// times left to play the list, negative for ever
+		bool m_bLiveSounding;
 
 		// Paused status
 		uint32	m_nPaused;

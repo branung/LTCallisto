@@ -51,6 +51,18 @@ void CalcMotion
 	const float dt				//time step
 );
 
+// LT2_5CalcMotionX87: Die Hard's client step in its own order of operations
+void CalcMotionLT2_5X87
+(
+	MotionInfo*	pInfo,
+	LTObject*	pObj,
+	LTVector&	dr,
+	LTVector&	v,
+	LTVector&	a,
+	const bool	bApplyGravity,
+	const float dt
+);
+
 
 #endif
 //EOF

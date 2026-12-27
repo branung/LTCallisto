@@ -9,8 +9,14 @@
 #include "world_blocker_data.h"
 #include "world_particle_blocker_data.h"
 #include "world_blind_object_data.h"
+#include "world_convert.h"
 #include "ltproperty.h"
 #include "strtools.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+#include "era_vars.h"
 
 //----------------------------------------------------------------------
 //
@@ -444,6 +450,59 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
     //this is the proper behaviour.
     bool do_fast_light_objects = true;
 
+    // LT2_5ObjectLights: a light a LightGroup names is skipped, and BrightScale carries over like the fast flag
+    const bool bLT25 = g_bLT2_5ObjectLights != 0;
+    // LT 2.2's builder (NOLF) reads no BrightScale or ObjectBrightScale, so a converted v66/v70 world that is not LT 2.5's
+    // keeps each light's color as given
+    const bool bLT22 = !bLT25 && world_v66_StreamIsLT2(pStream);
+    float fLT25BrightScale = 1.0f;
+    // OuterColor, kept for the model lighting's cone blend and scaled by BrightScale.
+    // Like BrightScale it carries over to a light that omits it.
+    LTVector vLT25Outer(0.0f, 0.0f, 0.0f);
+    std::vector<std::string> lt25_grouped;
+    uint32 nObjectsPos = 0;
+    pStream->GetPos(&nObjectsPos);
+    if (bLT25)
+    {
+        uint32 nScan = 0;
+        STREAM_READ(nScan);
+        for (uint32 i = 0; i < nScan; i++)
+        {
+            uint16 nLen = 0;
+            STREAM_READ(nLen);
+            uint32 nStart;
+            pStream->GetPos(&nStart);
+            char szType[256];
+            pStream->ReadString(szType, sizeof(szType));
+            if (strcmp(szType, "LightGroup") == 0)
+            {
+                uint32 nProps = 0;
+                STREAM_READ(nProps);
+                for (uint32 k = 0; k < nProps; k++)
+                {
+                    char szName[256];
+                    pStream->ReadString(szName, sizeof(szName));
+                    uint8 nCode; uint32 nFlags; uint16 nDataLen;
+                    STREAM_READ(nCode);
+                    STREAM_READ(nFlags);
+                    STREAM_READ(nDataLen);
+                    char aData[258];
+                    if (nDataLen > 256) { pStream->SeekTo(nStart + nLen); break; }
+                    pStream->Read(aData, nDataLen);
+                    if (nCode == PT_STRING && nDataLen >= 2 && strncmp(szName, "Object", 6) == 0)
+                    {
+                        uint16 nStr = *((uint16*)aData);
+                        if (nStr > nDataLen - 2) nStr = (uint16)(nDataLen - 2);
+                        if (nStr)
+                            lt25_grouped.push_back(std::string(aData + 2, nStr));
+                    }
+                }
+            }
+            pStream->SeekTo(nStart + nLen);
+        }
+        pStream->SeekTo(nObjectsPos);
+    }
+
     //read the number of objects.
     uint32 num_objects = 0;
     STREAM_READ(num_objects);
@@ -489,8 +548,11 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
             //light fov.
             float light_fov = -1.0f;
 
-			// brightscale
-			float brightscale = 1.0f;
+			// brightscale, per light in Jupiter and the last one read in LT 2.5
+			float brightscale = bLT25 ? fLT25BrightScale : 1.0f;
+
+			// LT 2.5: a LightGroup names this light
+			bool bLT25Grouped = false;
 
 			//amount to convert to ambient
 			float fConvertToAmbient = 0.0f;
@@ -548,7 +610,22 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
                     pStream->Read(property_data, prop_data_len);
                 }
 
-                if (prop_code == PT_REAL && strcmp(property_name, "LightRadius") == 0) 
+                if (bLT25 && prop_code == PT_STRING && prop_data_len >= 2 &&
+                    prop_data_len <= sizeof(property_data) && strcmp(property_name, "Name") == 0)
+                {
+                    uint16 nStr = *((uint16*)property_data);
+                    if (nStr > prop_data_len - 2) nStr = (uint16)(prop_data_len - 2);
+                    if (std::find(lt25_grouped.begin(), lt25_grouped.end(),
+                                  std::string(property_data + 2, nStr)) != lt25_grouped.end())
+                    {
+                        bLT25Grouped = true;
+                        continue;
+                    }
+                }
+                if (bLT25Grouped)
+                    continue;
+
+                if (prop_code == PT_REAL && strcmp(property_name, "LightRadius") == 0)
 				{
                     light_radius = *((float*)property_data);
                 }
@@ -556,6 +633,10 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
 				{
 					fConvertToAmbient = *((float*)property_data);
 				}
+                else if (prop_code == PT_COLOR && strcmp(property_name, "OuterColor") == 0)
+                {
+                    vLT25Outer = *((LTVector*)property_data);
+                }
                 else if (prop_code == PT_COLOR && (strcmp(property_name, "LightColor") == 0 || strcmp(property_name, "InnerColor") == 0))
                 {
                     light_color.x = ((LTVector*)property_data)->x;
@@ -565,6 +646,7 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
 				else if (prop_code == PT_REAL && strcmp(property_name, "BrightScale") == 0) 
 				{
 					brightscale = *((float*)property_data);
+					fLT25BrightScale = brightscale;
 				}
 				else if (prop_code == PT_REAL && strcmp(property_name, "ObjectBrightScale") == 0) 
 				{
@@ -642,18 +724,21 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
             }
 
             // Light the sample points up.
-            if (do_light_objects) 
+            if (do_light_objects && !bLT25Grouped)
 			{
 				// Factor the brightness into the light color, including the object lighting
 				// since these static lights are only used for object lighting
-				light_color *= brightscale * fObjectBrightScale;
+				const float fScale = bLT22 ? 1.0f : brightscale * fObjectBrightScale;
+				light_color *= fScale;
+				LTVector light_outer = vLT25Outer * fScale;
 
 				// Calc lighting attenuation co-effs...
 				light_attcoefs.x = light_attcoefs.x * powf(light_radius, light_exp.x);
 				light_attcoefs.y = light_attcoefs.y * powf(light_radius, light_exp.y);
 				light_attcoefs.z = light_attcoefs.z * powf(light_radius, light_exp.z);
 
-                if (!do_fast_light_objects) 
+                // LT2_5NoLightGrid: Die Hard makes every such light a StaticLight, fast or not
+                if (!do_fast_light_objects || g_bLT2_5NoLightGrid)
 				{               
                     //create a static light object.
 					StaticLightListElement *element;
@@ -665,6 +750,7 @@ void CWorldSharedBSP::AddStaticLights(ILTStream *pStream) {
 
                         //fill in all the data we have read in.
                         light.m_Color				= light_color;
+                        light.m_OuterColor			= light_outer;
 						light.m_AttCoefs			= light_attcoefs;
                         light.m_Pos					= light_position;
                         light.m_Radius				= light_radius;
@@ -711,7 +797,6 @@ void CWorldSharedBSP::InsertStaticLights(WorldTree &world_tree) {
 WorldData *IWorldSharedBSP::FindWorldModel(WorldData **&world_models, uint32 &num_world_models, const char *name) {
     // LT1WorldModelLast: LT1 fills its world model list at the head and searches it with strcmp,
     // so a name two models share, or share but for case, finds the LAST of them, with case
-    extern int32 g_bLT1WorldModelLast;
     if (g_bLT1WorldModelLast) {
         for (uint32 i = num_world_models; i-- > 0; ) {
             WorldData *world_model = world_models[i];

@@ -14,6 +14,8 @@ enum {
 	DmInt_DEFAULT_SCALE_PATTERN = 0xab5ab5,
 };
 
+static void DmPerformance_clearLayers(DmPerformance* slf);
+
 DmResult DmPerformance_create(DmPerformance** slf, uint32_t rate) {
 	if (slf == NULL) {
 		return DmResult_INVALID_ARGUMENT;
@@ -27,7 +29,8 @@ DmResult DmPerformance_create(DmPerformance** slf, uint32_t rate) {
 	new->sample_rate = rate == 0 ? DmInt_DEFAULT_SAMPLE_RATE : rate;
 	new->reference_count = 1;
 	new->tempo = DmInt_DEFAULT_TEMPO;
-	new->groove = 1;
+	new->chord = *Dm_getDefaultChord();
+
 	new->time_signature.beats_per_measure = 4;
 	new->time_signature.beat = 4;
 	new->time_signature.grids_per_beat = 2;
@@ -46,7 +49,7 @@ DmResult DmPerformance_create(DmPerformance** slf, uint32_t rate) {
 		return rv;
 	}
 
-	rv = DmMessageQueue_init(&new->music_queue);
+	rv = DmMessageQueue_init(&new->sequence_queue);
 	if (rv != DmResult_SUCCESS) {
 		mtx_destroy(&new->lock);
 		DmMessageQueue_free(&new->control_queue);
@@ -77,10 +80,16 @@ void DmPerformance_release(DmPerformance* slf) {
 	}
 
 	mtx_destroy(&slf->lock);
+	DmPerformance_clearLayers(slf);
+	for (uint32_t i = 0; i < DmInt_MAX_LAYERS; ++i) {
+		DmMessageQueue_free(&slf->layers[i].queue);
+	}
 	DmMessageQueue_free(&slf->control_queue);
-	DmMessageQueue_free(&slf->music_queue);
-	DmSegment_release(slf->segment);
-	DmStyle_release(slf->style);
+	DmMessageQueue_free(&slf->sequence_queue);
+	DmMessageQueue_free(&slf->motif_queue);
+	if (slf->segment != NULL) {
+		DmSegment_release(slf->segment);
+	}
 	DmBand_release(slf->band);
 	DmSynth_free(&slf->synth);
 	Dm_free(slf);
@@ -103,14 +112,33 @@ static uint32_t Dm_getBoundaryOffset(DmPerformance* slf, DmTiming timing) {
 		break;
 	}
 
+	// The segment is being prepared and has yet to begin.
+	if (slf->time < slf->signature_start) {
+		return slf->signature_start;
+	}
+
 	uint32_t delay = 0;
-	uint32_t offset = slf->time - slf->segment_start;
+	uint32_t offset = slf->time - slf->signature_start;
 
 	if (offset != 0) {
 		delay = timing_unit_length - (offset % timing_unit_length);
 	}
 
 	return slf->time + delay;
+}
+
+// Not upstream: a style may have notes ahead of its pattern's first beat.
+// DirectMusic prepares what comes a while before it is due, so they play ahead of the beat.
+static void DmPerformance_queueSegment(DmPerformance* slf, DmMessage* msg, uint32_t start, DmQueueConflictResolution cr) {
+	uint32_t const lead = slf->carry_notes && msg->segment.segment != NULL ? msg->segment.segment->lead : 0;
+	uint32_t const time = start > lead ? start - lead : 0;
+	msg->segment.start = start;
+	DmMessageQueue_add(&slf->control_queue, msg, time > slf->time ? time : slf->time, cr);
+}
+
+// The same for a pattern. One that begins too soon after the segment has no time to be prepared.
+static uint32_t DmPerformance_getPrepareTime(DmPerformance const* slf, uint32_t start) {
+	return start >= slf->lead ? start - slf->lead : start;
 }
 
 DmResult DmPerformance_playSegment(DmPerformance* slf, DmSegment* sgt, DmTiming timing) {
@@ -123,22 +151,55 @@ DmResult DmPerformance_playSegment(DmPerformance* slf, DmSegment* sgt, DmTiming 
 		return DmResult_INVALID_ARGUMENT;
 	}
 
-	uint32_t offset = Dm_getBoundaryOffset(slf, timing);
-
 	DmMessage msg;
 	msg.time = 0;
 	msg.type = DmMessage_SEGMENT;
-	msg.segment.segment = DmSegment_retain(sgt);
+	msg.segment.segment = sgt;
 	msg.segment.loop = 0;
+	msg.segment.natural = false;
 
 	if (mtx_lock(&slf->lock) != thrd_success) {
 		return DmResult_MUTEX_ERROR;
 	}
 
-	DmMessageQueue_add(&slf->control_queue, &msg, offset, DmQueueConflict_REPLACE);
+	// Under the lock: the boundary depends on how far another thread has rendered.
+	uint32_t offset = Dm_getBoundaryOffset(slf, timing);
+
+	// Not upstream: a request cancels the pending ones that would start at or after it.
+	// An earlier one plays until the request takes over, as in DirectMusic.
+	(void) DmMessageQueue_cancelRequests(&slf->control_queue, offset);
+	DmPerformance_queueSegment(slf, &msg, offset, DmQueueConflict_REPLACE);
 
 	(void) mtx_unlock(&slf->lock);
 	return DmResult_SUCCESS;
+}
+
+void DmPerformance_setSegmentEndCallback(DmPerformance* slf, DmSegmentEndCallback* callback, void* ctx) {
+	if (slf == NULL || mtx_lock(&slf->lock) != thrd_success) {
+		return;
+	}
+
+	slf->end_callback = callback;
+	slf->end_context = ctx;
+	(void) mtx_unlock(&slf->lock);
+}
+
+void DmPerformance_setCarryNotes(DmPerformance* slf, bool carry) {
+	if (slf == NULL || mtx_lock(&slf->lock) != thrd_success) {
+		return;
+	}
+
+	slf->carry_notes = carry;
+	(void) mtx_unlock(&slf->lock);
+}
+
+void DmPerformance_setChannelCount(DmPerformance* slf, uint32_t count) {
+	if (slf == NULL || mtx_lock(&slf->lock) != thrd_success) {
+		return;
+	}
+
+	slf->synth.channel_limit = count;
+	(void) mtx_unlock(&slf->lock);
 }
 
 static uint8_t bit_count(uint32_t v) {
@@ -342,12 +403,44 @@ static int DmPerformance_musicValueToMidi(struct DmSubChord chord, DmPlayModeFla
 
 #define DmInt_CURVE_SPACING 5
 
+// Where a pattern's notes and curves come from and go to.
+typedef struct DmPatternPlace {
+	DmSegment* segment;
+	uint32_t group;
+
+	/// \brief The pattern's start, and the same moment in the segment's own time.
+	uint32_t time;
+	uint32_t segment_time;
+
+	/// \brief What stands on the grid from here on is not played.
+	uint32_t end;
+	DmMessageQueue* out;
+} DmPatternPlace;
+
+// Not upstream: a chord and a mute count from their own time on, for each note by where it stands on the grid
+static uint32_t DmPatternPlace_getGridTime(DmPatternPlace const* slf, uint32_t grid, DmTimeSignature sig) {
+	return slf->segment_time + (uint32_t) Dm_getTimeOffset(grid, 0, sig);
+}
+
+static struct DmSubChord DmPatternPlace_getSubChord(DmPatternPlace const* slf, uint32_t time, uint8_t level) {
+	DmMessage_Chord const* chord = DmSegment_getChord(slf->segment, slf->group, time);
+	for (size_t i = 0; i < chord->subchord_count; ++i) {
+		if (chord->subchords[i].levels & (1u << level)) {
+			return chord->subchords[i];
+		}
+	}
+
+	// By default, we just use the first one.
+	return chord->subchords[0];
+}
+
 static DmResult DmPattern_generateNoteMessages(DmPart* part,
-                                               struct DmSubChord chord,
-                                               uint32_t time,
-                                               uint32_t variation,
-                                               uint32_t channel,
-                                               DmMessageQueue* out) {
+                                               DmPartReference* pref,
+                                               DmPatternPlace const* place,
+                                               uint32_t variation) {
+	uint32_t const time = place->time;
+	DmMessageQueue* out = place->out;
+
 	// Now we are ready to create all the note on/note off messages
 	// for this pattern
 	for (size_t j = 0; j < part->note_count; ++j) {
@@ -358,10 +451,18 @@ static DmResult DmPattern_generateNoteMessages(DmPart* part,
 			continue;
 		}
 
+		uint32_t const grid_time = DmPatternPlace_getGridTime(place, note.grid_start, part->time_signature);
+		uint32_t const channel =
+		    DmSegment_getChannel(place->segment, place->group, pref->logical_part_id, grid_time);
+		if (channel == DmInt_CHANNEL_MUTED || grid_time - place->segment_time + time >= place->end) {
+			continue;
+		}
+
 		DmPlayModeFlags flags = note.play_mode_flags == DmPlayMode_NONE ? part->play_mode_flags : note.play_mode_flags;
 
 		int midi = note.music_value;
 		if (flags != DmPlayMode_FIXED) {
+			struct DmSubChord chord = DmPatternPlace_getSubChord(place, grid_time, pref->subchord_level);
 			midi = DmPerformance_musicValueToMidi(chord, flags, note.music_value);
 		}
 
@@ -371,20 +472,27 @@ static DmResult DmPattern_generateNoteMessages(DmPart* part,
 			continue;
 		}
 
-		uint32_t offset = Dm_getTimeOffset(note.grid_start, note.time_offset, part->time_signature);
+		int32_t offset = Dm_getTimeOffset(note.grid_start, note.time_offset, part->time_signature);
 
 		if (note.time_range != 0) {
 			offset += Dm_randRange(note.time_range);
 		}
 
+		// Not upstream: the duration and velocity ranges vary the duration and the velocity, not the offset
 		uint32_t duration = note.duration;
 		if (note.duration_range != 0) {
-			offset += Dm_randRange(note.duration_range);
+			duration = (uint32_t) max_s32((int32_t) duration + Dm_randRange((int32_t) note.duration_range), 1);
 		}
 
 		uint32_t velocity = note.velocity;
 		if (note.velocity_range != 0) {
-			offset += Dm_randRange(note.velocity_range);
+			velocity = (uint32_t) clamp_s32((int32_t) velocity + Dm_randRange(note.velocity_range), 1, 127);
+		}
+
+		// A note pushed ahead of the segment's start plays at the start (see Dm_getTimeOffset)
+		int64_t at = (int64_t) time + offset;
+		if (at < 0) {
+			at = 0;
 		}
 
 		DmMessage msg;
@@ -395,8 +503,9 @@ static DmResult DmPattern_generateNoteMessages(DmPart* part,
 		msg.note.note = (uint8_t) midi;
 		msg.note.velocity = (uint8_t) velocity;
 		msg.note.channel = channel;
+		msg.note.origin = grid_time - place->segment_time + time;
 
-		DmResult rv = DmMessageQueue_add(out, &msg, time + offset, DmQueueConflict_APPEND);
+		DmResult rv = DmMessageQueue_add(out, &msg, (uint32_t) at, DmQueueConflict_APPEND);
 		if (rv != DmResult_SUCCESS) {
 			return rv;
 		}
@@ -404,7 +513,7 @@ static DmResult DmPattern_generateNoteMessages(DmPart* part,
 		msg.note.on = false;
 		msg.note.note = (uint8_t) midi;
 
-		rv = DmMessageQueue_add(out, &msg, time + offset + duration, DmQueueConflict_APPEND);
+		rv = DmMessageQueue_add(out, &msg, (uint32_t) (at + duration), DmQueueConflict_APPEND);
 		if (rv != DmResult_SUCCESS) {
 			return rv;
 		}
@@ -435,18 +544,23 @@ static float DmCurve_lerp(DmCurve* curve, float phase) {
 static DmResult
 DmPattern_generateControlChangeCurve(DmCurve* curve, uint32_t time, uint32_t channel, DmMessageQueue* out) {
 	// Some MIDI control curves have invalid ranges (e.g. -22000 to 127)
-	bool start_in_range = curve->start_value >= 0 && curve->start_value <= 127;
+	// Not upstream: an instant curve only has its end value, and its start may be anything
+	bool start_in_range = (curve->start_value >= 0 && curve->start_value <= 127) ||
+	    curve->curve_shape == DmCurveShape_INSTANT;
 	bool end_in_range = curve->end_value >= 0 && curve->end_value <= 127;
 	if (!(start_in_range && end_in_range)) {
 		Dm_report(DmLogLevel_DEBUG, "DmPerformance: Curve is out-of-range");
 		return DmResult_SUCCESS;
 	}
 
-	float prev = (float) curve->start_value - 1;
-	for (uint32_t k = 0; k < (curve->duration / DmInt_CURVE_SPACING); ++k) {
-		uint32_t offset = k * DmInt_CURVE_SPACING;
+	// Not upstream: one step more than the spacing gives, on the end value.
+	// A curve shorter than the spacing still sends it, because an instant change is written as one tick long.
+	uint32_t const steps = curve->curve_shape == DmCurveShape_INSTANT ? 0 : curve->duration / DmInt_CURVE_SPACING;
+	float prev = -1;
+	for (uint32_t k = 0; k <= steps; ++k) {
+		uint32_t offset = k < steps ? k * DmInt_CURVE_SPACING : (steps == 0 ? 0 : curve->duration);
 		float phase = (float) offset / (float) curve->duration;
-		float value = DmCurve_lerp(curve, phase);
+		float value = k < steps ? DmCurve_lerp(curve, phase) : curve->end_value;
 
 		DmMessage msg;
 		msg.time = 0;
@@ -475,11 +589,12 @@ DmPattern_generateControlChangeCurve(DmCurve* curve, uint32_t time, uint32_t cha
 }
 
 static DmResult DmPattern_generatePitchBendCurve(DmCurve* curve, uint32_t time, uint32_t channel, DmMessageQueue* out) {
-	int prev = curve->start_value;
-	for (uint32_t k = 0; k < (curve->duration / DmInt_CURVE_SPACING); ++k) {
-		uint32_t offset = k * DmInt_CURVE_SPACING;
+	uint32_t const steps = curve->curve_shape == DmCurveShape_INSTANT ? 0 : curve->duration / DmInt_CURVE_SPACING;
+	int prev = INT32_MIN; // Not upstream: the start value is sent too, as is the end value (see above)
+	for (uint32_t k = 0; k <= steps; ++k) {
+		uint32_t offset = k < steps ? k * DmInt_CURVE_SPACING : (steps == 0 ? 0 : curve->duration);
 		float phase = (float) offset / (float) curve->duration;
-		float value = DmCurve_lerp(curve, phase);
+		float value = k < steps ? DmCurve_lerp(curve, phase) : curve->end_value;
 
 		DmMessage msg;
 		msg.time = 0;
@@ -506,28 +621,109 @@ static DmResult DmPattern_generatePitchBendCurve(DmCurve* curve, uint32_t time, 
 	return DmResult_SUCCESS;
 }
 
+// The messages of one curve of a sequence track. Unlike the two above, which serve a style's patterns, it always ends
+// on the curve's end value, because such a curve is often one tick long, a plain controller change.
+DmResult DmCurve_generateSequence(DmCurve* curve, uint32_t time, uint32_t channel, DmSequenceList* out) {
+	uint32_t const sounds = DmCurve_getSequenceTime(time, curve->time_offset);
+	DmMessage msg;
+	memset(&msg, 0, sizeof msg);
+
+	if (curve->event_type == DmCurveType_CONTROL_CHANGE) {
+		msg.type = DmMessage_CONTROL;
+		msg.control.control = curve->cc_data;
+		msg.control.channel = channel;
+	} else if (curve->event_type == DmCurveType_PITCH_BEND) {
+		msg.type = DmMessage_PITCH_BEND;
+		msg.pitch_bend.channel = channel;
+	} else {
+		Dm_report(DmLogLevel_DEBUG, "DmSegment: Sequence curve type %d not implemented", curve->event_type);
+		return DmResult_SUCCESS;
+	}
+
+	uint32_t duration = (int32_t) curve->duration > 0 ? curve->duration : 0;
+	if (curve->curve_shape == DmCurveShape_INSTANT) {
+		duration = 0;
+	}
+
+	int32_t prev = INT32_MIN;
+	for (uint32_t offset = 0;; offset += DmInt_CURVE_SPACING) {
+		bool const last = offset >= duration;
+		if (last) {
+			offset = duration;
+		}
+
+		int32_t value = last ? curve->end_value : (int32_t) DmCurve_lerp(curve, (float) offset / (float) duration);
+		if (value != prev) {
+			prev = value;
+			msg.time = sounds + offset;
+
+			if (msg.type == DmMessage_CONTROL) {
+				msg.control.value = (float) clamp_s32(value, 0, 127) / 127.f;
+			} else {
+				msg.pitch_bend.value = clamp_s32(value, 0, 16383);
+			}
+
+			DmSequenceItem item;
+			item.origin = time;
+			item.message = msg;
+
+			DmResult rv = DmSequenceList_add(out, item);
+			if (rv != DmResult_SUCCESS) {
+				return rv;
+			}
+		}
+
+		if (last) {
+			return DmResult_SUCCESS;
+		}
+	}
+}
+
 static DmResult DmPattern_generateCurveMessages(DmPart* part,
-                                                uint32_t time,
-                                                uint32_t variation,
-                                                uint32_t channel,
-                                                DmMessageQueue* out) {
+                                                DmPartReference* pref,
+                                                DmPatternPlace const* place,
+                                                uint32_t variation) {
+	uint32_t const time = place->time;
+	DmMessageQueue* out = place->out;
+
 	for (size_t j = 0; j < part->curve_count; ++j) {
 		DmCurve curve = part->curves[j];
+
+		// Not upstream: mtDuration is a signed MUSIC_TIME read into a uint32_t, so a negative duration would
+		// ask the curve generators below for billions of steps. A curve with no extent has nothing to send.
+		if ((int32_t) curve.duration <= 0) {
+			Dm_report(DmLogLevel_DEBUG,
+			          "DmPerformance: Curve has non-positive duration (%d); skipping",
+			          (int) (int32_t) curve.duration);
+			continue;
+		}
 
 		// We ignore notes which do not correspond to the selected variation
 		if (!(curve.variation & variation)) {
 			continue;
 		}
 
-		uint32_t start = Dm_getTimeOffset(curve.grid_start, curve.time_offset, part->time_signature);
+		uint32_t const grid_time = DmPatternPlace_getGridTime(place, curve.grid_start, part->time_signature);
+		uint32_t const channel =
+		    DmSegment_getChannel(place->segment, place->group, pref->logical_part_id, grid_time);
+		if (channel == DmInt_CHANNEL_MUTED) {
+			continue;
+		}
+
+		// Not upstream: signed, and clamped at the segment start, as the notes above are
+		int64_t at = (int64_t) time + Dm_getTimeOffset(curve.grid_start, curve.time_offset, part->time_signature);
+		if (at < 0) {
+			at = 0;
+		}
+		uint32_t start = (uint32_t) at;
 
 		DmResult rv = DmResult_SUCCESS;
 		switch (curve.event_type) {
 		case DmCurveType_PITCH_BEND:
-			rv = DmPattern_generatePitchBendCurve(&curve, time + start, channel, out);
+			rv = DmPattern_generatePitchBendCurve(&curve, start, channel, out);
 			break;
 		case DmCurveType_CONTROL_CHANGE:
-			rv = DmPattern_generateControlChangeCurve(&curve, time + start, channel, out);
+			rv = DmPattern_generateControlChangeCurve(&curve, start, channel, out);
 			break;
 		case DmCurveType_MONO_AFTERTOUCH:
 		case DmCurveType_POLY_AFTERTOUCH:
@@ -547,14 +743,10 @@ static DmResult DmPattern_generateCurveMessages(DmPart* part,
 	return DmResult_SUCCESS;
 }
 
-static DmResult DmPattern_generateMessages(DmPattern* slf,
-                                           DmStyle* sty,
-                                           DmMessage_Chord* chord,
-                                           uint32_t time,
-                                           uint32_t seq,
-                                           DmMessageQueue* out) {
-	int64_t variation[UINT8_MAX + 1];
-	memset(variation, -1, sizeof variation);
+static DmResult
+DmPattern_generateMessages(DmPattern* slf, DmStyle* sty, DmPatternPlace const* place, uint32_t plays) {
+	int8_t locked[UINT8_MAX + 1];
+	memset(locked, -1, sizeof locked);
 
 	// 1. Select the variation IDs for each part
 	for (size_t i = 0; i < slf->parts.length; ++i) {
@@ -566,50 +758,36 @@ static DmResult DmPattern_generateMessages(DmPattern* slf,
 			continue;
 		}
 
-		// If this part is locked, or we have not yet select a variation for its lock id,
-		// select a new variation to play.
-		if (pref->variation_lock_id == 0 || variation[pref->variation_lock_id] == -1) {
-			switch (pref->random_variation) {
-			case DmVariation_SEQUENTIAL:
-				variation[pref->variation_lock_id] = seq;
-				break;
-			case DmVariation_RANDOM:
-				variation[pref->variation_lock_id] = Dm_rand();
-				break;
-			case DmVariation_RANDOM_START:
-				// TODO(lmichaelis): Implement this correctly. To do that, we need to store the previous
-				//                   variation id for each pattern somewhere and add the seq to it.
-				variation[pref->variation_lock_id] = seq;
-				break;
-			case DmVariation_NO_REPEAT:
-				// TODO(lmichaelis): Implement this correctly. To do that, we need to store the previous
-				//                   variation id for each pattern somewhere and compare it to the next value
-				variation[pref->variation_lock_id] = Dm_rand();
-				break;
-			}
+		// Not upstream: a part with no variation to play has no notes to divide by
+		uint32_t const valid = DmPart_getValidVariations(part);
+		if (valid == 0) {
+			continue;
 		}
 
-		uint32_t variation_id = (uint32_t) variation[pref->variation_lock_id];
-		variation_id = 1 << (variation_id % DmPart_getValidVariationCount(part));
+		// Parts with the same lock play the same variation, as far as each has it. One that does not picks its own,
+		// and the parts after it follow that one.
+		int8_t* lock = pref->variation_lock_id != 0 ? &locked[pref->variation_lock_id] : NULL;
+		uint32_t variation = 0;
+		if (lock != NULL && *lock >= 0 && ((valid >> *lock) & 1)) {
+			variation = (uint32_t) *lock;
+		} else {
+			// TODO: DmVariation_RANDOM_START should start anywhere, and DmVariation_NO_REPEAT remember the last one.
+			bool const random =
+			    pref->random_variation != DmVariation_SEQUENTIAL && pref->random_variation != DmVariation_RANDOM_START;
+			variation = DmPart_pickVariation(valid, random ? Dm_rand() : plays);
+		}
 
-		// Now we need to select the correct sub-chord to use for the pattern
-		// by comparing against the sub-chord level of the pattern. By default,
-		// we just use the first one.
-		struct DmSubChord level = chord->subchords[0];
-		for (size_t j = 0; j < chord->subchord_count; ++j) {
-			if (chord->subchords[j].levels & (1 << pref->subchord_level)) {
-				level = chord->subchords[j];
-				break;
-			}
+		if (lock != NULL) {
+			*lock = (int8_t) variation;
 		}
 
 		// Now we can create the actual messages for the pattern.
-		DmResult rv = DmPattern_generateNoteMessages(part, level, time, variation_id, pref->logical_part_id, out);
+		DmResult rv = DmPattern_generateNoteMessages(part, pref, place, 1u << variation);
 		if (rv != DmResult_SUCCESS) {
 			return rv;
 		}
 
-		rv = DmPattern_generateCurveMessages(part, time, variation_id, pref->logical_part_id, out);
+		rv = DmPattern_generateCurveMessages(part, pref, place, 1u << variation);
 		if (rv != DmResult_SUCCESS) {
 			return rv;
 		}
@@ -618,88 +796,244 @@ static DmResult DmPattern_generateMessages(DmPattern* slf,
 	return DmResult_SUCCESS;
 }
 
-static DmResult DmPerformance_playPattern(DmPerformance* slf, DmPattern* pttn) {
+static DmResult DmPerformance_playPattern(DmPerformance* slf, DmLayer* layer, DmPattern* pttn, uint32_t time) {
+	DmTimeSignature const signature = layer->style->time_signature;
+	uint32_t const layer_index = (uint32_t) (layer - slf->layers);
+
 	Dm_report(DmLogLevel_INFO,
-	          "DmPerformance: Playing pattern '%s' (measure %d, length %d)",
+	          "DmPerformance: Playing pattern '%s' (layer %d, measure %d, length %d)",
 	          pttn->info.unam,
-	          slf->time / Dm_getMeasureLength(slf->time_signature) + 1,
+	          layer_index,
+	          time / Dm_getMeasureLength(signature) + 1,
 	          pttn->length_measures);
 
 	// Stop any already playing pattern.
-	DmMessageQueue_clear(&slf->music_queue);
-	DmSynth_sendNoteOffEverything(&slf->synth);
-	DmSynth_reset(&slf->synth);
+	if (slf->carry_notes || slf->layer_count > 1) {
+		// DirectMusic has already given these notes their times, and a new pattern does not change them.
+		(void) DmMessageQueue_takeNotes(&slf->sequence_queue, &layer->queue, time, 0, false);
+	} else {
+		DmMessageQueue_clear(&layer->queue);
+		DmSynth_sendNoteOffEverything(&slf->synth);
+		DmSynth_reset(&slf->synth);
+	}
 
 	// Generate the new pattern's messages
-	DmResult rv =
-	    DmPattern_generateMessages(pttn, slf->style, &slf->chord, slf->time, slf->variation, &slf->music_queue);
+	DmPatternPlace place;
+	place.segment = slf->segment;
+	place.group = layer->group;
+	place.time = time;
+	place.segment_time = time - slf->segment_start + slf->segment_offset;
+	place.end = slf->carry_notes && slf->segment != NULL ? slf->segment_start + slf->segment->length : UINT32_MAX;
+	place.out = &layer->queue;
+
+	uint32_t* plays = layer->plays != NULL ? &layer->plays[pttn - layer->style->patterns.data] : NULL;
+	DmResult rv = DmPattern_generateMessages(pttn, layer->style, &place, plays != NULL ? (*plays)++ : 0);
 	if (rv != DmResult_SUCCESS) {
 		return rv;
 	}
 
 	// Schedule a new pattern to be played after this one if one is not already scheduled
 	DmMessage msg;
+	memset(&msg, 0, sizeof msg);
 	msg.type = DmMessage_COMMAND;
+	msg.command.group = layer->group;
+	msg.command.layer = layer_index;
 	msg.command.command = DmCommand_GROOVE;
-	msg.command.groove_level = slf->groove;
-	msg.command.groove_range = slf->groove_range;
+	msg.command.groove_level = layer->groove;
+	msg.command.groove_range = layer->groove_range;
 	msg.command.repeat_mode = DmPatternSelect_RANDOM;
-	msg.command.beat = 0;
-	msg.command.measure = 0;
 
-	uint32_t pattern_length = Dm_getMeasureLength(slf->time_signature) * pttn->length_measures;
+	msg.command.start = time + Dm_getMeasureLength(signature) * pttn->length_measures;
 
 	// Will keep any existing command message and discard the new one.
-	rv = DmMessageQueue_add(&slf->music_queue, &msg, slf->time + pattern_length, DmQueueConflict_KEEP);
-	if (rv != DmResult_SUCCESS) {
-		return rv;
-	}
-
-	slf->variation += 1;
-	return DmResult_SUCCESS;
+	return DmMessageQueue_add(
+	    &layer->queue, &msg, DmPerformance_getPrepareTime(slf, msg.command.start), DmQueueConflict_KEEP);
 }
 
 static void DmPerformance_handleCommandMessage(DmPerformance* slf, DmMessage_Command* msg) {
-	if (msg->command == DmCommand_GROOVE) {
-		slf->groove = msg->groove_level;
-		slf->groove_range = msg->groove_range;
+	DmLayer* layer = &slf->layers[msg->layer];
 
-		// Randomize the groove level
-		if (msg->groove_range != 0) {
-			int32_t new_groove = slf->groove + Dm_randRange(msg->groove_range);
-			slf->groove = clamp_s32(new_groove, 0, 100);
-		}
+	// Nothing begins at the segment's end but the next one. This one is being prepared ahead of it.
+	if (slf->carry_notes && slf->segment != NULL && msg->start >= slf->segment_start + slf->segment->length) {
+		return;
+	}
+
+	if (msg->command == DmCommand_GROOVE) {
+		layer->groove = msg->groove_level;
+		layer->groove_range = msg->groove_range;
 	} else if (msg->command == DmCommand_END_AND_INTRO) {
 		Dm_report(DmLogLevel_WARN, "DmPerformance: Command message with command %d not implemented", msg->command);
 	}
 
-	DmPattern* pttn = DmStyle_getRandomPattern(slf->style, slf->groove, msg->command);
+	// Randomize the groove level
+	uint32_t groove = layer->groove;
+	if (layer->groove_range != 0) {
+		groove = (uint32_t) clamp_s32((int32_t) groove + Dm_randRange(layer->groove_range), 1, 100);
+	}
+
+	// Not upstream: a layer may have no style if its file is missing, and DmStyle_getRandomPattern does not check
+	if (layer->style == NULL || layer->style->patterns.length == 0) {
+		Dm_report(DmLogLevel_INFO, "DmPerformance: Command before any style. Silence ensues ...");
+		return;
+	}
+
+	DmPattern* pttn = DmStyle_getRandomPattern(layer->style, groove, msg->command);
 	if (pttn == NULL) {
 		Dm_report(DmLogLevel_INFO, "DmPerformance: No suitable pattern found. Silence ensues ...", msg->command);
 		return;
 	}
 
-	DmPerformance_playPattern(slf, pttn);
+	(void) DmPerformance_playPattern(slf, layer, pttn, msg->start);
+}
+
+static void DmPerformance_handleStyleMessage(DmPerformance* slf, DmMessage_Style* msg) {
+	DmLayer* layer = &slf->layers[msg->layer];
+
+	DmStyle_release(layer->style);
+	Dm_free(layer->plays);
+	layer->style = DmStyle_retain(msg->style);
+
+	// An allocation failure leaves the counts out: a sequence of variations then stays on its first.
+	size_t const size = sizeof(uint32_t) * (layer->style->patterns.length + 1);
+	layer->plays = Dm_alloc(size);
+	if (layer->plays != NULL) {
+		memset(layer->plays, 0, size);
+	}
+
+	// The first layer's signature is the one segments start on.
+	if (msg->layer == 0) {
+		slf->time_signature = layer->style->time_signature;
+		slf->signature_start = msg->start;
+	}
+
+	// The style's own pattern starts here, unless a command of the segment's comes at the same time.
+	DmMessage cmd;
+	memset(&cmd, 0, sizeof cmd);
+	cmd.type = DmMessage_COMMAND;
+	cmd.command.layer = msg->layer;
+	cmd.command.command = DmCommand_GROOVE;
+	cmd.command.groove_level = layer->groove;
+	cmd.command.groove_range = layer->groove_range;
+	cmd.command.start = msg->start;
+	(void) DmMessageQueue_add(&slf->control_queue, &cmd, msg->time, DmQueueConflict_KEEP);
+}
+
+// The first style of a layer is there from the start, whenever its track has it come in
+static uint32_t DmPerformance_getStyleTime(DmSegment const* sgt, DmMessage_Style const* msg, uint32_t start) {
+	for (size_t i = 0; i < sgt->messages.length; ++i) {
+		DmMessage const* m = &sgt->messages.data[i];
+		if (m->type == DmMessage_STYLE && m->style.layer == msg->layer && m->time < msg->time) {
+			return msg->time;
+		}
+	}
+
+	return start;
+}
+
+// Not upstream: a segment may have several style tracks, and DirectMusic plays a pattern of each at once.
+// The command, chord and mute tracks say by their groups which of them they are for.
+static void DmPerformance_clearLayers(DmPerformance* slf) {
+	for (uint32_t i = 0; i < DmInt_MAX_LAYERS; ++i) {
+		DmLayer* layer = &slf->layers[i];
+		DmMessageQueue_clear(&layer->queue);
+		DmStyle_release(layer->style);
+		Dm_free(layer->plays);
+
+		layer->style = NULL;
+		layer->plays = NULL;
+		layer->group = 0;
+		layer->groove = 1;
+		layer->groove_range = 0;
+	}
+
+	slf->layer_count = 0;
+}
+
+static void DmPerformance_setLayers(DmPerformance* slf, DmSegment const* sgt) {
+	for (size_t i = 0; i < sgt->messages.length; ++i) {
+		DmMessage const* msg = &sgt->messages.data[i];
+		if (msg->type != DmMessage_STYLE || msg->style.layer >= DmInt_MAX_LAYERS) {
+			continue;
+		}
+
+		slf->layers[msg->style.layer].group = msg->style.group;
+		if (msg->style.layer >= slf->layer_count) {
+			slf->layer_count = msg->style.layer + 1;
+		}
+	}
+}
+
+// A layer follows the first command track that shares a group with it.
+static void DmPerformance_queueCommand(DmPerformance* slf, DmSegment* sgt, DmMessage* msg, uint32_t start) {
+	for (uint32_t i = 0; i < slf->layer_count; ++i) {
+		uint32_t const group = slf->layers[i].group;
+		uint32_t track = 0;
+		for (size_t j = 0; j < sgt->messages.length && track == 0; ++j) {
+			DmMessage const* m = &sgt->messages.data[j];
+			if (m->type == DmMessage_COMMAND && (m->command.group & group)) {
+				track = m->command.group;
+			}
+		}
+
+		if (track != 0 && msg->command.group == track) {
+			msg->command.layer = i;
+			msg->command.start = start;
+			DmMessageQueue_add(
+			    &slf->control_queue, msg, DmPerformance_getPrepareTime(slf, start), DmQueueConflict_REPLACE);
+		}
+	}
 }
 
 static void DmPerformance_handleSegmentMessage(DmPerformance* slf, DmMessage_SegmentChange* msg) {
 	DmSegment* sgt = msg->segment;
-	DmSegment_release(slf->segment);
 
-	// Get rid of the currently playing segment.
+	// Get rid of the currently playing segment. The message holds a reference to the new one.
+	if (slf->segment != NULL) {
+		DmSegment_release(slf->segment);
+		slf->segment = NULL;
+	}
+
+	// Not upstream: a requested segment that has yet to start stays requested. The clock restarts here.
+	DmMessageList requests;
+	DmMessageList_init(&requests);
+	if (sgt != NULL) {
+		(void) DmMessageQueue_takeRequests(&slf->control_queue, &requests, slf->time);
+	}
+
 	DmMessageQueue_clear(&slf->control_queue);
-	DmMessageQueue_clear(&slf->music_queue);
-	DmSynth_sendNoteOffEverything(&slf->synth);
+
+	// How long until the new one begins
+	uint32_t const begin = msg->start > slf->time ? msg->start - slf->time : 0;
+	if (slf->carry_notes && (msg->natural || begin != 0)) {
+		bool const cut = !msg->natural;
+		(void) DmMessageQueue_takeNotes(&slf->sequence_queue, &slf->sequence_queue, msg->start, slf->time, cut);
+		for (uint32_t i = 0; i < slf->layer_count; ++i) {
+			(void) DmMessageQueue_takeNotes(
+			    &slf->sequence_queue, &slf->layers[i].queue, msg->start, slf->time, cut);
+		}
+	} else {
+		DmMessageQueue_clear(&slf->sequence_queue);
+		DmSynth_sendNoteOffEverything(&slf->synth);
+	}
+
+	// Motifs play on, unless all is to stop.
+	if (sgt != NULL || msg->natural) {
+		(void) DmMessageQueue_takeNotes(&slf->motif_queue, &slf->motif_queue, UINT32_MAX, slf->time, false);
+	} else {
+		DmMessageQueue_clear(&slf->motif_queue);
+	}
+
+	DmPerformance_clearLayers(slf);
+	slf->signature_start = begin;
 
 	// If a `NULL`-segment is provided, simply stop the playing segment!
 	if (sgt == NULL) {
-		DmStyle_release(slf->style);
 		DmBand_release(slf->band);
 
 		slf->time = 0;
-		slf->style = NULL;
 		slf->segment = NULL;
 		slf->band = NULL;
+		DmMessageList_free(&requests);
 		return;
 	}
 
@@ -718,6 +1052,28 @@ static void DmPerformance_handleSegmentMessage(DmPerformance* slf, DmMessage_Seg
 	uint32_t start = msg->loop != 0 ? sgt->loop_start : sgt->play_start;
 	uint32_t end = (msg->loop != 0 && sgt->loop_end != 0) ? sgt->loop_end : sgt->length;
 
+	DmPerformance_setLayers(slf, sgt);
+	slf->lead = slf->carry_notes ? sgt->lead : 0;
+
+	// Not upstream: a segment that names no chord plays in the default one, not in the one before it
+	slf->chord = *Dm_getDefaultChord();
+
+	for (size_t i = 0; i < sgt->sequence.length; ++i) {
+		// A note's note off has its note's origin, so it comes along wherever it falls.
+		DmSequenceItem* item = &sgt->sequence.data[i];
+		if (item->origin < start || item->origin >= end) {
+			continue;
+		}
+
+		uint32_t const time = item->message.time > start ? item->message.time - start : 0;
+		DmMessage note = item->message;
+		if (note.type == DmMessage_NOTE) {
+			note.note.origin = begin + item->origin - start;
+		}
+
+		DmMessageQueue_add(&slf->sequence_queue, &note, begin + time, DmQueueConflict_APPEND);
+	}
+
 	for (size_t i = 0; i < sgt->messages.length; ++i) {
 		DmMessage* m = &sgt->messages.data[i];
 
@@ -726,15 +1082,25 @@ static void DmPerformance_handleSegmentMessage(DmPerformance* slf, DmMessage_Seg
 			m->time = start;
 		}
 
+		uint32_t const at = m->type == DmMessage_STYLE ? DmPerformance_getStyleTime(sgt, &m->style, start) : m->time;
+
 		// Messages occur before the indicated start offset or after the end offset are cut out.
-		if (m->time < start || m->time > end) {
+		if (at < start || at > end) {
 			continue;
 		}
 
 		// The message starts at the indicated message's time but aligned at zero based on the start offset.
-		uint32_t mt = slf->time + m->time - start;
+		uint32_t mt = begin + at - start;
 
-		if (m->type != DmMessage_NOTE) {
+		if (m->type == DmMessage_COMMAND) {
+			DmPerformance_queueCommand(slf, sgt, m, mt);
+		} else if (m->type == DmMessage_STYLE) {
+			if (m->style.layer < DmInt_MAX_LAYERS && m->style.style != NULL) {
+				m->style.start = mt;
+				DmMessageQueue_add(
+				    &slf->control_queue, m, DmPerformance_getPrepareTime(slf, mt), DmQueueConflict_REPLACE);
+			}
+		} else if (m->type != DmMessage_NOTE) {
 			DmMessageQueue_add(&slf->control_queue, m, mt, DmQueueConflict_REPLACE);
 		} else {
 			DmMessageQueue_add(&slf->control_queue, m, mt, DmQueueConflict_APPEND);
@@ -743,36 +1109,80 @@ static void DmPerformance_handleSegmentMessage(DmPerformance* slf, DmMessage_Seg
 
 	// If we don't yet have a command, add it!
 	DmMessage cmd;
+	memset(&cmd, 0, sizeof cmd);
 	cmd.type = DmMessage_COMMAND;
-	cmd.time = 0;
 	cmd.command.command = DmCommand_GROOVE;
 	cmd.command.groove_level = 1;
-	DmMessageQueue_add(&slf->control_queue, &cmd, 0, DmQueueConflict_KEEP);
+	cmd.command.start = begin;
+	for (uint32_t i = 0; i < slf->layer_count; ++i) {
+		cmd.command.layer = i;
+		DmMessageQueue_add(
+		    &slf->control_queue, &cmd, DmPerformance_getPrepareTime(slf, begin), DmQueueConflict_KEEP);
+	}
 
 	slf->segment = DmSegment_retain(sgt);
-	slf->segment_start = slf->time;
+	slf->segment_start = begin;
+	slf->segment_offset = start;
 
 	// If required, schedule to loop this segment.
 	if (msg->loop < sgt->repeats) {
 		DmMessage m;
 		m.type = DmMessage_SEGMENT;
 		m.time = 0;
-		m.segment.segment = DmSegment_retain(sgt);
+		m.segment.segment = sgt;
 		m.segment.loop = msg->loop + 1;
+		m.segment.natural = true;
 
-		DmMessageQueue_add(&slf->control_queue, &m, slf->time + slf->segment->length, DmQueueConflict_KEEP);
+		DmPerformance_queueSegment(slf, &m, begin + slf->segment->length, DmQueueConflict_KEEP);
+	} else if (slf->end_callback != NULL) {
+		DmMessage m;
+		memset(&m, 0, sizeof m);
+		m.type = DmMessage_SEGMENT_END;
+		m.segment.start = begin + slf->segment->length;
+
+		// What follows is asked for while there is still time to prepare it.
+		uint32_t const lead = slf->carry_notes ? DmInt_MAX_LEAD : 0;
+		DmMessageQueue_add(&slf->control_queue,
+		                   &m,
+		                   slf->segment->length > lead ? m.segment.start - lead : begin,
+		                   DmQueueConflict_REPLACE);
 	}
+
+	for (size_t i = 0; i < requests.length; ++i) {
+		DmMessageQueue_add(&slf->control_queue, &requests.data[i], requests.data[i].time, DmQueueConflict_REPLACE);
+	}
+
+	DmMessageList_free(&requests);
+}
+
+static bool DmPerformance_hasWork(DmPerformance* slf, uint32_t until) {
+	bool work = DmMessageQueue_hasWork(&slf->control_queue, until);
+	for (uint32_t i = 0; i < slf->layer_count && !work; ++i) {
+		work = DmMessageQueue_hasWork(&slf->layers[i].queue, until);
+	}
+
+	return work;
 }
 
 static void DmPerformance_handleMessage(DmPerformance* slf, DmMessage* msg) {
 	switch (msg->type) {
 	case DmMessage_SEGMENT:
-		if (msg->segment.segment) {
-			Dm_report(DmLogLevel_TRACE,
-			          "DmPerformance(Message): time=%d type=segment-change name=\"%s\"",
-			          slf->time,
-			          msg->segment.segment->info.unam);
+		// A segment requested for the moment this one begins takes its place.
+		if (msg->segment.natural && DmMessageQueue_hasRequest(&slf->control_queue, msg->segment.start)) {
+			break;
 		}
+
+		// The playing segment changes something in its last beat. It comes first.
+		if (slf->time < msg->segment.start && DmPerformance_hasWork(slf, msg->segment.start)) {
+			DmMessageQueue_add(&slf->control_queue, msg, msg->segment.start, DmQueueConflict_APPEND);
+			break;
+		}
+
+		Dm_report(DmLogLevel_TRACE,
+		          "DmPerformance(Message): time=%d type=segment-change start=%d name=\"%s\"",
+		          slf->time,
+		          (int) max_s32((int32_t) msg->segment.start, (int32_t) slf->time),
+		          msg->segment.segment != NULL ? msg->segment.segment->info.unam : "");
 
 		DmPerformance_handleSegmentMessage(slf, &msg->segment);
 		break;
@@ -782,10 +1192,42 @@ static void DmPerformance_handleMessage(DmPerformance* slf, DmMessage* msg) {
 		          slf->time,
 		          msg->style.style->info.unam);
 
-		DmStyle_release(slf->style);
-		slf->style = DmStyle_retain(msg->style.style);
-		slf->time_signature = slf->style->time_signature;
+		DmPerformance_handleStyleMessage(slf, &msg->style);
 		break;
+	case DmMessage_TIME_SIGNATURE:
+		Dm_report(DmLogLevel_TRACE,
+		          "DmPerformance(Message): time=%d type=time-signature value=%d/%d",
+		          slf->time,
+		          msg->time_signature.signature.beats_per_measure,
+		          msg->time_signature.signature.beat);
+
+		// A style measures its patterns by its own signature.
+		if (slf->layers[0].style == NULL) {
+			slf->time_signature = msg->time_signature.signature;
+			slf->signature_start = slf->time;
+		}
+		break;
+	case DmMessage_SEGMENT_END: {
+		Dm_report(DmLogLevel_TRACE, "DmPerformance(Message): time=%d type=segment-end", slf->time);
+
+		// A segment requested for this very moment is the one that follows.
+		if (DmMessageQueue_hasRequest(&slf->control_queue, msg->segment.start)) {
+			break;
+		}
+
+		DmMessage next;
+		memset(&next, 0, sizeof next);
+		next.type = DmMessage_SEGMENT;
+		next.segment.natural = true;
+		next.segment.segment = slf->end_callback != NULL ? slf->end_callback(slf->end_context) : NULL;
+		if (next.segment.segment != NULL && !next.segment.segment->downloaded) {
+			Dm_report(DmLogLevel_ERROR, "DmPerformance: The segment given to follow has not been downloaded");
+			next.segment.segment = NULL;
+		}
+
+		DmPerformance_queueSegment(slf, &next, msg->segment.start, DmQueueConflict_APPEND);
+		break;
+	}
 	case DmMessage_BAND:
 		Dm_report(DmLogLevel_TRACE,
 		          "DmPerformance(Message): time=%d type=band-change name=\"%s\"",
@@ -895,7 +1337,35 @@ DmResult DmPerformance_renderPcm(DmPerformance* slf, void* buf, size_t len, DmRe
 	while (sample < len) {
 
 		bool ok_ctrl = DmMessageQueue_get(&slf->control_queue, &msg_ctrl);
-		bool ok_midi = DmMessageQueue_get(&slf->music_queue, &msg_midi);
+		bool ok_midi = false;
+
+		// The earliest of the layers' messages
+		DmMessageQueue* midi_queue = NULL;
+		for (uint32_t i = 0; i < slf->layer_count; ++i) {
+			DmMessage msg_layer;
+			if (DmMessageQueue_get(&slf->layers[i].queue, &msg_layer) &&
+			    (!ok_midi || msg_layer.time < msg_midi.time)) {
+				msg_midi = msg_layer;
+				midi_queue = &slf->layers[i].queue;
+				ok_midi = true;
+			}
+		}
+
+		// The sequence's messages go with the pattern's, the sequence first.
+		DmMessage msg_sequence;
+		if (DmMessageQueue_get(&slf->sequence_queue, &msg_sequence) &&
+		    (!ok_midi || msg_sequence.time <= msg_midi.time)) {
+			msg_midi = msg_sequence;
+			midi_queue = &slf->sequence_queue;
+			ok_midi = true;
+		}
+
+		DmMessage msg_motif;
+		if (DmMessageQueue_get(&slf->motif_queue, &msg_motif) && (!ok_midi || msg_motif.time < msg_midi.time)) {
+			msg_midi = msg_motif;
+			midi_queue = &slf->motif_queue;
+			ok_midi = true;
+		}
 
 		if (!ok_ctrl && !ok_midi) {
 			// No more messages to process.
@@ -915,6 +1385,15 @@ DmResult DmPerformance_renderPcm(DmPerformance* slf, void* buf, size_t len, DmRe
 		uint32_t time_offset = (uint32_t) max_s32((int) msg.time - (int) slf->time, 0);
 		uint32_t offset_samples =
 		    Dm_getSampleCountForDuration(time_offset, slf->time_signature, slf->tempo, slf->sample_rate, channels);
+
+		// Not upstream: take off what the last call rendered past the tick it counted to.
+		// Without it the tempo would depend on the size of the buffers asked for.
+		if (slf->time_fraction != 0) {
+			double ticks_per_sample =
+			    Dm_getTicksPerSample(slf->time_signature, slf->tempo, slf->sample_rate) / channels;
+			double exact = ((double) time_offset - slf->time_fraction) / ticks_per_sample;
+			offset_samples = exact > 0 ? (uint32_t) exact : 0;
+		}
 
 		if (offset_samples > len - sample) {
 			// The next message does not fall into this render call (i.e. it happens after the number of
@@ -941,28 +1420,88 @@ DmResult DmPerformance_renderPcm(DmPerformance* slf, void* buf, size_t len, DmRe
 		}
 
 		sample += offset_samples;
-		slf->time += time_offset;
+		if (slf->time_fraction != 0) {
+			slf->time = (uint32_t) max_s32((int) msg.time, (int) slf->time);
+			slf->time_fraction = 0;
+		} else {
+			slf->time += time_offset;
+		}
 
 		// Handle the next message
 		if (ok_ctrl) {
 			DmMessageQueue_pop(&slf->control_queue);
 		} else {
-			DmMessageQueue_pop(&slf->music_queue);
+			DmMessageQueue_pop(midi_queue);
 		}
 
 		DmPerformance_handleMessage(slf, &msg);
 		DmMessage_free(&msg);
 	}
 
-	(void) mtx_unlock(&slf->lock);
-
 	// Render the remaining samples
 	uint32_t remaining_samples = (uint32_t) (len - sample);
 	(void) DmSynth_render(&slf->synth, buf, remaining_samples, opts);
-	slf->time +=
-	    Dm_getDurationForSampleCount(remaining_samples, slf->time_signature, slf->tempo, slf->sample_rate, channels);
 
+	// Not upstream: the lock covers this part too, because it also moves the clock and runs the synthesizer
+	double const elapsed = slf->time_fraction +
+	    Dm_getTicksPerSample(slf->time_signature, slf->tempo, slf->sample_rate) / channels * remaining_samples;
+	uint32_t const ticks = (uint32_t) round(elapsed);
+	slf->time += ticks;
+	slf->time_fraction = elapsed - ticks;
+
+	(void) mtx_unlock(&slf->lock);
 	return DmResult_SUCCESS;
+}
+
+DmResult DmPerformance_playBand(DmPerformance* slf, DmStyle* style, char const* band) {
+	if (slf == NULL || style == NULL || band == NULL) {
+		return DmResult_INVALID_ARGUMENT;
+	}
+
+	DmBand* bnd = DmStyle_findBand(style, band);
+	if (bnd == NULL) {
+		return DmResult_NOT_FOUND;
+	}
+
+	if (mtx_lock(&slf->lock) != thrd_success) {
+		return DmResult_MUTEX_ERROR;
+	}
+
+	DmResult rv = DmSynth_addInstruments(&slf->synth, bnd);
+	if (rv == DmResult_SUCCESS) {
+		DmSynth_sendBandUpdate(&slf->synth, bnd);
+	}
+
+	(void) mtx_unlock(&slf->lock);
+	return rv;
+}
+
+DmResult DmPerformance_playMotif(DmPerformance* slf, DmStyle* style, char const* motif, DmTiming timing) {
+	if (slf == NULL || style == NULL || motif == NULL) {
+		return DmResult_INVALID_ARGUMENT;
+	}
+
+	DmPattern* pttn = DmStyle_findMotif(style, motif);
+	if (pttn == NULL) {
+		return DmResult_NOT_FOUND;
+	}
+
+	if (mtx_lock(&slf->lock) != thrd_success) {
+		return DmResult_MUTEX_ERROR;
+	}
+
+	// It follows the chords and mutes of the segment it plays over.
+	DmPatternPlace place;
+	place.segment = slf->segment;
+	place.group = DmInt_GROUP_ALL;
+	place.time = Dm_getBoundaryOffset(slf, timing);
+	place.segment_time = (place.time > slf->segment_start ? place.time - slf->segment_start : 0) + slf->segment_offset;
+	place.end = place.time + Dm_getMeasureLength(style->time_signature) * pttn->length_measures;
+	place.out = &slf->motif_queue;
+
+	DmResult rv = DmPattern_generateMessages(pttn, style, &place, 0);
+	(void) mtx_unlock(&slf->lock);
+	return rv;
 }
 
 DmResult
@@ -982,7 +1521,7 @@ DmPerformance_playTransition(DmPerformance* slf, DmSegment* sgt, DmEmbellishment
 	}
 
 	DmSegment* transition = NULL;
-	DmResult rv = Dm_composeTransition(slf->style, slf->band, &slf->chord, sgt, embellishment, &transition);
+	DmResult rv = Dm_composeTransition(slf->layers[0].style, slf->band, &slf->chord, sgt, embellishment, &transition);
 	if (rv != DmResult_SUCCESS) {
 		return rv;
 	}

@@ -71,6 +71,7 @@ add_library(${PROJECT_NAME} STATIC
 	objectgroupmgr.cpp
 	precompile.cpp
 	relevantlightlist.cpp
+	lt2modellightrender.cpp
 	rendererconsolevars.cpp
 	rendererframestats.cpp
 	renderlight.cpp

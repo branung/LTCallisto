@@ -46,8 +46,10 @@ set(exec_src
 	../world/src/world_particle_blocker_data.cpp
 	../server/src/world_server_bsp.cpp
 	../world/src/world_shared_bsp.cpp
-	../world/src/world_v56.cpp
-	../world/src/world_v56_stream.cpp
+	../world/src/world_read_v56.cpp
+	../world/src/world_read_lt2.cpp
+	../world/src/world_write_v85.cpp
+	../world/src/world_convert_stream.cpp
 	../model/src/animtracker.cpp
 	../shared/src/bdefs.cpp
 	../shared/src/classbind.cpp
@@ -58,6 +60,7 @@ set(exec_src
 	src/clientde_impl.cpp
 	src/clientmgr.cpp
 	src/clientshell.cpp
+	src/client_ltlt2_5.cpp
 	src/cmoveabstract.cpp
 	src/cnet.cpp
 	src/cobject.cpp
@@ -66,6 +69,7 @@ set(exec_src
 	../shared/src/era/lt1/collidewithworld.cpp
 	../shared/src/era/lt1/calcmotion.cpp
 	../shared/src/era/lt1/moveobject.cpp
+	../shared/src/era/lt2_5/calcmotion.cpp
 	../shared/src/compress.cpp
 	../shared/src/concommand.cpp
 	../shared/src/conparse.cpp
@@ -144,6 +148,7 @@ set(exec_src
 	../server/src/s_net.cpp
 	../server/src/s_object.cpp
 	../server/src/s_lt1deactivate.cpp
+	../server/src/s_lt25deactivate.cpp
 	../server/src/s_lt1vis.cpp
 	../server/src/server_consolestate.cpp
 	../server/src/server_extradata.cpp
@@ -243,6 +248,9 @@ if (ENABLE_OPENAL)
 	set(exec_src ${exec_src}
 	../sound/src/sys/openal/openal.cpp
     )
+	if (WIN32)
+		set(exec_src ${exec_src} ../sound/src/sys/openal/openal_acm.cpp)
+	endif()
 elseif (NOT WIN32)
 	set(exec_src ${exec_src}
 	../sound/src/sys/linux/sdl.cpp
@@ -265,6 +273,12 @@ if (WIN32 AND ENABLE_SMACKER)
 		../kernel/src/sys/win/smackervideomgrimpl.cpp)
 	add_definitions(-DENABLE_SMACKER)
 	set(libs ${libs} LIB_Smacker)
+	if (ENABLE_BINK_FFMPEG)
+		set(exec_src ${exec_src}
+			../kernel/src/sys/win/binkffmpegvideoinst.cpp)
+		add_definitions(-DENABLE_BINK_FFMPEG)
+		set(libs ${libs} LIB_FFmpegBink)
+	endif()
 endif()
 
 if (ENABLE_LT1_MUSIC)
@@ -272,6 +286,7 @@ if (ENABLE_LT1_MUSIC)
 		../kernel/src/music_segment.cpp
 		../kernel/src/music_ima.cpp
 		../kernel/src/music_imaseq.cpp
+		../kernel/src/music_live.cpp
 		../../libs/IMASeq/imaseq.cpp)
 	add_definitions(-DENABLE_LT1_MUSIC)
 	include_directories(../../libs/dmusic/include ../../libs/dmusic/vendor/TinySoundFont
@@ -397,9 +412,14 @@ if(ENABLE_OPENGL)
 	../render_a/src/sys/ogl/ltpixelshadermgr.cpp
 	../render_a/src/sys/ogl/rendererframestats.cpp
 	${exec_src})
-	set(libs ${libs}
-		GL
-		)
+	if(APPLE)
+		# The stub's context comes from SDL through Apple's OpenGL, which Homebrew's libGL would not share
+		set(libs ${libs} "-framework OpenGL")
+	else()
+		set(libs ${libs}
+			GL
+			)
+	endif()
 endif(ENABLE_OPENGL)
 
 if(ENABLE_VULKAN)
@@ -420,12 +440,20 @@ set_target_properties(${PROJECT_NAME}
 	PROPERTIES OUTPUT_NAME Lithtech)
 target_link_libraries(${PROJECT_NAME} ${libs})
 
+if (WIN32 AND ENABLE_OPENAL AND OPENAL_RUNTIME_DLL)
+	# OpenAL32.dll loads on first use, so the game starts without it and falls back to DirectSound
+	target_link_options(${PROJECT_NAME} PRIVATE /DELAYLOAD:OpenAL32.dll)
+	target_link_libraries(${PROJECT_NAME} delayimp)
+	add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different "${OPENAL_RUNTIME_DLL}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/OpenAL32.dll")
+endif()
+
 if(LINUX)
     set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-g -fpermissive")
 endif(LINUX)
 
-if(LINUX AND ENABLE_DXVK)
-	# A release ships libdxvk_d3d9 beside the engine, which looks for it there ($ORIGIN) rather than in the build machine's DXVK folder.
+if(LINUX AND ENABLE_DXVK AND NOT APPLE)
+	# A Linux release ships libdxvk_d3d9 beside the engine, which looks for it there ($ORIGIN) rather than in the build machine's DXVK folder.
 	# The build copies it into OUT too, so OUT runs as it is
 	set_target_properties(${PROJECT_NAME} PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN")
 	add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD

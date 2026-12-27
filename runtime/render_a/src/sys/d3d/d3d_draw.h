@@ -31,7 +31,7 @@ class IAggregateShader;
 #include "d3d_utils.h"
 #endif
 
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 // Definitions.
 #ifdef _DEBUG
@@ -176,6 +176,12 @@ void d3d_SetD3DMat(D3DTRANSFORMSTATETYPE iTransform, const LTMatrix *pMat);
 inline D3DBLEND d3d_FullbriteDestBlend()
 {
 	return g_bLT1FullbriteAdd ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA;
+}
+
+// A world section's alpha test: its texture's, or on throughout the chroma-key pass
+inline uint32 d3d_WorldAlphaTest(uint32 nSectionAlphaTest)
+{
+	return (nSectionAlphaTest || g_bLT2ChromaKeyWorldPass) ? 1 : 0;
 }
 
 // Change the gamma ramps

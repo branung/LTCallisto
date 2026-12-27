@@ -320,8 +320,25 @@ D3DFORMAT CTextureManager::QueryDDFormat1(BPPIdent BPP, uint32 iFlags)
 bool CTextureManager::ConvertTexDataToDD(uint8* pSrcData, PFormat* SrcFormat, uint32 SrcWidth, uint32 SrcHeight, uint8* pDstData, PFormat* DstFormat, BPPIdent eDstType, uint32 nDstFlags, uint32 DstWidth, uint32 DstHeight)
 {
 #ifndef _WINDOWS
-	memcpy(pDstData, pSrcData, DstWidth * DstHeight * DstFormat->GetBytesPerPixel());
-	return true;
+	// Windows converts through D3DX below. A plain copy is right only when the formats agree, because a 32-bit DTX
+	// loaded under "32BitTextures" "0" is bound for a 16-bit format and its copied bytes drew as noise
+	if (SrcFormat->IsSameFormat(DstFormat) || SrcFormat->IsCompressed() || DstFormat->IsCompressed()
+		|| SrcWidth != DstWidth || SrcHeight != DstHeight)
+	{
+		memcpy(pDstData, pSrcData, DstWidth * DstHeight * DstFormat->GetBytesPerPixel());
+		return true;
+	}
+
+	FMConvertRequest request;
+	*request.m_pSrcFormat	= *SrcFormat;
+	request.m_pSrc			= pSrcData;
+	request.m_SrcPitch		= SrcWidth * SrcFormat->GetBytesPerPixel();
+	*request.m_pDestFormat	= *DstFormat;
+	request.m_pDest			= pDstData;
+	request.m_DestPitch		= DstWidth * DstFormat->GetBytesPerPixel();
+	request.m_Width			= DstWidth;
+	request.m_Height		= DstHeight;
+	return g_FormatMgr.ConvertPixels(&request) == LT_OK;
 #else
  	D3DFORMAT D3DSrcFormat = d3d_PFormatToD3DFormat(SrcFormat); assert(D3DSrcFormat != D3DFMT_UNKNOWN);
 	D3DFORMAT D3DDstFormat = QueryDDFormat1(eDstType, nDstFlags); assert(D3DDstFormat != D3DFMT_UNKNOWN);
@@ -400,9 +417,12 @@ HRESULT copyCubeTexture(const cube_tex& t )
 	pDstSurface->Release();
 	return hResult;
 #else
-	t.pD3DDstTexture->LockRect(t.i, t.iSrcLvl, &LockedRect, &SrcRect, 0);
+	// The destination level, which differs from the source one when the texture starts below its top mip
+	HRESULT hLock = t.pD3DDstTexture->LockRect(t.i, t.iDstLvl, &LockedRect, &SrcRect, 0);
+	if (hLock != D3D_OK || !LockedRect.pBits)
+		return hLock != D3D_OK ? hLock : S_FALSE;
 	memcpy(LockedRect.pBits, pSrcData, t.pSrcMip->m_dataSize);
-	return t.pD3DDstTexture->UnlockRect(t.i, t.iSrcLvl);
+	return t.pD3DDstTexture->UnlockRect(t.i, t.iDstLvl);
 #endif
 
 }
@@ -429,9 +449,12 @@ HRESULT copyNormalTexture(const norm_tex& t)
 	pDstSurface->Release();
 	return hResult;
 #else
-	t.pD3DDstTexture->LockRect(t.iSrcLvl, &LockedRect, &SrcRect, 0);
+	// The destination level, as above
+	HRESULT hLock = t.pD3DDstTexture->LockRect(t.iDstLvl, &LockedRect, &SrcRect, 0);
+	if (hLock != D3D_OK || !LockedRect.pBits)
+		return hLock != D3D_OK ? hLock : S_FALSE;
 	memcpy(LockedRect.pBits, pSrcData, t.pSrcMip->m_dataSize);
-	return t.pD3DDstTexture->UnlockRect(t.iSrcLvl);
+	return t.pD3DDstTexture->UnlockRect(t.iDstLvl);
 #endif
 }
 

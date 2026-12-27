@@ -198,6 +198,7 @@
 								// For models, the change flags are followed by model info.
 #define CF_SOUNDINFO	(1<<5)	// For sounds, sound has had killsoundloop called on it.
 #define CF_RENDERINFO	(1<<6)	// Render info changed (RGBA, render group, and light radius).
+#define CF_SOUNDFADE	(1<<6)	// For sounds, with CF_SOUNDINFO: fade out, tenths of a second follow.
 #define CF_OTHER		(1<<7)	// There's an extra change flag byte.
 
 // Things included in the CF_OTHER byte.

@@ -152,7 +152,7 @@ static IWorldParticleBlockerData *world_particle_blocker_data;
 define_holder(IWorldParticleBlockerData, world_particle_blocker_data);
 
 #include "iltmath.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static ILTMath *ilt_math;
 define_holder(ILTMath, ilt_math);
 
@@ -710,6 +710,10 @@ LTRESULT CLTClient::GetSConValueFloat(const char *pName, float &val)
 
 	val = 0.0f;
 
+	// The mirror exists only while connected
+	if (!g_pClientMgr->m_bServerConsoleMirror)
+		RETURN_ERROR_PARAM(2, CLTClient::GetSConValueFloat, LT_NOTFOUND, pName);
+
 	LTCommandVar *pVar = cc_FindConsoleVar(&g_pClientMgr->m_ServerConsoleMirror, pName);
 	if (!pVar)
 		RETURN_ERROR_PARAM(2, CLTClient::GetSConValueFloat, LT_NOTFOUND, pName);
@@ -723,6 +727,10 @@ LTRESULT CLTClient::GetSConValueString(const char *pName, char *valBuf, uint32 b
 	// Check and init..
 	CHECK_PARAMS(pName && (bufLen>0), CLTClient::GetSConValueString);
 	valBuf[0] = 0;
+
+	// The mirror exists only while connected
+	if (!g_pClientMgr->m_bServerConsoleMirror)
+		RETURN_ERROR_PARAM(2, CLTClient::GetSConValueString, LT_NOTFOUND, pName);
 
 	LTCommandVar *pVar = cc_FindConsoleVar(&g_pClientMgr->m_ServerConsoleMirror, pName);
 	if (!pVar)

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT-Modern-Variant
 #pragma once
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 /// \cond DmHidden
@@ -365,6 +366,12 @@ DMAPI double DmSegment_getLength(DmSegment const* slf);
 /// \return The number of times the segment repeats or `0` if \p slf is `NULL`.
 DMAPI uint32_t DmSegment_getRepeats(DmSegment const* slf);
 
+/// \brief Get the segment's default resolution: when it starts if the caller leaves that to it.
+/// \note Not upstream.
+/// \param slf[in] The segment to get the default resolution of.
+/// \return DirectMusic's `DMUS_SEGF_FLAGS`, as the file has them.
+DMAPI uint32_t DmSegment_getResolution(DmSegment const* slf);
+
 /// \}
 
 /// \addtogroup DmLoaderGroup
@@ -459,6 +466,27 @@ DMAPI DmResult DmLoader_addResolver(DmLoader* slf, DmLoaderResolverCallback* res
 ///
 /// \see #DmLoader_addResolver
 DMAPI DmResult DmLoader_getSegment(DmLoader* slf, char const* name, DmSegment** segment);
+
+/// \brief A style, for what can be played of it without a segment.
+/// \note Not upstream.
+typedef struct DmStyle DmStyle;
+
+/// \brief Get a style by its file name, and download it.
+/// \note Not upstream.
+/// \param slf[in] The loader to load the style from.
+/// \param name[in] The file name of the style to load.
+/// \param style[out] A pointer to a variable in which to store the style. Release it with #DmStyle_release.
+DMAPI DmResult DmLoader_getNamedStyle(DmLoader* slf, char const* name, DmStyle** style);
+
+/// \brief Release a reference to a style.
+/// \param slf[in] The style or `NULL`.
+DMAPI void DmStyle_release(DmStyle* slf);
+
+/// \brief Tells whether a style has a band of the given name, for #DmPerformance_playBand.
+DMAPI bool DmStyle_hasBand(DmStyle const* slf, char const* name);
+
+/// \brief Tells whether a style has a motif of the given name, for #DmPerformance_playMotif.
+DMAPI bool DmStyle_hasMotif(DmStyle const* slf, char const* name);
 
 /// \}
 
@@ -613,6 +641,52 @@ DMAPI DmResult DmPerformance_playTransition(DmPerformance* slf,
 /// \retval #DmResult_MEMORY_EXHAUSTED A dynamic memory allocation failed.
 /// \retval #DmResult_MUTEX_ERROR An error occurred while trying to lock an internal mutex.
 DMAPI DmResult DmPerformance_renderPcm(DmPerformance* slf, void* buf, size_t num, DmRenderOptions opts);
+
+/// \brief Supplies the segment to play once the playing segment, repeats included, has run to its end.
+///
+/// \warning Called from within #DmPerformance_renderPcm with the performance locked. The callback must not call back
+///          into the performance.
+///
+/// \param ctx[in] The pointer given to #DmPerformance_setSegmentEndCallback.
+/// \return The next segment, which must already be downloaded, or `NULL` to fall silent. The caller keeps its
+///         reference.
+typedef DmSegment* DmSegmentEndCallback(void* ctx);
+
+/// \brief Have \p callback choose what follows each segment, without a gap.
+/// \param slf[in] The performance.
+/// \param callback[in] The callback or `NULL` for none, in which case nothing follows a segment.
+/// \param ctx[in] An arbitrary pointer passed to \p callback.
+DMAPI void DmPerformance_setSegmentEndCallback(DmPerformance* slf, DmSegmentEndCallback* callback, void* ctx);
+
+/// \brief Choose whether notes still sounding when a pattern or segment ends ring on for their full duration.
+///
+/// This is what DirectMusic does. Off by default, where every note is released at the end of its pattern. A segment
+/// interrupted by #DmPerformance_playSegment has its notes cut either way.
+DMAPI void DmPerformance_setCarryNotes(DmPerformance* slf, bool carry);
+
+/// \brief Limit the channels that are heard to those below \p count, as a port with fewer channel groups does.
+///
+/// 0, the default, is no limit.
+/// \note Not upstream.
+DMAPI void DmPerformance_setChannelCount(DmPerformance* slf, uint32_t count);
+
+/// \brief Give the performance the instruments of one of a style's bands, at once.
+/// \note Not upstream.
+/// \param slf[in] The performance.
+/// \param style[in] The style.
+/// \param band[in] The name of the band.
+/// \retval #DmResult_NOT_FOUND The style has no such band.
+DMAPI DmResult DmPerformance_playBand(DmPerformance* slf, DmStyle* style, char const* band);
+
+/// \brief Play one of a style's motifs over whatever else is playing.
+/// \note Not upstream. Motifs do not repeat.
+/// \param slf[in] The performance.
+/// \param style[in] The style. The performance does not keep it.
+/// \param motif[in] The name of the motif.
+/// \param timing[in] The boundary of the playing segment to start at.
+/// \retval #DmResult_NOT_FOUND The style has no such motif.
+DMAPI DmResult
+DmPerformance_playMotif(DmPerformance* slf, DmStyle* style, char const* motif, DmTiming timing);
 
 /// \brief Set the playback volume of a performance
 /// \note This only affects the output created when calling #DmPerformance_renderPcm.

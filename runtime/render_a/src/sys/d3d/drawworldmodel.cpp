@@ -12,7 +12,7 @@
 
 #include "renderstruct.h"
 #include "counter.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 // ---------------------------------------------------------------- //
 // External functions.
@@ -107,11 +107,32 @@ void d3d_DrawSolidWorldModel(const ViewParams& Params, LTObject *pObj)
 		PD3DDEVICE->SetRenderState(D3DRS_CULLMODE, nOldCull);
 }
 
+// Is polygon 0 SURF_ADDITIVE? LT2 draws such a translucent WorldModel ONE/ONE with the fog color 0.
+static bool d3d_IsLT2AdditiveWorldModel(const LTObject *pObj)
+{
+	const WorldModelInstance *pInstance = (const WorldModelInstance*)pObj;
+	const WorldBsp *pBsp = pInstance->GetOriginalBsp();
+	if (!pBsp || !pBsp->m_nPolies || !pBsp->m_Polies || !pBsp->m_Polies[0])
+		return false;
+
+	const Surface *pSurface = pBsp->m_Polies[0]->GetSurface();
+	return pSurface && ((pSurface->GetFlags() & SURF_ADDITIVE) != 0);
+}
+
 static void d3d_DrawTranslucentWorldModel(const ViewParams& Params, LTObject *pObj)
 {
 	CountAdder cTicks_WorldModel(g_pSceneDesc->m_pTicks_Render_WorldModels);
 
-	if(pObj->m_Flags2 & FLAG2_ADDITIVE)
+	if (g_bLT2WorldModelAdditive && d3d_IsLT2AdditiveWorldModel(pObj))
+	{
+		// LT2's factors, not the FLAG2_ADDITIVE branch's SRCALPHA/ONE below
+		StateSet ssSrcBlend(D3DRS_SRCBLEND, D3DBLEND_ONE);
+		StateSet ssDestBlend(D3DRS_DESTBLEND, D3DBLEND_ONE);
+		StateSet ssFogAddBlend(D3DRS_FOGCOLOR, 0);
+
+		d3d_DrawSolidWorldModel(Params, pObj);
+	}
+	else if(pObj->m_Flags2 & FLAG2_ADDITIVE)
 	{
 		//we are an additive world model, we need to set the blend mode to be such
 		//and render
@@ -135,6 +156,16 @@ static void d3d_DrawTranslucentWorldModel(const ViewParams& Params, LTObject *pO
 
 
 
+// LT2 draws an opaque WorldModel carrying FLAG2_LT2CHROMAKEY after the chroma-key models, alpha-tested
+// GREATER and blended SRCALPHA / INVSRCALPHA, a lightmapped face as texture times lightmap
+bool g_bLT2ChromaKeyWorldPass = false;
+uint32 g_nLT2ChromaKeyFogColor = 0;
+
+static bool d3d_IsLT2ChromaKeyWorldModel(const LTObject *pObj)
+{
+	return g_bLT2WorldModelChromaKey && ((pObj->m_Flags2 & FLAG2_LT2CHROMAKEY) != 0);
+}
+
 void d3d_DrawSolidWorldModels(const ViewParams& Params)
 {
 	BaseObjectSet *pSet;
@@ -143,7 +174,51 @@ void d3d_DrawSolidWorldModels(const ViewParams& Params)
 	if(pSet->IsEmpty())
 		return;
 
-	pSet->Draw(Params, d3d_DrawSolidWorldModel);
+	// The chroma-key models stay in the solid set and are left for d3d_DrawChromaKeyWorldModels
+	for (uint32 i = 0; i < pSet->m_nObjects; i++)
+	{
+		if (!d3d_IsLT2ChromaKeyWorldModel(pSet->m_pObjects[i]))
+			d3d_DrawSolidWorldModel(Params, pSet->m_pObjects[i]);
+	}
+}
+
+void d3d_DrawChromaKeyWorldModels(const ViewParams& Params)
+{
+	BaseObjectSet *pSet = &d3d_GetVisibleSet()->m_SolidWorldModels;
+	if (pSet->IsEmpty())
+		return;
+
+	bool bBegun = false;
+	for (uint32 i = 0; i < pSet->m_nObjects; i++)
+	{
+		LTObject *pObj = pSet->m_pObjects[i];
+		if (!d3d_IsLT2ChromaKeyWorldModel(pObj))
+			continue;
+
+		if (!bBegun)
+		{
+			// The alpha reference is the texture's, which d3d_SetTexture writes on each bind
+			PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+			PD3DDEVICE->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
+			PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+			PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+			PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+			DWORD nFogColor = 0;
+			PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, &nFogColor);
+			g_nLT2ChromaKeyFogColor = nFogColor;
+			g_bLT2ChromaKeyWorldPass = true;
+			bBegun = true;
+		}
+
+		d3d_DrawSolidWorldModel(Params, pObj);
+	}
+
+	if (bBegun)
+	{
+		g_bLT2ChromaKeyWorldPass = false;
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+	}
 }
 
 void d3d_QueueTranslucentWorldModels(const ViewParams& Params, ObjectDrawList& DrawList)

@@ -2,6 +2,7 @@
 
 #include "soundinstance.h"
 #include "soundbuffer.h"
+#include "era_vars.h"
 #include "de_objects.h"
 #include "clientmgr.h"
 #include "clientshell.h"
@@ -119,6 +120,8 @@ LTRESULT	CSoundInstance::Init( CSoundBuffer &soundBuffer, PlaySoundInfo &playSou
 
 	// store sound type information
 	m_nSoundClass = playSoundInfo.m_nSoundVolumeClass;
+	m_dwFadeTime = 0;
+	m_fFadeVolume = 1.0f;
 
 	m_dwOffsetTime = dwOffsetTime;
 	m_nNumCollisions = 0;
@@ -399,6 +402,20 @@ LTBOOL CSoundInstance::UpdateTimer( uint32 dwFrameTime )
 		}
 	}
 
+	// Fade out, as LT 2.5 does
+	if( m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_FADE )
+	{
+		m_fFadeVolume -= m_dwFadeTime ? ( float )dwFrameTime / ( float )m_dwFadeTime : 1.0f;
+		if( m_fFadeVolume <= 0.0f )
+		{
+			m_fFadeVolume = 0.0f;
+			m_dwTimer = 0;
+			return LTFALSE;
+		}
+		if( m_hSample || m_h3DSample || m_hStream )
+			SetVolume( m_nCurRawVolume );
+	}
+
 	// Check if our timer ran out.
 	if( m_dwTimer == 0 )
 	{
@@ -465,6 +482,8 @@ LTRESULT CSoundInstance::SetVolume(uint16 nOrigVolume)
 	GetClientILTSoundMgrImpl()->GetSoundClassUseGlobalVolume( m_nSoundClass, &bUseGlobalMultiplier );
 
 	nVolume = (uint16)((float) nOrigVolume * fVolumeClassMultiplier * (bUseGlobalMultiplier ? fVolumeGlobalMultiplier : 1.0));
+	if( m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_FADE )
+		nVolume = (uint16)((float) nVolume * m_fFadeVolume);
 	nVolume *= 127;
 	nVolume /= 100;
 
@@ -683,6 +702,14 @@ LTRESULT CSoundInstance::Acquire3DSample( )
 		GetSoundSys()->Set3DUserData( m_h3DSample, SAMPLE_BUFFER, ( uintptr_t )m_pSoundBuffer );
 	}
 
+	// Under LT1Reverb, a 3D sample reverberates only when its sound asked for it
+	if( g_bLT1Reverb && GetClientILTSoundMgrImpl()->Use3DReverb( ) && !( m_dwPlaySoundFlags & PLAYSOUND_REVERB ))
+	{
+		char szMix[] = "EAX sample reverb mix";
+		float fReverbMix = 0.0f;
+		GetSoundSys()->Set3DSamplePreference( m_h3DSample, szMix, &fReverbMix );
+	}
+
 	GetSoundSys()->Set3DSampleDistances( m_h3DSample, m_fOuterRadius, m_fInnerRadius );
 
 	SetVolume( m_nVolume );
@@ -749,15 +776,27 @@ LTRESULT CSoundInstance::AcquireStream( )
 
 	if( !m_hStream )
 	{
-		// Open the file directly.
-#if !defined(USE_OPENAL) && defined(_WINDOWS)
-		if( !df_GetRawInfo( m_pSoundBuffer->GetFileIdent( )->m_hFileTree,
-			m_pSoundBuffer->GetFileIdent( )->m_Filename, szFileName, _MAX_PATH, &nFilePos, &nFileSize ))
+		// The DirectSound driver opens the file directly and reads it as it plays.
+		// The others take the whole file from memory.
+#if defined(_WINDOWS)
+#ifdef USE_OPENAL
+		bool copenal_IsSoundSys( ILTSoundSys* pSoundSys );
+		const bool bFromMemory = copenal_IsSoundSys( GetSoundSys( ));
+#else
+		const bool bFromMemory = false;
+#endif
+		if( !bFromMemory )
+		{
+			if( !df_GetRawInfo( m_pSoundBuffer->GetFileIdent( )->m_hFileTree,
+				m_pSoundBuffer->GetFileIdent( )->m_Filename, szFileName, _MAX_PATH, &nFilePos, &nFileSize ))
 			{
 				return LT_ERROR;
 			}
-		m_hStream = GetSoundSys()->OpenStream( szFileName, nFilePos, GetClientILTSoundMgrImpl()->GetDigDriver( ), 0, 0 );
-#else
+			m_hStream = GetSoundSys()->OpenStream( szFileName, nFilePos, GetClientILTSoundMgrImpl()->GetDigDriver( ), 0, 0 );
+		}
+		else
+#endif
+		{
 		strcpy(szFileName, m_pSoundBuffer->GetFileIdent( )->m_Filename);
 		strm = df_Open(m_pSoundBuffer->GetFileIdent( )->m_hFileTree, szFileName, 0);
 		if (!strm)
@@ -774,7 +813,7 @@ LTRESULT CSoundInstance::AcquireStream( )
 			GetClientILTSoundMgrImpl()->GetDigDriver( ), file_buf, file_len );
 
 		delete [] file_buf;
-#endif
+		}
 
 		if( !m_hStream )
 		{
@@ -895,9 +934,6 @@ LTRESULT CSoundInstance::EndLoop( )
 	// Stop looping sound.
 	if( m_hSample )
 	{
-#ifdef USE_OPENAL
-		GetSoundSys()->StopSample(m_hSample);
-#endif
 		GetSoundSys()->SetSampleLoopBlock( m_hSample, 0, -1, false );
 		GetSoundSys()->SetSampleLoop( m_hSample, false );
 	}
@@ -916,6 +952,15 @@ LTRESULT CSoundInstance::EndLoop( )
 	return LT_OK;
 }
 
+
+LTRESULT CSoundInstance::FadeOut( float fFadeOutTime )
+{
+	m_dwFadeTime = ( uint32 )( fFadeOutTime * 1000.0f + 0.5f );
+	m_fFadeVolume = 1.0f;
+	m_dwSoundInstanceFlags |= SOUNDINSTANCEFLAG_FADE;
+
+	return LT_OK;
+}
 
 LTRESULT CSoundInstance::Unload( )
 {

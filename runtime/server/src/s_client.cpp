@@ -49,7 +49,7 @@ define_holder(ILTServer, ilt_server);
 
 //IServerShell game server shell object.
 #include "iservershell.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IServerShell *i_server_shell;
 define_holder(IServerShell, i_server_shell);
 
@@ -166,7 +166,7 @@ bool Client::Init( CBaseConn *pBaseConn, bool bIsLocal )
 
 	// LT1 never handed out client id 0, and its game code uses 0 to mean 'not a player',
 	// so id 0 checks like if(m_dwClientID) treat the local player as nobody.
-	// LT1ClientIDFromOne starts the search at 1 for the LT1 games only. Jupiter games keep 0
+	// LT1ClientIDFromOne starts the search at 1 for the games that need it. Jupiter games keep 0
 	uint16 testID;
 	for (testID = g_bLT1ClientIDFromOne ? 1 : 0; testID < 30000; testID++)
 	{
@@ -1025,7 +1025,9 @@ void sm_SendSoundTracks(UpdateInfo *pInfo, CPacket_Write &cPacket)
 			continue;
 
 		// Check if the sound is done...
-		if ((pSoundTrack->IsTrackTime() && pSoundTrack->GetTimeLeft() <= 0.0f))
+		// KillSoundFade zeroes the time of a sound that is still to be told to fade
+		if ((pSoundTrack->IsTrackTime() && pSoundTrack->GetTimeLeft() <= 0.0f) &&
+			!(pObjInfo->m_ChangeFlags & CF_SOUNDFADE))
 			continue;
  
 		// [RP] 1/11/02 - This range check introduces a bug where upon leaving the range
@@ -1599,6 +1601,12 @@ void sm_UpdateClientInWorld(Client *pClient)
 
 	// Build the new SentInfo list.
 	pCurList->m_nObjectIDs = 0;
+
+	// LT2AutoDeactivate: wake what this client can see, then put to sleep what is still marked
+	{
+		extern void sm_LT25ClientActivate(Client *pClient);
+		sm_LT25ClientActivate(pClient);
+	}
 
 #ifdef USE_LOCAL_STUFF
 	if (!(pClient->m_ClientFlags & CFLAG_LOCAL))

@@ -118,10 +118,9 @@ ILTStream* IServerFileMgr::OpenFile2(const char *pFilename, int bAddUsedFile, sh
     }
 
 
-    // Now try all the file trees, with the name formatted as OpenFile3 and the client do. A
-    // directory tree on Linux opens with fopen, which reads "Worlds\X.dat" as one name, so a
-    // folder mod could not replace a file the server opens. The used file table keeps the
-    // caller's spelling.
+    // Now try all the file trees..
+    // The name is formatted first, as OpenFile3 does, because a folder on Linux and macOS needs '/' separators.
+    // The used file table keeps the caller's spelling.
     char formattedFilename[256];
     CHelpers::FormatFilename(pFilename, formattedFilename, sizeof(formattedFilename));
 

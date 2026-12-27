@@ -1,5 +1,7 @@
 #include "bdefs.h"
 
+#include <map>
+
 #include "ltobjectcreate.h"
 
 #include "objectmgr.h"
@@ -26,7 +28,7 @@ define_holder_to_instance(ILTModel, ilt_model_server, Server);
 
 
 #include "ilttransform.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static ILTTransform *ilt_transform;
 define_holder(ILTTransform, ilt_transform);
 
@@ -138,6 +140,9 @@ LTObject::~LTObject()
     RemoveFromWorldTree();
 }
 
+// LT2_5SetPosRadius: SetPos rebuilds the bounding radius from the dims, as Die Hard's and AVP2's do
+int32 g_bLT2_5SetPosRadius = 0;
+
 void LTObject::Init(ObjectMgr *pMgr, ObjectCreateStruct *pStruct)
 {
 	//sanity checks
@@ -227,7 +232,9 @@ void LTObject::SetupTransform(LTMatrix &mat) {
 
 bool LTObject::InsertSpecial(WorldTree *pTree) {
     // Objects which are camera-relative don't get inserted into the world tree
-    if ((m_Flags & FLAG_REALLYCLOSE) != 0) {
+    // LT2_5VisOff: neither do objects with the "visoff" flag
+    const bool bVisOff = g_bLT2_5VisOff && (m_Flags2 & FLAG2_LT2_5VISOFF) != 0;
+    if ((m_Flags & FLAG_REALLYCLOSE) != 0 || bVisOff) {
         // Insert them into the constant visibility list
         pTree->InsertAlwaysVisObject(this);
         return LTTRUE;
@@ -633,6 +640,9 @@ bool ModelInstance::GetNodeTransform( uint32 iNode, LTMatrix &mat , bool bInWorl
 }
 
 
+// LT2_5SocketMatrix: a socket's world transform as Die Hard's server builds it
+int32 g_bLT2_5SocketMatrix = 0;
+
 bool ModelInstance::GetSocketTransform( uint32 iSock, LTransform &tf, bool bInWorldSpace )
 {
 	if( iSock >= GetModelDB()->NumSockets() )
@@ -645,7 +655,29 @@ bool ModelInstance::GetSocketTransform( uint32 iSock, LTransform &tf, bool bInWo
 	// GetSocket transform
 	ModelSocket *pSocket = GetModelDB()->GetSocket(iSock);
 	LTransform tfNode;
-	
+
+	// Die Hard stays in matrices: the node's world matrix times the socket's, then one conversion to a quaternion.
+	// The basis is normalized only for a scaled object, and the socket position is not scaled
+	if (g_bLT2_5SocketMatrix && bInWorldSpace)
+	{
+		LTMatrix mNode, mSock, mOut;
+		if (pSocket->m_iNode > GetModelDB()->NumNodes() || !GetCachedTransform(pSocket->m_iNode, mNode))
+			return false;
+		quat_ConvertToMatrix((float*)&pSocket->m_Rot.m_Quat, mSock.m);
+		mSock.SetTranslation(pSocket->m_Pos);
+		MatMulLT2_5(&mOut, &mNode, &mSock);
+		if (m_Scale.x != 1.0f || m_Scale.y != 1.0f || m_Scale.z != 1.0f)
+		{
+			LTVector r0, r1, r2;
+			mOut.GetBasisVectors(&r0, &r1, &r2);
+			mOut.SetBasisVectors2(&r0.Normalize(), &r1.Normalize(), &r2.Normalize());
+		}
+		Mat_GetTranslation(mOut, tf.m_Pos);
+		MatrixToRotation(&mOut, &tf.m_Rot);
+		tf.m_Scale = pSocket->m_Scale;
+		return true;
+	}
+
 	// Get socket's node transform (checking that the node is valid)
 	if(!GetNodeTransform( pSocket->m_iNode, tfNode, bInWorldSpace ))
 		return false ;
@@ -1234,8 +1266,30 @@ bool ModelInstance::UpdateCachedTransformsWithPath()
 	// animations to update.
 	for (pCur=m_AnimTrackers; pCur; pCur=(LTAnimTracker*)pCur->m_Link.m_pNext)
 	{
-		ASSERT( tMaker.m_nAnims <= MAX_GVP_ANIMS );
-			
+		// AddTracker allows more trackers than m_Anims holds, and one too many would write past the array.
+		// The model and its trackers are named once.
+		if (tMaker.m_nAnims >= MAX_GVP_ANIMS)
+		{
+			static std::map<const ModelInstance*, bool> s_Reported;
+			if (!s_Reported[this])
+			{
+				s_Reported[this] = true;
+				char szIDs[256] = "";
+				size_t nLen = 0;
+				int nCount = 0;
+				for (LTAnimTracker *pT = m_AnimTrackers; pT; pT = (LTAnimTracker*)pT->m_Link.m_pNext, ++nCount)
+					if (nLen < sizeof(szIDs) - 16)
+					{
+						LTSNPrintF(szIDs + nLen, sizeof(szIDs) - nLen, " %u", (unsigned)pT->m_ID);
+						nLen = strlen(szIDs);
+					}
+				dsi_ConsolePrint("ModelInstance: %s has %d animation trackers, more than the %d a transform can blend; "
+					"its transforms are not updated (IDs:%s)", GetModelDB() ? GetModelDB()->GetFilename() : "?",
+					nCount, MAX_GVP_ANIMS, szIDs);
+			}
+			return false;
+		}
+
 		tMaker.m_Anims[ tMaker.m_nAnims ] = pCur->m_TimeRef;
 		tMaker.m_nAnims++;
 	}
@@ -1250,7 +1304,14 @@ bool ModelInstance::UpdateCachedTransformsWithPath()
 	// evaluate the hierarchy with paths.
 	if (!tMaker.SetupTransformsWithPath()) 
 	{
-		dsi_ConsolePrint("ModelInstance::UpdateCachedTransforms failed for %s. Possible missing weightset(s)", GetModelDB()->GetFilename());
+		// A tracker added on the client has no weight set until the server's animation info reaches it,
+		// so only an assigned weight set that is out of range is reported
+		bool bUnassigned = false;
+		for (LTAnimTracker *pT = m_AnimTrackers ? m_AnimTrackers->GetNext() : LTNULL; pT; pT = pT->GetNext())
+			if (pT->m_TimeRef.m_iWeightSet == INVALID_MODEL_WEIGHTSET)
+				bUnassigned = true;
+		if (!bUnassigned)
+			dsi_ConsolePrint("ModelInstance::UpdateCachedTransforms failed for %s. Possible missing weightset(s)", GetModelDB()->GetFilename());
 		return false; 
 	}
 	

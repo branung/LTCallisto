@@ -8,6 +8,9 @@
 #include <SDL.h>
 #include "smackervideomgrimpl.h"
 #include "smacker.h"
+#ifdef ENABLE_BINK_FFMPEG
+#include "binkffmpegvideoinst.h"
+#endif
 
 
 // A quad in screen space, as DShowVideoInst draws
@@ -41,10 +44,61 @@ static bool IsSmackerFile(const char *pFilename)
 }
 
 extern int32 g_CV_VideoDebug;
+extern const char *g_CV_GameDataDir;
+
+// A movie named relative to the game folder can be loose in the data folder instead
+static const char *FindMovie(const char *pFilename, char *pBuf, size_t nBuf)
+{
+	if (GetFileAttributesA(pFilename) != INVALID_FILE_ATTRIBUTES)
+		return pFilename;
+	if (!g_CV_GameDataDir || !g_CV_GameDataDir[0] || pFilename[0] == '\\' || pFilename[0] == '/' ||
+		(pFilename[0] && pFilename[1] == ':'))
+		return pFilename;
+	LTSNPrintF(pBuf, nBuf, "%s\\%s", g_CV_GameDataDir, pFilename);
+	return GetFileAttributesA(pBuf) != INVALID_FILE_ATTRIBUTES ? pBuf : pFilename;
+}
+
+#ifdef ENABLE_BINK_FFMPEG
+static bool IsBinkFile(const char *pFilename)
+{
+	size_t n = strlen(pFilename);
+	return n >= 4 && stricmp(pFilename + n - 4, ".bik") == 0;
+}
+#endif
 
 LTRESULT SmackerVideoMgr::CreateScreenVideo(const char *pFilename, uint32 flags, VideoInst* &pVideo)
 {
 	pVideo = NULL;
+
+	char szInData[_MAX_PATH];
+	pFilename = FindMovie(pFilename, szInData, sizeof(szInData));
+
+#ifdef ENABLE_BINK_FFMPEG
+	// Bink 1, the LithTech 2 games' movies
+	if (IsBinkFile(pFilename))
+	{
+		if (g_CV_VideoDebug)
+			dsi_ConsolePrint("Bink: asked for %s (flags %u)", pFilename, flags);
+
+		BinkFFmpegVideoInst *pBink;
+		LT_MEM_TRACK_ALLOC(pBink = new BinkFFmpegVideoInst(this), LT_MEM_TYPE_MISC);
+		if (!pBink)
+		{
+			RETURN_ERROR(1, SmackerVideoMgr::CreateScreenVideo, LT_OUTOFMEMORY);
+		}
+
+		LTRESULT dBinkResult = pBink->InitVideo(pFilename, flags);
+		if (dBinkResult != LT_OK)
+		{
+			pBink->Release();
+			return dBinkResult;
+		}
+
+		m_Videos.AddTail(pBink, &pBink->m_Link);
+		pVideo = pBink;
+		return LT_OK;
+	}
+#endif
 	if (g_CV_VideoDebug)
 		dsi_ConsolePrint("Smacker: asked for %s (flags %u), %s", pFilename, flags,
 						 IsSmackerFile(pFilename) ? "ours" : "to DirectShow");

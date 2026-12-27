@@ -56,6 +56,13 @@ public:
 	//gets the sample of light at the position of the object
 	const LTVector&		GetLightSample(uint32 nIndex) const;
 
+	//LT2_5ModelLightSlots: keep lights in the order they arrive, drop any light past the cap instead of folding it
+	//into the ambient, and rank none. A directional light (the sun) doesn't count toward nGatherMax.
+	void				SetArrivalOrder(bool bOn, uint32 nGatherMax);
+
+	//keeps at most the first nMax lights (the device's slots)
+	void				LimitLights(uint32 nMax);
+
 	//this will multiply all the lights by the specified color
 	void				MultiplyLightColors(const LTVector& vColorScale);
 
@@ -88,6 +95,11 @@ private:
 
 	//the number of lights we have in the list
 	uint16			m_nNumLights;
+
+	//LT2_5ModelLightSlots: arrival order, and how many lights other than directional ones are kept
+	bool			m_bArrival;
+	uint32			m_nGatherMax;
+	uint32			m_nGathered;
 
 	//the maximum number of lights that can be added
 	uint16			m_nMaxLights;

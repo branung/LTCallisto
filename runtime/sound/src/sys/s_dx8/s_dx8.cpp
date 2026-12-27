@@ -306,7 +306,7 @@ BOOL WaveFile::Open (LPSTR pszFilename, uint32 nFilePos)
 	{
 		// Init some member data from data chunk
 		m_nDataSize = m_mmckiData.cksize;
-		m_nDuration = (m_nDataSize * 1000) / m_nAvgDataRate;
+		m_nDuration = (UINT)(((uint64)m_nDataSize * 1000) / m_nAvgDataRate);
 	}
 
 	if( m_mmr != MMSYSERR_NOERROR )
@@ -627,7 +627,8 @@ UINT WaveFile::ReadCompressed( BYTE* pbDest, UINT cbSize, BYTE* pCompressedBuffe
 			uiDecompressedBytesOutput = uiDecompressedSize;
 
 			// Successful copy, keep running total of number of data bytes read
-			m_nBytesCopied += m_nRemainderBytes;
+			// The whole block counts, not only what is left over for the next read
+			m_nBytesCopied += uiBytesDecompressed;
 			m_nMaxBytesCopied = Max( m_nMaxBytesCopied, m_nBytesCopied );
 
 		}
@@ -690,6 +691,9 @@ UINT WaveFile::SeekFromStartCompressed( uint32 nBytes )
 
 	// Reset some data updated by actually reading the file.
 	m_nRemainderBytes = 0;
+
+	// The decoded size of what was skipped isn't known, so count from here
+	m_nMaxBytesCopied = 0;
 
     // Use direct buffer access for reads to maximize performance
     if (m_mmr = mmioGetInfo (m_hmmio, &mmioinfo, 0))
@@ -1391,7 +1395,20 @@ void CSample::Restore( )
 
 	m_pDSBuffer->Restore( );
 
-	Fill( );
+	if( m_pSoundData != NULL )
+	{
+		Fill( );
+		return;
+	}
+
+	// A stream has no data here to fill its buffer from, so play silence until it writes some
+	void* pBytes = NULL;
+	DWORD dwNumBytes = 0;
+	if( m_pDSBuffer->Lock( 0, 0, &pBytes, &dwNumBytes, NULL, NULL, DSBLOCK_ENTIREBUFFER ) == DS_OK )
+	{
+		FillMemory( pBytes, dwNumBytes, ( BYTE )( m_waveFormat.wBitsPerSample == 8 ? 128 : 0 ));
+		m_pDSBuffer->Unlock( pBytes, dwNumBytes, NULL, 0 );
+	}
 }
 
 bool CSample::Fill( )
@@ -1439,7 +1456,7 @@ bool CSample::IsPlaying( )
 
 	DWORD dwStatus;
 	HRESULT hResult;
-	if( hResult = m_pDSBuffer->GetStatus( &dwStatus ) != DS_OK )
+	if( ( hResult = m_pDSBuffer->GetStatus( &dwStatus ) ) != DS_OK )
 		return false;
 
 	if( ( dwStatus & DSBSTATUS_PLAYING ) == DSBSTATUS_PLAYING )
@@ -1478,7 +1495,7 @@ BOOL CSample::GetCurrentPosition( DWORD* pdwPlayPos, DWORD* pdwWritePos )
 		return FALSE;
 
 	HRESULT hResult;
-	if( hResult = m_pDSBuffer->GetCurrentPosition( pdwPlayPos, pdwWritePos ) != DS_OK )
+	if( ( hResult = m_pDSBuffer->GetCurrentPosition( pdwPlayPos, pdwWritePos ) ) != DS_OK )
 		return FALSE;
 
 	return TRUE;
@@ -1490,7 +1507,7 @@ BOOL CSample::SetCurrentPosition( DWORD dwStartOffset )
 		return FALSE;
 
 	HRESULT hResult;
-	if( hResult = m_pDSBuffer->SetCurrentPosition( dwStartOffset ) != DS_OK )
+	if( ( hResult = m_pDSBuffer->SetCurrentPosition( dwStartOffset ) ) != DS_OK )
 		return FALSE;
 
 	// Set the last play pos to zero, because doing this on a playing sound
@@ -1506,13 +1523,13 @@ BOOL CSample::Play( )
 		return FALSE;
 
 	HRESULT hResult;
-	if( hResult = m_pDSBuffer->Play( 0, 0, m_dwPlayFlags ) != DS_OK )
+	if( ( hResult = m_pDSBuffer->Play( 0, 0, m_dwPlayFlags ) ) != DS_OK )
 	{
 		if( hResult == DSERR_BUFFERLOST )
 		{
 			Restore( );
 
-			if( hResult = m_pDSBuffer->Play( 0, 0, m_dwPlayFlags ) != DS_OK )
+			if( ( hResult = m_pDSBuffer->Play( 0, 0, m_dwPlayFlags ) ) != DS_OK )
 				return FALSE;
 
 			return TRUE;
@@ -1530,7 +1547,7 @@ BOOL CSample::Stop( bool bReset )
 
 	HRESULT hResult;
 
-	if( hResult = m_pDSBuffer->Stop( ) != DS_OK )
+	if( ( hResult = m_pDSBuffer->Stop( ) ) != DS_OK )
 	{
 		return FALSE;
 	}
@@ -1538,7 +1555,7 @@ BOOL CSample::Stop( bool bReset )
 	if( bReset )
 	{
 		m_nLastPlayPos = 0;
-		if( hResult = m_pDSBuffer->SetCurrentPosition( 0 ) != DS_OK )
+		if( ( hResult = m_pDSBuffer->SetCurrentPosition( 0 ) ) != DS_OK )
 			return FALSE;
 	}
 
@@ -1552,15 +1569,15 @@ BOOL CSample::Lock( DWORD dwStartOffset, DWORD dwLockAmount, void** ppChunk1, DW
 		return FALSE;
 
 	HRESULT hResult;
-	if( hResult = m_pDSBuffer->Lock( dwStartOffset, dwLockAmount, ppChunk1, pdwChunkSize1, ppChunk2,
-		pdwChunkSize2, dwFlags ) != DS_OK )
+	if( ( hResult = m_pDSBuffer->Lock( dwStartOffset, dwLockAmount, ppChunk1, pdwChunkSize1, ppChunk2,
+		pdwChunkSize2, dwFlags ) ) != DS_OK )
 	{
 		if( hResult == DSERR_BUFFERLOST )
 		{
 			Restore( );
 
-			if( hResult = m_pDSBuffer->Lock( dwStartOffset, dwLockAmount, ppChunk1, pdwChunkSize1, ppChunk2,
-				pdwChunkSize2, dwFlags ) != DS_OK )
+			if( ( hResult = m_pDSBuffer->Lock( dwStartOffset, dwLockAmount, ppChunk1, pdwChunkSize1, ppChunk2,
+				pdwChunkSize2, dwFlags ) ) != DS_OK )
 			{
 				char* pcDSError = ConvertDSErrorToString( hResult );
 				return FALSE;
@@ -1844,7 +1861,9 @@ void CStream::HandleUpdate( CDx8SoundSys* pSoundSys )
 	if( IsLooping( ))
 	{
 		// Loop based on the filesize.
-		m_uiTotalPlayed %= nWaveFileSize;
+		// It's 0 after a seek to the end of an MP3
+		if( nWaveFileSize != 0 )
+			m_uiTotalPlayed %= nWaveFileSize;
 	}
 	else
 	{
@@ -1969,7 +1988,8 @@ BOOL CStream::SetCurrentPosition( DWORD dwStartOffset )
 
 	m_uiNextWriteOffset = 0;
 	m_uiLastPlayPos = 0;
-	m_uiTotalPlayed = dwStartOffset;
+	// Decoded bytes, as GetMaxBytesCopied counts, because an MP3's offset is in compressed bytes
+	m_uiTotalPlayed = m_pWaveFile->GetNumBytesCopied( );
 
 	if( !FillBuffer( g_pSoundSys ))
 		return FALSE;

@@ -4,20 +4,9 @@ project(Test_Commands)
 # engine's own tokenizer (runtime/shared/src/conparse.cpp), with stub/ standing in for the
 # engine under both. The originals are compiled from copies in the build tree, because a quoted
 # include looks beside the including file first, where the real headers stub/ replaces sit.
-#
-# NOLF1's copy gets two mechanical edits: the stub's header case, and const on the pointers it
-# takes from the SDK's const ConParse::m_Args. The logic is untouched.
-set(nolf1_dir ${CMAKE_CURRENT_SOURCE_DIR}/../../NOLF/ObjectDLL)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-	${nolf1_dir}/CommandMgr.cpp
-	${nolf1_dir}/CommandMgr.h)
-file(READ ${nolf1_dir}/CommandMgr.cpp nolf1_cpp)
-string(REPLACE "#include \"stdafx.h\"" "#include \"Stdafx.h\"" nolf1_cpp "${nolf1_cpp}")
-string(REGEX REPLACE "([\t ])char\\* (p(ObjectNames|Msg|Cmd1|Cmd2|Id)[\t ]*=)" "\\1const char* \\2" nolf1_cpp "${nolf1_cpp}")
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/nolf1/CommandMgr.cpp "${nolf1_cpp}")
-file(READ ${nolf1_dir}/CommandMgr.h nolf1_h)
-string(REGEX REPLACE "\tchar\\*\t(p(Cmd|Id);)" "\tconst char*\t\\1" nolf1_h "${nolf1_h}")
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/nolf1/CommandMgr.h "${nolf1_h}")
+set(nolf1_dir ../../games/NOLF/ObjectDLL)
+configure_file(${nolf1_dir}/CommandMgr.cpp ${CMAKE_CURRENT_BINARY_DIR}/nolf1/CommandMgr.cpp COPYONLY)
+configure_file(${nolf1_dir}/CommandMgr.h ${CMAKE_CURRENT_BINARY_DIR}/nolf1/CommandMgr.h COPYONLY)
 configure_file(../../runtime/shared/src/conparse.cpp ${CMAKE_CURRENT_BINARY_DIR}/engine/conparse.cpp COPYONLY)
 configure_file(../../runtime/shared/src/conparse.h ${CMAKE_CURRENT_BINARY_DIR}/engine/conparse.h COPYONLY)
 

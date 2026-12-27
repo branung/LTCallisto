@@ -12,6 +12,11 @@
 // ---
 #include "iltsound.h"
 
+// There is no 64-bit EAX library, so the 64-bit driver has no EAX 2.0 filters
+#ifndef _M_IX86
+#undef USE_EAX20_HARDWARE_FILTERS
+#endif
+
 #include "winsync.h"
 
 enum DS3DAlgo

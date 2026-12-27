@@ -26,8 +26,8 @@ HEADER = OUT = USER = None
 def select(game):
     global HEADER, OUT, USER
     folder, inc, user = GAMES[game]
-    HEADER = os.path.join(ROOT, folder, 'Shared', 'ClientRes.h')
-    OUT = os.path.join(ROOT, folder, 'Shared', inc)
+    HEADER = os.path.join(ROOT, 'games', folder, 'Shared', 'ClientRes.h')
+    OUT = os.path.join(ROOT, 'games', folder, 'Shared', inc)
     USER = user
 
 

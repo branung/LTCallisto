@@ -14,7 +14,7 @@
 #include "compress.h"
 #endif
 
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 
 class ILTMath;

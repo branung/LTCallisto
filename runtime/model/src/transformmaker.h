@@ -20,6 +20,7 @@ class ModelAnim;
 class TransformMaker
 {
 	friend class ModelInstance ;
+	friend class Model ;		// NormalRef's reference pose, at load
 private:
 //public:
 					TransformMaker()

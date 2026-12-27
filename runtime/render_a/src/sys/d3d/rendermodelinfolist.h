@@ -9,6 +9,8 @@ class ModelInstance;
 #	include "devicelightlist.h"
 #endif
 
+#include "lt2modellightrender.h"
+
 class CRenderModelInfoList
 {
 public:
@@ -31,6 +33,9 @@ public:
 	//accesses the model hook data for the specified model
 	ModelHookData&			GetModelHookData(uint32 nIndex);	
 
+	//accesses LT2's lighting record for the specified model (LT2ModelLights)
+	SLT2ModelLighting&		GetLT2Lighting(uint32 nIndex);
+
 	//clears the list of all the information it has stored
 	void					Clear();
 
@@ -45,6 +50,7 @@ private:
 		ModelInstance*		m_pInstance;
 		ModelHookData		m_ModelHookData;
 		CDeviceLightList	m_LightList;
+		SLT2ModelLighting	m_LT2Lighting;
 	};
 
 	//prevent instantiation, only the singleton should exist

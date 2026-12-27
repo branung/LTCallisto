@@ -1,0 +1,27 @@
+// ----------------------------------------------------------------------- //
+//
+// MODULE  : CClientSFX.cpp
+//
+// PURPOSE : CClientSFX - Base class for client-side sfx objects - Implementation
+//
+// CREATED : 10/21/97
+//
+// ----------------------------------------------------------------------- //
+
+#include "Stdafx.h"
+#include "ClientSFX.h"
+
+BEGIN_CLASS(CClientSFX)
+END_CLASS_DEFAULT_FLAGS(CClientSFX, LT2BaseClass, NULL, NULL, CF_HIDDEN)
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CClientSFX::CClientSFX
+//
+//	PURPOSE:	Initialize id data member
+//
+// ----------------------------------------------------------------------- //
+
+CClientSFX::CClientSFX(uint8 nType) : LT2BaseClass(nType)
+{
+}

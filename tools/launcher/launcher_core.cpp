@@ -44,8 +44,12 @@ GameProfile ShogoProfile(const std::string &sExeDir)
 
 std::vector<GameProfile> CombinedProfiles(const std::string &sExeDir)
 {
-    const std::vector<GameProfile> all = { ShogoProfile(sExeDir), Blood2Profile(sExeDir), NOLF2Profile(sExeDir) };
-    const std::string sGames = JoinPath(sExeDir, kGamesFolder);
+    return CombinedProfiles(sExeDir, JoinPath(sExeDir, kGamesFolder));
+}
+
+std::vector<GameProfile> CombinedProfiles(const std::string &sExeDir, const std::string &sGames)
+{
+    const std::vector<GameProfile> all = { ShogoProfile(sExeDir), Blood2Profile(sExeDir), DieHardProfile(sExeDir), NOLF2Profile(sExeDir) };
     std::vector<GameProfile> out;
     for (GameProfile game : all)
     {
@@ -96,6 +100,27 @@ GameProfile NOLF2Profile(const std::string &sExeDir)
     game.m_Spec.m_EngineRez = { "Engine.REZ", "GAME.REZ", "GAME2.REZ", "SOUND.REZ" };
     game.m_Spec.m_OptionalRez = { "Update_v1x3.rez" }; // The 1.3 patch
     game.m_Spec.m_SeedDirs = { "Profiles" }; // CProfileMgr parses Profiles\Default.prf from the working directory to make a profile, and the game won't start without one
+    game.m_bSeedConfig = true;
+    return game;
+}
+
+// Die Hard: Nakatomi Plaza: its three archives, then the install folder for the files it keeps loose
+GameProfile DieHardProfile(const std::string &sExeDir)
+{
+    GameProfile game;
+    game.m_sCaption = game.m_sTitle = "Die Hard: Nakatomi Plaza";
+    game.m_sName = "Die Hard";
+    game.m_sLaunch = "Launch Die Hard";
+    game.m_sKey = "DieHard";
+    game.m_sSplashRez = "Nakatomi.rez";
+    game.m_sSplashPath = "INTERFACE\\MENU\\TEXTURES\\LOADINGSCREEN\\LOADINGSCREEN_BASE.PCX"; // The loading screen
+    game.m_Spec.m_sEngineDir = game.m_Spec.m_sGameDir = sExeDir;
+    // The plain background just below the loading screen's "LOADING" covers the word
+    game.m_SplashOverlays = { { "", game.m_sSplashPath, 345, 462, 82, 15, 345, 447 } };
+    game.m_Spec.m_Rez = { "Nakatomi.rez", "Nakatomi2.rez", "Nakatomi3.rez" };
+    game.m_Spec.m_OptionalRez = { "." };
+    // Without its installer's autoexec.cfg every setting reads 0 and nothing is bound
+    game.m_bSeedConfig = true;
     return game;
 }
 
@@ -138,6 +163,69 @@ bool HasAddOn(const GameProfile &game)
     const char *pShell = "libCShell.so";
 #endif
     return !game.m_AddOn.m_sDir.empty() && FileExists(JoinPath(AddOnDir(game), pShell));
+}
+
+namespace {
+
+// One game's folder, or an add-on's inside it
+bool PrepareStateFolder(const std::filesystem::path &modules, const std::filesystem::path &state, std::string &sError)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::create_directories(state, ec);
+    if (!fs::is_directory(state, ec))
+    {
+        sError = "Could not make " + state.string();
+        return false;
+    }
+
+    // Links whose module the app no longer has, or that name where the app used to be
+    for (const fs::directory_entry &own : fs::directory_iterator(state, ec))
+        if (own.is_symlink(ec) && !fs::exists(own.path(), ec)) fs::remove(own.path(), ec);
+
+    for (const fs::directory_entry &item : fs::directory_iterator(modules, ec))
+    {
+        const fs::path name = item.path().filename();
+        const fs::path dest = state / name;
+        if (item.is_directory(ec) && name == kCustomFolder)
+        {
+            fs::create_directories(dest, ec);
+            continue;
+        }
+        // An add-on runs from its own folder and saves there, so it gets a real one too
+        if (item.is_directory(ec) && fs::exists(item.path() / "libCShell.so", ec))
+        {
+            if (fs::is_symlink(fs::symlink_status(dest, ec))) fs::remove(dest, ec);
+            if (!PrepareStateFolder(item.path(), dest, sError)) return false;
+            continue;
+        }
+        const std::string ext = name.extension().string();
+        if (item.is_regular_file(ec) && (ext == ".cfg" || ext == ".ini"))
+        {
+            // A default, copied once, because the player's own copy is the one the game reads and saves
+            if (!fs::exists(fs::symlink_status(dest, ec))) fs::copy_file(item.path(), dest, ec);
+            continue;
+        }
+        const fs::file_status st = fs::symlink_status(dest, ec);
+        if (fs::is_symlink(st)) fs::remove(dest, ec);
+        else if (fs::exists(st)) continue; // A file the player put there is kept
+        fs::create_symlink(item.path(), dest, ec);
+    }
+    return true;
+}
+
+} // namespace
+
+bool PrepareStateFolders(const std::string &sModulesRoot, const std::string &sStateRoot, std::string &sError)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    for (const fs::directory_entry &game : fs::directory_iterator(sModulesRoot, ec))
+    {
+        if (!game.is_directory(ec)) continue;
+        if (!PrepareStateFolder(game.path(), fs::path(sStateRoot) / game.path().filename(), sError)) return false;
+    }
+    return true;
 }
 
 std::string ReadTextFile(const std::string &sPath)

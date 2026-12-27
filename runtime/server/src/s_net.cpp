@@ -64,7 +64,7 @@ define_holder(IWorldServerBSP, world_bsp_server);
 
 //IServerShell game server shell object.
 #include "iservershell.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IServerShell *i_server_shell;
 define_holder(IServerShell, i_server_shell);
 
@@ -419,7 +419,16 @@ void WriteAnimInfo(ModelInstance *pInst, CPacket_Write &cPacket)
 		// set this true for the first tracker
 		cPacket.Writebool(true);
 
-		if(g_CV_ModelOnlyUpdateDirtyTrackers)
+		// Die Hard's writer leaves out a tracker whose send word has bit 2 and stores 2 over bit 4 when it sends one.
+		// The left-out entry is written clean, which the client skips under LT2AnimInfoByOrder
+		if (g_bLT2_5TrackerSend)
+		{
+			const bool bSend = (pTracker->m_nLT2_5Send & 2) == 0;
+			if (bSend && (pTracker->m_nLT2_5Send & 4))
+				pTracker->m_nLT2_5Send = 2;
+			cPacket.Writebool(bSend);
+		}
+		else if(g_CV_ModelOnlyUpdateDirtyTrackers)
 		{
 			//If this is the main tracker, then send the info
 			if(pTracker == pInst->m_AnimTrackers)
@@ -499,6 +508,19 @@ void WriteAnimInfo(ModelInstance *pInst, CPacket_Write &cPacket)
 				animLengthType = 1;
 			}
         }
+
+		// Die Hard sends time * 0xffff / length and the client takes back length * share / 0xffff, both in uint32.
+		// Sent here as that value in whole milliseconds, 32 bits
+		{
+			if (g_bLT2_5AnimShare)
+			{
+				const uint32 nLen = pAnim ? pAnim->GetAnimTime() : 0;
+				const uint32 nShare = nLen ? (uint32)(pTracker->m_TimeRef.m_Cur.m_Time * 0xffffu / nLen) & 0xffffu : 0;
+				animTime = ((nLen ? nLen : 1) * nShare) / 0xffffu;
+				animLength = MODELINFO_ANIMTIME_SIZE3;
+				animLengthType = 3;
+			}
+		}
 
 		cPacket.WriteBits(animLengthType, 2);
 		cPacket.WriteBits(animTime, animLength);
@@ -688,7 +710,7 @@ bool FillPacketFromInfo(Client *pClient, LTObject *pObj, ObjInfo *pInfo, CPacket
     if (changeFlags & CF_FLAGS)
     {
 		cPacket.Writeuint32(pObj->m_Flags & ClientFlagMask());	// 32 bits (see clientflagmask.h)
-		cPacket.Writeuint16((uint16)pObj->m_Flags2);
+		cPacket.Writeuint32(pObj->m_Flags2);	// 32 bits, because the port's own FLAG2 bits sit above 15
 		cPacket.Writeuint32(pObj->m_UserFlags);
     }
 
@@ -1075,6 +1097,10 @@ void FillInPlaysoundMessage(CServerEvent *pEvent, Client *pClient, CPacket_Write
 		CLTMessage_Write_Server::WriteCompPos(cPacket, pPlaySoundInfo->m_vPosition);
     }
 
+    // LT 2.5's sound class
+    if (wFlags & PLAYSOUND_CTRL_TYPE)
+		cPacket.Writeuint8(pPlaySoundInfo->m_nSoundVolumeClass);
+
 	cPacket.Writeuint32(pPlaySoundInfo->m_UserData);
 }
 
@@ -1199,6 +1225,9 @@ void FillSoundTrackPacketFromInfo_Internal(CSoundTrack *pSoundTrack, ObjInfo *pI
             }
         }
 
+        if (wFlags & PLAYSOUND_CTRL_TYPE)
+			cPacket.Writeuint8(pSoundTrack->m_nSoundVolumeClass);
+
         // Send the user data
 		cPacket.Writeuint32(pSoundTrack->m_UserData);
     }
@@ -1208,6 +1237,10 @@ void FillSoundTrackPacketFromInfo_Internal(CSoundTrack *pSoundTrack, ObjInfo *pI
 	{
 		CLTMessage_Write_Server::WriteCompPos(cPacket, pSoundTrack->m_vPosition);
     }
+
+    // KillSoundFade's time, in tenths of a second as LT 2.5 sends it
+    if (pInfo->m_ChangeFlags & CF_SOUNDFADE)
+		cPacket.Writeuint8((uint8)LTCLAMP(pSoundTrack->m_fFadeTime * 10.0f, 0.0f, 255.0f));
 }
 
 void FillSoundTrackPacketFromInfo(CSoundTrack *pSoundTrack, ObjInfo *pInfo, Client *pClient, CPacket_Write &cPacket)

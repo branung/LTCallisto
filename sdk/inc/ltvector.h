@@ -214,7 +214,13 @@ struct TVector3 {
     }
     T DistSqr(const TVector3& b) const
     {
+#ifdef LTVECTOR_DISTSQR_ZXY
+        // Defined by a game whose own DistSqr sums z first, because float rounding makes the order matter
+        const T dx = x - b.x, dy = y - b.y, dz = z - b.z;
+        return (dz*dz + dx*dx) + dy*dy;
+#else
         return (*this - b).MagSqr();
+#endif
     }
     T MagApprox() const;
     void Norm(T nVal = 1);

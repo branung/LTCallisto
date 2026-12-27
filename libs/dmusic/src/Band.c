@@ -116,8 +116,15 @@ DmResult DmBand_download(DmBand* slf, DmLoader* loader) {
 			          instrument->reference.name);
 		}
 
-		rv = DmLoader_getDownloadableSound(loader, &instrument->reference, &instrument->dls);
-		if (rv != DmResult_SUCCESS || instrument->dls == NULL) {
+		// Not upstream: an instrument whose collection cannot be found is skipped, as the continue says,
+		// and does not fail the band
+		DmResult dls_rv = DmLoader_getDownloadableSound(loader, &instrument->reference, &instrument->dls);
+		if (dls_rv != DmResult_SUCCESS || instrument->dls == NULL) {
+			Dm_report(DmLogLevel_WARN,
+			          "DmBand: Instrument '%s' (channel %d) not found; band '%s' plays without it",
+			          instrument->reference.name ? instrument->reference.name : "(unnamed)",
+			          instrument->channel,
+			          slf->info.unam ? slf->info.unam : "(unnamed)");
 			continue;
 		}
 

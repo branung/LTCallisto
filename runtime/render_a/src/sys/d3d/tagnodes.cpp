@@ -26,6 +26,7 @@ define_holder(IWorldClientBSP, world_bsp_client);
 
 //IWorldSharedBSP holder
 #include "world_shared_bsp.h"
+#include "era_vars.h"
 static IWorldSharedBSP *world_bsp_shared;
 define_holder(IWorldSharedBSP, world_bsp_shared);
 
@@ -40,8 +41,9 @@ static inline bool d3d_ShouldProcessObject(LTObject *pObject)
 			g_ObjectHandlers[pObject->m_ObjectType].m_ProcessObjectFn &&
 			//this object's group isn't disabled
 			(CObjectGroupMgr::IsObjectGroupEnabled(pObject->m_nRenderGroup) || g_CV_DisableRenderObjectGroups.m_Val) &&
-			//make sure it is visible
-			(pObject->m_Flags & FLAG_VISIBLE) &&
+			//make sure it is visible, or LT2_5VisOff's "visoff", which the gather takes regardless
+			((pObject->m_Flags & FLAG_VISIBLE) ||
+			 (g_bLT2_5VisOff && (pObject->m_Flags2 & FLAG2_LT2_5VISOFF))) &&
 			//and not in the sky
 			!(pObject->m_Flags2 & FLAG2_SKYOBJECT);
 }
@@ -83,7 +85,10 @@ static void d3d_ReallyProcessObject(LTObject *pObject)
 	if (g_ObjectHandlers[pObject->m_ObjectType].m_bCheckWorldVisibility &&
 		g_have_world &&
 		g_Device.m_pRenderWorld &&
-		((pObject->m_Flags & FLAG_REALLYCLOSE) == 0))
+		((pObject->m_Flags & FLAG_REALLYCLOSE) == 0) &&
+		// An LT2_5VisOff "visoff" model is never culled
+		!(g_bLT2_5VisOff && pObject->m_ObjectType == OT_MODEL &&
+		  (pObject->m_Flags2 & FLAG2_LT2_5VISOFF)))
 	{
 		IncFrameStat(eFS_ObjectsCullTested, 1);
 

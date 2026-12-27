@@ -29,6 +29,10 @@ class VisitPVSRequest;
                                         // 2. FLAG_GOTHRUWORLD is checked for world models
                                         //    with this WorldBsp.
 
+#define WIF_TERRAIN             (1<<3)  // LT2: a terrain section, which the v66/v70 converter writes as a model named
+                                        //    "#$#<i> <model>". Collision only, one solid invisible object each, as
+                                        //    LT2 makes them. Jupiter's preprocessor never writes the bit, so native
+                                        //    worlds are unaffected.
 #define WIF_PHYSICSBSP          (1<<4)  // This is the physics BSP (only one of these).
 #define WIF_VISBSP              (1<<5)  // This is the visibility BSP (only one of these).
 
@@ -353,11 +357,13 @@ class StaticLight : public WorldTreeObj
 {
 public:
     StaticLight() : WorldTreeObj(WTObj_Light), m_eAttenuation(eAttenuation_Quartic), 
-					m_FOV(-1.0f), m_fConvertToAmbient(0.0f), m_pLightGroupColor(NULL), m_nLightGroupID(0) {}
+					m_FOV(-1.0f), m_fConvertToAmbient(0.0f), m_pLightGroupColor(NULL), m_nLightGroupID(0)
+				{ m_OuterColor.Init(0.0f, 0.0f, 0.0f); }
 
     LTVector				m_Pos;				// Position of the light
     float					m_Radius;			// Maximum radius of the light
     LTVector				m_Color;			// 0-255
+    LTVector				m_OuterColor;		// 0-255, the color at a cone light's edge, which LT2's model lighting blends to
     LTVector				m_Dir;				// Normalized direction vector for directional lights
     float					m_FOV;				// cos(fov/2)  -1 for omnidirectional lights
     LTVector				m_AttCoefs;			// Light Attenuation Co-Eff (A, B, C - in inverse quad equasion)...
@@ -433,6 +439,11 @@ public:
     //Client ONLY.
     void			SetPolyTexturePointers();
 
+private:
+
+    // Builds m_pPBlockNodes. False, with nothing kept, for a table that doesn't fit this world's nodes
+    bool            BuildPBlocks(const struct WorldV66PBlocks &pb);
+
 public:
 
 	// Get WIF_ flags.
@@ -440,6 +451,10 @@ public:
 
 	//Retreives the root node of the BSP
     const Node*     GetRootNode() const				{ return m_RootNode; }
+
+    // The tree a box move starting at vStart collides with: its PBlock's under LT2_5PBlockCollide when the world
+    // has them, otherwise the whole BSP's root
+    const Node*     GetCollideRoot(const LTVector &vStart) const;
 
     // Setup an HPOLY given a Node.  Returns INVALID_HPOLY if the Node doesn't come from
     // this world.
@@ -500,6 +515,13 @@ public:
     // Each BSP node's leaf (0xFFFF for none)
     // Jupiter's Node drops it, and PVSFindLeaf needs it
     uint16          *m_pNodeLeaf;
+
+    // An LT2 world's PBlockTable, as one node tree per grid cell over this world's own polygons.
+    // Built by Load only under LT2_5PBlockCollide, and NULL otherwise
+    Node            *m_pPBlockNodes;
+    const Node      **m_pPBlockRoots;
+    uint32          m_nPBlockDims[3];
+    LTVector        m_vPBlockSize, m_vPBlockOrigin;
 
     LTVector        m_MinBox, m_MaxBox; // Bounding box on the whole WorldBsp.
 

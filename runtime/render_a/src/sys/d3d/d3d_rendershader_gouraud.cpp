@@ -341,10 +341,10 @@ void CRenderShader_Gouraud_Texture::FlushChangeSection(CInternalSection &cSectio
 	d3d_SetTexture(cSection.m_pTexture, 0, eFS_WorldBaseTexMemory);
 
    	// Set up the alpha test state
-	if (m_nCurAlphaTest != cSection.m_nAlphaTest)
+	if (m_nCurAlphaTest != d3d_WorldAlphaTest(cSection.m_nAlphaTest))
    	{
-		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)cSection.m_nAlphaTest);
-		m_nCurAlphaTest = cSection.m_nAlphaTest;
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)d3d_WorldAlphaTest(cSection.m_nAlphaTest));
+		m_nCurAlphaTest = d3d_WorldAlphaTest(cSection.m_nAlphaTest);
    	}
 }
 
@@ -728,10 +728,10 @@ void CRenderShader_Gouraud_Detail::FlushChangeSection(CInternalSection &cSection
 	d3d_SetTexture(cSection.m_pTexture->GetLinkedTexture(eLinkedTex_Detail), 1, eFS_WorldDetailTexMemory);
 
    	// Set up the alpha test state
-	if (m_nCurAlphaTest != cSection.m_nAlphaTest)
+	if (m_nCurAlphaTest != d3d_WorldAlphaTest(cSection.m_nAlphaTest))
    	{
-		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)cSection.m_nAlphaTest);
-		m_nCurAlphaTest = cSection.m_nAlphaTest;
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)d3d_WorldAlphaTest(cSection.m_nAlphaTest));
+		m_nCurAlphaTest = d3d_WorldAlphaTest(cSection.m_nAlphaTest);
    	}
 }
 
@@ -1135,10 +1135,10 @@ void CRenderShader_Gouraud_EnvMap::FlushChangeSection(CInternalSection &cSection
 	d3d_SetTexture(cSection.m_pTexture->GetLinkedTexture(eLinkedTex_EnvMap), 1, eFS_WorldEnvMapTexMemory);
 
    	// Set up the alpha test state
-	if (m_nCurAlphaTest != cSection.m_nAlphaTest)
+	if (m_nCurAlphaTest != d3d_WorldAlphaTest(cSection.m_nAlphaTest))
    	{
-		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)cSection.m_nAlphaTest);
-		m_nCurAlphaTest = cSection.m_nAlphaTest;
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)d3d_WorldAlphaTest(cSection.m_nAlphaTest));
+		m_nCurAlphaTest = d3d_WorldAlphaTest(cSection.m_nAlphaTest);
    	}
 }
 
@@ -1566,10 +1566,10 @@ void CRenderShader_Gouraud_EnvBumpMap::FlushChangeSection(CInternalSection &cSec
 	PD3DDEVICE->SetTextureStageState( knBumpStage, D3DTSS_COLOROP, pBumpMap->IsLumBumpMap() ? D3DTOP_BUMPENVMAPLUMINANCE : D3DTOP_BUMPENVMAP);
 
    	// Set up the alpha test state
-	if (m_nCurAlphaTest != cSection.m_nAlphaTest)
+	if (m_nCurAlphaTest != d3d_WorldAlphaTest(cSection.m_nAlphaTest))
    	{
-		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)cSection.m_nAlphaTest);
-		m_nCurAlphaTest = cSection.m_nAlphaTest;
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)d3d_WorldAlphaTest(cSection.m_nAlphaTest));
+		m_nCurAlphaTest = d3d_WorldAlphaTest(cSection.m_nAlphaTest);
    	}
 }
 
@@ -1921,10 +1921,10 @@ void CRenderShader_Gouraud_DualTexture::FlushChangeSection(CInternalSection &cSe
 	d3d_SetTexture(cSection.m_pTexture1, 1, eFS_WorldBaseTexMemory);
 
    	// Set up the alpha test state
-	if (m_nCurAlphaTest != cSection.m_nAlphaTest)
+	if (m_nCurAlphaTest != d3d_WorldAlphaTest(cSection.m_nAlphaTest))
    	{
-		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)cSection.m_nAlphaTest);
-		m_nCurAlphaTest = cSection.m_nAlphaTest;
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)d3d_WorldAlphaTest(cSection.m_nAlphaTest));
+		m_nCurAlphaTest = d3d_WorldAlphaTest(cSection.m_nAlphaTest);
    	}
 
 	// Handle overriding of the blend mode
@@ -2291,10 +2291,10 @@ void CRenderShader_Gouraud_DOT3BumpMap::FlushChangeSection(CInternalSection &cSe
 
 
   	// Set up the alpha test state
-	if (m_nCurAlphaTest != cSection.m_nAlphaTest)
+	if (m_nCurAlphaTest != d3d_WorldAlphaTest(cSection.m_nAlphaTest))
   	{
-		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)cSection.m_nAlphaTest);
-		m_nCurAlphaTest = cSection.m_nAlphaTest;
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)d3d_WorldAlphaTest(cSection.m_nAlphaTest));
+		m_nCurAlphaTest = d3d_WorldAlphaTest(cSection.m_nAlphaTest);
   	}
 }
 
@@ -2782,10 +2782,10 @@ void CRenderShader_Gouraud_DOT3EnvBumpMap::FlushChangeSection(CInternalSection &
 	d3d_SetTexture(cSection.m_pTexture->GetLinkedTexture(eLinkedTex_EnvMap), knEnvMapStage, eFS_WorldEnvMapTexMemory);
 
    	// Set up the alpha test state
-	if (m_nCurAlphaTest != cSection.m_nAlphaTest)
+	if (m_nCurAlphaTest != d3d_WorldAlphaTest(cSection.m_nAlphaTest))
   	{
-		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)cSection.m_nAlphaTest);
-		m_nCurAlphaTest = cSection.m_nAlphaTest;
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)d3d_WorldAlphaTest(cSection.m_nAlphaTest));
+		m_nCurAlphaTest = d3d_WorldAlphaTest(cSection.m_nAlphaTest);
   	}
 }
 
@@ -3042,10 +3042,10 @@ void CRenderShader_Gouraud_Effect::FlushChangeSection(CInternalSection &cSection
 	d3d_SetTexture(cSection.m_pTexture, 0, eFS_WorldBaseTexMemory);
 
 	// Set up the alpha test state
-	if (m_nCurAlphaTest != cSection.m_nAlphaTest)
+	if (m_nCurAlphaTest != d3d_WorldAlphaTest(cSection.m_nAlphaTest))
 	{
-		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)cSection.m_nAlphaTest);
-		m_nCurAlphaTest = cSection.m_nAlphaTest;
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, (DWORD)d3d_WorldAlphaTest(cSection.m_nAlphaTest));
+		m_nCurAlphaTest = d3d_WorldAlphaTest(cSection.m_nAlphaTest);
 	}
 }
 

@@ -23,11 +23,10 @@ float MSynthGain(uint8 nVolume, uint8 nExpression)
     return (v * v) * (e * e);
 }
 
-// MSynth25's note velocity, squared like CC7. TinySoundFont is linear in velocity
+// MSynth25's note velocity, squared like CC7. TinySoundFont squares it too, so it goes over as it is
 float MSynthVelocity(uint8 nVelocity)
 {
-    const float v = nVelocity / 127.0f;
-    return v * v;
+    return nVelocity / 127.0f;
 }
 
 struct ChannelState

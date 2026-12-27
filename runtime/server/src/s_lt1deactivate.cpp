@@ -20,7 +20,7 @@
 #include "concommand.h"
 #include "server_consolestate.h"
 #include "dhashtable.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 #include "de_world.h"
 
 

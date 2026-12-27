@@ -36,9 +36,11 @@ foreach(f IN LISTS top)
     endif()
 endforeach()
 
-# Each game's modules, in the folders the launcher looks in (NOLF2's ClientFX is in its Game folder)
+# Each game's modules, in the folders the launcher looks in.
+# NOLF2's ClientFX is in its Game folder, and The Nightmare Levels are inside Blood II's
 file(GLOB modules RELATIVE "${OUT_DIR}"
-    "${OUT_DIR}/Games/*/*.dll" "${OUT_DIR}/Games/*/*.so" "${OUT_DIR}/Games/*/*.lto" "${OUT_DIR}/Games/*/*/*.fxd")
+    "${OUT_DIR}/Games/*/*.dll" "${OUT_DIR}/Games/*/*.so" "${OUT_DIR}/Games/*/*.lto" "${OUT_DIR}/Games/*/*/*.fxd"
+    "${OUT_DIR}/Games/Blood2/Nightmares/*.dll" "${OUT_DIR}/Games/Blood2/Nightmares/*.so" "${OUT_DIR}/Games/Blood2/Nightmares/*.lto")
 foreach(m IN LISTS modules)
     get_filename_component(dir "${m}" DIRECTORY)
     file(COPY "${OUT_DIR}/${m}" DESTINATION "${stage}/${dir}")

@@ -44,7 +44,7 @@
 //IWorld holder
 #include "world_server_bsp.h"
 #include "de_mainworld.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IWorldServerBSP *world_bsp_server;
 define_holder(IWorldServerBSP, world_bsp_server);
 
@@ -118,6 +118,10 @@ void GetPhysicsVector (LTObject *pObj, float dt, LTVector& dr)
                     (pObj->m_Flags & FLAG_GRAVITY) != 0,
                     dt);
     }
+
+    // LT 2.5 lets every non-container object change the move it is about to make
+    if (g_bLT2_5SelfAffectPhysics && !(pObj->m_Flags & FLAG_CONTAINER) && pObj->sd && pObj->sd->m_pObject)
+        pObj->sd->m_pObject->EngineMessageFn(MID_AFFECTPHYSICS, &dr, 0.0f);
 }
 
 
@@ -132,10 +136,15 @@ void PhysicsUpdateObject(LTObject *pObj)
 
     // Apply physics stuff.
     LTVector dr;
+    const LTVector vAccelKept = pObj->m_Acceleration;
     GetPhysicsVector(pObj, g_pServerMgr->m_FrameTime, dr);
 
     // Reset the acceleration.
-    pObj->m_Acceleration.Init();
+    // LT 2.5 restores it unless the step switched physics off, and clears it only before the next update
+    if (g_bLT2_5KeepAcceleration && (pObj->m_InternalFlags & IFLAG_APPLYPHYSICS))
+        pObj->m_Acceleration = vAccelKept;
+    else
+        pObj->m_Acceleration.Init();
 
     // Call MoveObject() for it automatically if tried to move at all.
     if (dr.MagSqr() > 0.0001f)
@@ -302,6 +311,9 @@ uint32 sm_GetNewObjectChangeFlags(LTObject *pObject)
 // Fully updates the object (called once per frame).
 // ----------------------------------------------------------------------- //
 
+// What GetFrameTime answers inside the object update that is running when UpdateElapsedTime raises it, and 0 otherwise
+float g_fObjectUpdateTime = 0.0f;
+
 void FullObjectUpdate(LTObject *pObj)
 {
     // Update its server object if its a model instance.
@@ -334,11 +346,23 @@ void FullObjectUpdate(LTObject *pObj)
     if (pObj->sd->m_NextUpdate > 0.0f)
     {
         pObj->sd->m_NextUpdate -= g_pServerMgr->m_FrameTime;
+        pObj->sd->m_fUpdateElapsed += g_pServerMgr->m_FrameTime;
 
         if (pObj->sd->m_NextUpdate <= 0.0f)
         {
+            // LT 2.5 clears the acceleration here, and only here
+            if (g_bLT2_5KeepAcceleration)
+                pObj->m_Acceleration.Init();
+
+            // An object on the 0.01 s cadence integrates the time since its last update when a frame is shorter than that
+            extern int32 g_bUpdateElapsedTime;
+            if (g_bUpdateElapsedTime && pObj->sd->m_fUpdateInterval <= 0.0101f)
+                g_fObjectUpdateTime = LTMIN(pObj->sd->m_fUpdateElapsed, 0.02f);
+            pObj->sd->m_fUpdateElapsed = 0.0f;
+
             // Call the update.
             pObj->sd->m_pObject->OnUpdate();
+            g_fObjectUpdateTime = 0.0f;
 
             // Don't do anything else if it was removed.
             if (!(pObj->m_InternalFlags & IFLAG_INWORLD))
@@ -523,7 +547,10 @@ LTRESULT LoadObjects(ILTStream *pStream, const char *pWorldName, bool bAllObject
                         // stored as eulers embedded in an LTRotation.  (Hey, don't blame
                         // me, I wasn't the one that started this mess...)
                         GenericProp cRotationProp(*(LTVector*)(&(*aPropData.begin())), propCode);
-                        cRotationProp.m_Rotation = LTRotation(VEC_EXPAND(cRotationProp.m_Vec));
+                        if (g_bLT2_5LoadPrecision)
+                            gr_EulerToRotationLT2_5Load(cRotationProp.m_Vec, &cRotationProp.m_Rotation);
+                        else
+                            cRotationProp.m_Rotation = LTRotation(VEC_EXPAND(cRotationProp.m_Vec));
                         createStruct.m_cProperties.AddProp(propName, cRotationProp);
                         break;
                     }
@@ -751,6 +778,17 @@ void sm_RemoveOldClientRefObjects()
 
 bool CanOptimizeObject(LTObject *pObj)
 {
+    // Die Hard's mask keeps FLAG_GOTHRUWORLD and drops FLAG_TOUCHABLE
+    if (g_bLT2_5OptimizeMask)
+    {
+        if (!pObj->sd->m_cSpecialEffectMsg.Empty())
+            return false;
+        const uint32 nMask = FLAG_VISIBLE | FLAG_RAYHIT | FLAG_SOLID | FLAG_TOUCH_NOTIFY |
+            FLAG_GOTHRUWORLD | FLAG_FORCECLIENTUPDATE | FLAG_CONTAINER;
+        if (!(pObj->m_Flags & nMask))
+            return true;
+        return (pObj->m_Flags & FLAG_FORCEOPTIMIZEOBJECT) != 0;
+    }
 
     return (pObj->m_Flags & FLAG_FORCEOPTIMIZEOBJECT) || 
         ( pObj->sd->m_cSpecialEffectMsg.Empty() && !( pObj->m_Flags & FLAG_OPTIMIZEMASK ));
@@ -824,6 +862,10 @@ LPBASECLASS sm_AllocateObjectOfClass(ClassDef *pClass)
     pClassData = (CClassData*)pClass->m_pInternal[g_pServerMgr->m_ClassMgr.m_ClassIndex];
 
     LT_MEM_TRACK_ALLOC(pObject = (LPBASECLASS)sb_Allocate(&pClassData->m_ObjectBank), LT_MEM_TYPE_MISC);
+    // ZeroNewObjects: no member starts as leftover memory
+    extern int32 g_bZeroNewObjects;
+    if (g_bZeroNewObjects)
+        memset(pObject, 0, pClass->m_ClassObjectSize);
     pObject->m_hObject = 0;
     pObject->m_pFirstAggregate = LTNULL;
     pClass->m_ConstructFn(pObject);

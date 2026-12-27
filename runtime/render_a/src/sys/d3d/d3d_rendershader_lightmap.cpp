@@ -17,6 +17,30 @@
 
 #include "d3d_rendershader_dynamiclight.h"
 
+// In the chroma-key WorldModel pass the texture goes first, blended on its own alpha and fogged to the
+// real fog color, and the lightmap is multiplied over it afterwards
+static inline D3DBLEND d3d_LMTextureSrcBlend()
+{
+	return g_bLT2ChromaKeyWorldPass ? D3DBLEND_SRCALPHA : D3DBLEND_DESTCOLOR;
+}
+
+static inline D3DBLEND d3d_LMTextureDestBlend()
+{
+	if (g_bLT2ChromaKeyWorldPass)
+		return D3DBLEND_INVSRCALPHA;
+	return g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO;
+}
+
+static inline DWORD d3d_LMTextureFogColor()
+{
+	if (g_bLT2ChromaKeyWorldPass)
+		return g_nLT2ChromaKeyFogColor;
+	return g_CV_Saturate ? 0x808080 : 0xFFFFFF;
+}
+
+// The states the chroma-key pass's lightmap pass changes, saved by PreFlush and restored by PostFlush
+static DWORD s_nLMChromaSaved[7];
+
 //////////////////////////////////////////////////////////////////////////////
 // CRenderShader_Lightmap implementation
 
@@ -208,6 +232,16 @@ void CRenderShader_Lightmap::UpdateLightmap(uint32 nRenderBlock, const CRBSectio
 	UpdateLightmap_Internal(cSection, pLMData, pFormat, pInternalSection);
 }
 
+bool CRenderShader_Lightmap::BindLightmap(uint32 nRenderBlock, uint32 nSectionIndex, uint32 nStage)
+{
+	CInternalSection *pSection = FindSection(nRenderBlock, nSectionIndex);
+	if (!pSection || !pSection->m_pLMTexture)
+		return false;
+
+	d3d_SetTextureDirect(pSection->m_pLMTexture, nStage, pSection->m_TextureMem, eFS_WorldLightMapTexMemory);
+	return true;
+}
+
 void CRenderShader_Lightmap::UpdateLightmap_Internal(const CRBSection &cSection, const uint8 *pLMData, TextureFormat* pFormat, CSection_Lightmap *pInternalSection)
 {
 	// Lock the texture
@@ -283,7 +317,8 @@ void CRenderShader_Lightmap::DrawLights(const DrawState &cState, uint32 nRenderB
 
 void CRenderShader_Lightmap::DrawNormal(const DrawState &cState, uint32 nRenderBlock)
 {
-	bool bDrawingLights = cState.m_nNumLights != 0;
+	// The chroma-key pass draws this pass last, from the queue, so the lights path would land under the texture
+	bool bDrawingLights = (cState.m_nNumLights != 0) && !g_bLT2ChromaKeyWorldPass;
 
 	if (bDrawingLights)
 	{
@@ -307,6 +342,26 @@ void CRenderShader_Lightmap::PreFlush()
 	PD3DDEVICE->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
 	PD3DDEVICE->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
 	PD3DDEVICE->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+
+	if (g_bLT2ChromaKeyWorldPass)
+	{
+		PD3DDEVICE->GetRenderState(D3DRS_SRCBLEND, &s_nLMChromaSaved[0]);
+		PD3DDEVICE->GetRenderState(D3DRS_DESTBLEND, &s_nLMChromaSaved[1]);
+		PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, &s_nLMChromaSaved[2]);
+		PD3DDEVICE->GetRenderState(D3DRS_ZFUNC, &s_nLMChromaSaved[3]);
+		PD3DDEVICE->GetRenderState(D3DRS_ZWRITEENABLE, &s_nLMChromaSaved[4]);
+		PD3DDEVICE->GetRenderState(D3DRS_ALPHATESTENABLE, &s_nLMChromaSaved[5]);
+		PD3DDEVICE->GetRenderState(D3DRS_ALPHABLENDENABLE, &s_nLMChromaSaved[6]);
+
+		// Multiplied over the texture, and only where the texture wrote depth
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+		PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, g_CV_Saturate ? 0x808080 : 0xFFFFFF);
+		PD3DDEVICE->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
+		PD3DDEVICE->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+	}
 }
 
 void CRenderShader_Lightmap::FlushChangeSection(CInternalSection &cSection)
@@ -337,6 +392,17 @@ void CRenderShader_Lightmap::PostFlush()
 	// Restore the wrapping mode
 	PD3DDEVICE->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
 	PD3DDEVICE->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+
+	if (g_bLT2ChromaKeyWorldPass)
+	{
+		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, s_nLMChromaSaved[0]);
+		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, s_nLMChromaSaved[1]);
+		PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, s_nLMChromaSaved[2]);
+		PD3DDEVICE->SetRenderState(D3DRS_ZFUNC, s_nLMChromaSaved[3]);
+		PD3DDEVICE->SetRenderState(D3DRS_ZWRITEENABLE, s_nLMChromaSaved[4]);
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, s_nLMChromaSaved[5]);
+		PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, s_nLMChromaSaved[6]);
+	}
 }
 
 void CRenderShader_Lightmap::DebugTri(
@@ -515,12 +581,12 @@ void CRenderShader_Lightmap_Texture::PreFlush()
 	PD3DDEVICE->GetRenderState(D3DRS_ALPHABLENDENABLE, (DWORD*)&m_nFlushStateAlpha0);
 	PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
 	PD3DDEVICE->GetRenderState(D3DRS_SRCBLEND, (DWORD*)&m_nFlushStateAlpha1);
-	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
 	PD3DDEVICE->GetRenderState(D3DRS_DESTBLEND, (DWORD*)&m_nFlushStateAlpha2);
-	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 
 	PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, (DWORD*)&m_nFlushStateFogColor);
-	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, g_CV_Saturate ? 0x808080 : 0xFFFFFF);
+	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, d3d_LMTextureFogColor());
 
 	PD3DDEVICE->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
 	PD3DDEVICE->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
@@ -562,8 +628,8 @@ void CRenderShader_Lightmap_Texture::PostFlushBlock(CInternalSection &cSection,
 
 		IncFrameStat(eFS_WorldTriangles, nNumTris);
 
-		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
-		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
+		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 	}
 
 	if (cSection.m_pTextureEffect)
@@ -826,12 +892,12 @@ void CRenderShader_Lightmap_Texture_Detail::PreFlush()
 	PD3DDEVICE->GetRenderState(D3DRS_ALPHABLENDENABLE, (DWORD*)&m_nFlushStateAlpha0);
 	PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
 	PD3DDEVICE->GetRenderState(D3DRS_SRCBLEND, (DWORD*)&m_nFlushStateAlpha1);
-	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
 	PD3DDEVICE->GetRenderState(D3DRS_DESTBLEND, (DWORD*)&m_nFlushStateAlpha2);
-	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 
 	PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, (DWORD*)&m_nFlushStateFogColor);
-	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, g_CV_Saturate ? 0x808080 : 0xFFFFFF);
+	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, d3d_LMTextureFogColor());
 
 	PD3DDEVICE->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
 	PD3DDEVICE->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
@@ -881,8 +947,8 @@ void CRenderShader_Lightmap_Texture_Detail::PostFlushBlock(CInternalSection &cSe
 
 		IncFrameStat(eFS_WorldTriangles, nNumTris);
 
-		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
-		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
+		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 	}
 
 	if (cSection.m_pTextureEffect)
@@ -1030,12 +1096,12 @@ void CRenderShader_Lightmap_Texture_EnvMap::PreFlush()
 	PD3DDEVICE->GetRenderState(D3DRS_ALPHABLENDENABLE, (DWORD*)&m_nFlushStateAlpha0);
 	PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
 	PD3DDEVICE->GetRenderState(D3DRS_SRCBLEND, (DWORD*)&m_nFlushStateAlpha1);
-	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
 	PD3DDEVICE->GetRenderState(D3DRS_DESTBLEND, (DWORD*)&m_nFlushStateAlpha2);
-	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 
 	PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, (DWORD*)&m_nFlushStateFogColor);
-	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, g_CV_Saturate ? 0x808080 : 0xFFFFFF);
+	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, d3d_LMTextureFogColor());
 
 	PD3DDEVICE->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
 	PD3DDEVICE->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
@@ -1095,8 +1161,8 @@ void CRenderShader_Lightmap_Texture_EnvMap::PostFlushBlock(CInternalSection &cSe
 
 		IncFrameStat(eFS_WorldTriangles, nNumTris);
 
-		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
-		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
+		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 	}
 
 	if (cSection.m_pTextureEffect)
@@ -1313,12 +1379,12 @@ void CRenderShader_Lightmap_Texture_EnvBumpMap::PreFlush()
 	PD3DDEVICE->GetRenderState(D3DRS_ALPHABLENDENABLE, (DWORD*)&m_nFlushStateAlpha0);
 	PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
 	PD3DDEVICE->GetRenderState(D3DRS_SRCBLEND, (DWORD*)&m_nFlushStateAlpha1);
-	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
 	PD3DDEVICE->GetRenderState(D3DRS_DESTBLEND, (DWORD*)&m_nFlushStateAlpha2);
-	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 
 	PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, (DWORD*)&m_nFlushStateFogColor);
-	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, g_CV_Saturate ? 0x808080 : 0xFFFFFF);
+	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, d3d_LMTextureFogColor());
 
 	// Stage 0: the bump map
 	PD3DDEVICE->SetTextureStageState( 0, D3DTSS_COLOROP, D3DTOP_BUMPENVMAP);
@@ -1397,8 +1463,8 @@ void CRenderShader_Lightmap_Texture_EnvBumpMap::PostFlushBlock(CInternalSection 
 
 		IncFrameStat(eFS_WorldTriangles, nNumTris);
 
-		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
-		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
+		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 	}
 
 	if (cSection.m_pTextureEffect)
@@ -1565,12 +1631,12 @@ void CRenderShader_Lightmap_Texture_DualTexture::PreFlush()
 	PD3DDEVICE->GetRenderState(D3DRS_ALPHABLENDENABLE, (DWORD*)&m_nFlushStateAlpha0);
 	PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
 	PD3DDEVICE->GetRenderState(D3DRS_SRCBLEND, (DWORD*)&m_nFlushStateAlpha1);
-	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
 	PD3DDEVICE->GetRenderState(D3DRS_DESTBLEND, (DWORD*)&m_nFlushStateAlpha2);
-	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 
 	PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, (DWORD*)&m_nFlushStateFogColor);
-	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, g_CV_Saturate ? 0x808080 : 0xFFFFFF);
+	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, d3d_LMTextureFogColor());
 
 	PD3DDEVICE->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
 	PD3DDEVICE->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
@@ -1789,12 +1855,12 @@ void CRenderShader_Lightmap_Texture_DOT3BumpMap::PreFlush()
 	PD3DDEVICE->GetRenderState(D3DRS_ALPHABLENDENABLE, (DWORD*)&m_nFlushStateAlpha0);
 	PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
 	PD3DDEVICE->GetRenderState(D3DRS_SRCBLEND, (DWORD*)&m_nFlushStateAlpha1);
-	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
 	PD3DDEVICE->GetRenderState(D3DRS_DESTBLEND, (DWORD*)&m_nFlushStateAlpha2);
-	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 
 	PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, (DWORD*)&m_nFlushStateFogColor);
-	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, g_CV_Saturate ? 0x808080 : 0xFFFFFF);
+	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, d3d_LMTextureFogColor());
 
 
 	// save the tfactor before setting it
@@ -1870,8 +1936,8 @@ void CRenderShader_Lightmap_Texture_DOT3BumpMap::PostFlushBlock(CInternalSection
 
 		IncFrameStat(eFS_WorldTriangles, nNumTris);
 
-		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
-		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
+		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 
 	}
 
@@ -2121,12 +2187,12 @@ void CRenderShader_Lightmap_Texture_DOT3EnvBumpMap::PreFlush()
 	PD3DDEVICE->GetRenderState(D3DRS_ALPHABLENDENABLE, (DWORD*)&m_nFlushStateAlpha0);
 	PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
 	PD3DDEVICE->GetRenderState(D3DRS_SRCBLEND, (DWORD*)&m_nFlushStateAlpha1);
-	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
 	PD3DDEVICE->GetRenderState(D3DRS_DESTBLEND, (DWORD*)&m_nFlushStateAlpha2);
-	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 
 	PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, (DWORD*)&m_nFlushStateFogColor);
-	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, g_CV_Saturate ? 0x808080 : 0xFFFFFF);
+	PD3DDEVICE->SetRenderState(D3DRS_FOGCOLOR, d3d_LMTextureFogColor());
 
 
 	//Stage 1: Bump map
@@ -2209,8 +2275,8 @@ void CRenderShader_Lightmap_Texture_DOT3EnvBumpMap::PostFlushBlock(CInternalSect
 
 		IncFrameStat(eFS_WorldTriangles, nNumTris);
 
-		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
-		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+		PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_LMTextureSrcBlend());
+		PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_LMTextureDestBlend());
 
 	}
 

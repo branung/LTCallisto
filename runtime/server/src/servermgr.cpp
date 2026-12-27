@@ -13,7 +13,7 @@
 // Includes....
 #include "bdefs.h"
 #include "servermgr.h"
-#include "world_v56.h"
+#include "world_convert.h"
 #include "sysdebugging.h"
 #include "geomroutines.h"
 #include "s_net.h"
@@ -28,6 +28,7 @@
 #include "soundtrack.h"
 #include "s_concommand.h"
 #include "stringmgr.h"
+#include "unfreed_strings.h"
 #include "sysstreamsim.h"
 #include "game_serialize.h"
 #include "server_interface.h"
@@ -90,7 +91,7 @@ define_holder(IServerShell, i_server_shell);
 
 //IWorldBlindObjectData holder
 #include "world_blind_object_data.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IWorldBlindObjectData *g_iWorldBlindObjectData = LTNULL;
 define_holder(IWorldBlindObjectData, g_iWorldBlindObjectData);
 
@@ -386,12 +387,6 @@ void SendLoadRequest(const Model*pModel, Client *pClient)
 //	  PURPOSE:
 // ----------------------------------------------------------------------- //
 
-// This is implemented in servermain.cpp.
-void _ServerStringWhine(const char *pString, void *pUser) 
-{
-	dsi_PrintToConsole("Unfreed (server) string: %s", pString);
-}
-
  
 CServerMgr::CServerMgr() :
 	m_nSendPackets(0),
@@ -572,7 +567,7 @@ void CServerMgr::Term()
 	sm_TermConsoleCommands(console_state->State());
 
 	// Whine about all the strings they didn't free.
-	str_ShowAllStringsAllocated(_ServerStringWhine, LTNULL);
+	UnfreedStrings_Report(" (server)");
 
 	// Get rid of the file trees.
 	server_filemgr->Term();
@@ -934,6 +929,10 @@ void CServerMgr::PreUpdateObjects()
 			if (sm_LT1DeactivateTick(pObj))
 				continue;
 
+			// LT2's countdown only marks the object, which is still updated
+			extern void sm_LT25DeactivateTick(LTObject *pObj);
+			sm_LT25DeactivateTick(pObj);
+
 #ifdef _PROCESS_CLASS_TICKS_
 
 			// Start the counter for this object's update...
@@ -1071,6 +1070,15 @@ void CServerMgr::RemoveSounds()
 	}
 }
 
+static void sm_SyncFpu53(bool bForce);
+
+// Marks server code for LT2_5LoadPrecision
+struct LT2_5ServerScope
+{
+	LT2_5ServerScope() { ++g_nLT2_5InServer; }
+	~LT2_5ServerScope() { --g_nLT2_5InServer; }
+};
+
 bool CServerMgr::Update(int32 updateFlags, uint32 nCurTimeMS)
 {
 	#ifdef DE_SERVER_COMPILE
@@ -1080,6 +1088,9 @@ bool CServerMgr::Update(int32 updateFlags, uint32 nCurTimeMS)
 	int32 nOffsetTimeMS = (int32)nCurTimeMS + m_nTimeOffsetMS;
 
 	float curTime = nOffsetTimeMS / 1000.0f;
+
+	LT2_5ServerScope cServerScope;
+	sm_SyncFpu53(false);
 
 	// Figure out the actual true frame time.
 	m_nTrueFrameTimeMS = nOffsetTimeMS - m_nTrueLastTimeMS;
@@ -1771,8 +1782,12 @@ LTRESULT sm_CreateServerData(ObjectCreateStruct *pStruct,
 	pRet->m_pClass = pClass;
 	pRet->m_pClient = LTNULL;
 	pRet->m_NextUpdate = pStruct->m_NextUpdate;
+	pRet->m_fUpdateInterval = pStruct->m_NextUpdate;
+	pRet->m_fUpdateElapsed = 0.0f;
 	pRet->m_fLT1DeactivateTime = 0.0f;
 	pRet->m_fLT1DeactivateLeft = 0.0f;
+	pRet->m_fLT25DeactivationTime = 0.0f;
+	pRet->m_fLT25DeactivateTimer = 0.0f;
 	pRet->m_cSpecialEffectMsg.Clear();
 	pRet->m_pIDLink = LTNULL;
 	pRet->m_ChangeFlags = 0;
@@ -1915,7 +1930,14 @@ bool CServerMgr::CreateVisContainerObjects()
 		const WorldData *pWorldData;
 		pWorldData = world_bsp_server->GetWorldModel(i);
 
-		if ((pWorldData->OriginalBSP()->m_WorldInfoFlags & (WIF_PHYSICSBSP | WIF_VISBSP)) == 0)
+		// An LT2 terrain section is solid and ray-hit but never visible, because the terrain draws as part of the main world.
+		// LT 2.5's server makes it this way
+		const bool bTerrainSection =
+			(pWorldData->OriginalBSP()->m_WorldInfoFlags & WIF_TERRAIN) &&
+			strncmp(pWorldData->m_pValidBsp->m_WorldName, "#$#", 3) == 0;
+
+		if (!bTerrainSection &&
+			(pWorldData->OriginalBSP()->m_WorldInfoFlags & (WIF_PHYSICSBSP | WIF_VISBSP)) == 0)
 			continue;
 
 		ObjectCreateStruct ocs;
@@ -2341,7 +2363,7 @@ void CServerMgr::SetGlobalLightObject(HOBJECT hObject)
 	}
 }
 
-// Supplies world_v56's texture lookup with a way to open a game file
+// Supplies the world converter's texture lookup with a way to open a game file
 static ILTStream *sm_OpenGameFile(const char *pszName)
 {
 	return server_filemgr ? server_filemgr->OpenFile(pszName) : LTNULL;
@@ -2560,8 +2582,23 @@ LTRESULT sm_RemoveObjectFromWorld( LPBASECLASS pBaseClass )
 	return om_DestroyObject(&g_pServerMgr->m_ObjectMgr, pObject);
 }
 
+// LT2_5LoadPrecision: tells game code whether Die Hard would be at 53 bits now, through the game console variable LT2_5Fpu53
+static void sm_SyncFpu53(bool bForce)
+{
+	static int32 s_nSynced = -1;
+	if (!g_bLT2_5LoadPrecision || (!bForce && s_nSynced == g_nLT2_5Fpu53))
+		return;
+	s_nSynced = g_nLT2_5Fpu53;
+	cc_SetConsoleVariable(console_state->State(), "LT2_5Fpu53", g_nLT2_5Fpu53 ? "1" : "0");
+}
+
 LTRESULT CServerMgr::DoStartWorld(const char *pWorldName, uint32 flags, uint32 nCurTimeMS)
 {
+	// The 53 bit window opens with the world file's load, so close one an earlier world left open with no frame drawn since
+	g_nLT2_5Fpu53 = 0;
+	sm_SyncFpu53(true);
+	LT2_5ServerScope cServerScope;
+
 	// Grab the starting time
 	clock_t StartTime = clock();
    
@@ -2650,7 +2687,7 @@ LTRESULT CServerMgr::DoStartWorld(const char *pWorldName, uint32 flags, uint32 n
 	// LithTech 1.0 levels are converted in memory before anything reads them.
 	// Done here because the blind object data below is read from the stream after CWorldSharedBSP::Load
 	{
-		ILTStream *pV56 = world_v56_WrapStream(pStream, sm_OpenGameFile);
+		ILTStream *pV56 = world_WrapStream(pStream, sm_OpenGameFile);
 		if (pV56)
 		{
 			pStream->Release();
@@ -2671,6 +2708,14 @@ LTRESULT CServerMgr::DoStartWorld(const char *pWorldName, uint32 flags, uint32 n
 		sm_SetupError(LT_MISSINGWORLDFILE, pWorldName);
 		RETURN_ERROR_PARAM(1, CServerMgr::DoStartWorld, LT_MISSINGWORLDFILE, pWorldName);
 	}
+
+	// Where LT2 calls model_SetWorldName: the name a local client's PreLoadWorld gets under LT2LocalPreLoadServerName
+	{
+		LTStrCpy(g_szLT2ServerWorldName, pWorldName ? pWorldName : "", _MAX_PATH);
+	}
+
+	g_nLT2_5Fpu53 = 1;
+	sm_SyncFpu53(false);
 
 	// Load everything up.
 	if (bSameWorld && m_pWorldFile)

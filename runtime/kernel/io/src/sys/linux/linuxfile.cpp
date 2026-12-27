@@ -26,6 +26,17 @@
 // 4 - display file open and close and read calls
 extern int32 g_CV_ShowFileAccess;
 
+// ILTLT2_5Client::SetFileOpenNotify's function: every open below reports its file's size to it when set
+#include "iltlt2_5client.h"
+
+// macOS's dirent and stat are already 64 bit, and it has none of glibc's *64 names
+#ifdef __APPLE__
+#define dirent64  dirent
+#define readdir64 readdir
+#define stat64    stat
+#endif
+ILTLT2_5Client::FileOpenFn g_pfnLT2_5FileOpen = LTNULL;
+
 CRezItm* g_pDeFileLastRezItm;
 uint32 g_nDeFileLastRezPos;
 
@@ -351,8 +362,7 @@ void df_BuildName(char *pPart1, char *pPart2, char *pOut)
 }
 
 
-// A folder tree's path for pName: the tree's base, then pName with each '\' made a '/', since
-// game code names files the Windows way and Linux reads a backslash as part of a name
+// A folder tree's path for pName, with each '\' made a '/', because game code names files the Windows way
 static void df_FolderPath(const FileTree *pTree, const char *pName, char *pOut, size_t nOut)
 {
 	snprintf(pOut, nOut, "%s/%s", pTree->m_BaseName, pName);
@@ -373,9 +383,8 @@ int df_GetFileInfo(HLTFileTree* hTree, const char *pName, LTFindInfo *pInfo)
 
 	if(pTree->m_TreeType == UnixTree)
 	{
-		// Whether this file is here, as df_Open will open it, matching the whole path as the
-		// Windows version does. The old answer was the first file of the directory, whatever its
-		// name, so a mod folder holding any file at its root claimed every file the game asked for.
+		// Whether this file is here, as df_Open will open it.
+		// A folder that claims a file it lacks hides the archive that has it.
 		df_FolderPath(pTree, pName, fullName, sizeof(fullName));
 		struct stat st;
 		if (stat(fullName, &st) != 0 || !S_ISREG(st.st_mode))
@@ -463,6 +472,8 @@ ILTStream* df_Open(HLTFileTree* hTree, const char *pName, int openMode)
 		{
 			dsi_ConsolePrint("stream %p open rez %s size = %u",pRezStream,pName,pRezItm->GetSize());
 		}
+		if (g_pfnLT2_5FileOpen)
+			g_pfnLT2_5FileOpen(pName, pRezItm->GetSize());
 
 		return pRezStream;
 	}
@@ -471,7 +482,7 @@ ILTStream* df_Open(HLTFileTree* hTree, const char *pName, int openMode)
 		return NULL;
 	}
 
-	df_FolderPath(pTree, pName, fullName, sizeof(fullName));	// as df_GetFileInfo asks
+	df_FolderPath(pTree, pName, fullName, sizeof(fullName));
 	CountAdder cntAdd(&g_PD_FOpen);
 	if (! (fp = fopen(fullName, "rb")) )
 		return NULL;
@@ -493,6 +504,8 @@ ILTStream* df_Open(HLTFileTree* hTree, const char *pName, int openMode)
 	{
 		dsi_ConsolePrint("stream %p open file %s size = %u",pUnixStream,pName,fileLen);
 	}
+	if (g_pfnLT2_5FileOpen)
+		g_pfnLT2_5FileOpen(pName, fileLen);
 
 	return pUnixStream;
 }
@@ -562,7 +575,11 @@ struct UnixTreeSearch
 		memset(&st, 0, sizeof(st));
 		stat64(filePath, &st);
 		pInfo->m_Size = st.st_size;
+#ifdef __APPLE__
+		pInfo->m_Date = st.st_ctimespec.tv_sec;
+#else
 		pInfo->m_Date = st.st_ctim.tv_sec;
+#endif
 	};
 
 	~UnixTreeSearch()

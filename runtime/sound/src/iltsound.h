@@ -42,11 +42,10 @@
 
 // Uncomment one of these to use filtering, only one can be active
 //#define USE_DX8_SOFTWARE_FILTERS
-// We don't have the EAX library for x64 and USE_DX8_SOFTWARE_FILTERS seems to be broken too
-#ifdef _M_IX86
+// USE_DX8_SOFTWARE_FILTERS seems to be broken. The EAX 2.0 filters are always here, and SupportsEAX20Filter
+// says whether the driver can play them.
 #ifndef USE_EAX20_HARDWARE_FILTERS
 #define USE_EAX20_HARDWARE_FILTERS
-#endif
 #endif
 
 typedef short			sint16;				//S16;
@@ -403,9 +402,9 @@ public:
 	virtual sint32		DigitalHandleRelease( LHDIGDRIVER hDriver ) = 0;
 	virtual sint32		DigitalHandleReacquire( LHDIGDRIVER hDriver ) = 0;
 #ifdef USE_EAX20_HARDWARE_FILTERS
-	virtual bool		SetEAX20Filter( bool bEnable, LTSOUNDFILTERDATA* pFilterData ) = 0;
-	virtual bool		SupportsEAX20Filter() = 0;
-	virtual bool		SetEAX20BufferSettings( LHSAMPLE hSample, LTSOUNDFILTERDATA* pFilterData ) = 0;
+	virtual bool		SetEAX20Filter( bool bEnable, LTSOUNDFILTERDATA* pFilterData ) { return false; }
+	virtual bool		SupportsEAX20Filter() { return false; }
+	virtual bool		SetEAX20BufferSettings( LH3DSAMPLE h3DSample, LTSOUNDFILTERDATA* pFilterData ) { return false; }
 #endif
 
 	// 3d sound provider functions

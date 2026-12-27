@@ -22,13 +22,14 @@
 #include "iaggregateshader.h"
 #include "rendererframestats.h"
 #include "d3d_texture.h"
+#include "d3d_draw.h"
 
 #include "strtools.h"
 
 #include <vector>
 #include <deque>
 #include <stack>
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 CD3D_RenderWorld::CD3D_RenderWorld() :
 	m_pRenderBlocks(0),
@@ -161,7 +162,6 @@ bool CD3D_RenderWorld::Load(ILTStream *pStream)
 		TWorldModelMap::iterator iFindWMNameHash = m_aWorldModels.find(nNameHash);
 		// LT1WorldModelLast: a name two models share binds to the LAST of them, so that one is drawn.
 		// Only for the same name, as a hash two names share stays a conflict.
-		extern int32 g_bLT1WorldModelLast;
 		if (iFindWMNameHash != m_aWorldModels.end() && g_bLT1WorldModelLast &&
 			aWMNames[nNameHash] == sWMName)
 		{
@@ -702,12 +702,16 @@ void CD3D_RenderWorld::Draw(const ViewParams& Params, bool bTransformed)
 				(*iCurRB)->Draw(Params);
 			}
 
-			// Flush the shaders 
+			// Flush the shaders. In the chroma-key WorldModel pass the lightmap goes last, multiplied over the keyed texture
 			for (uint32 nCurShader = 0; nCurShader < k_eShader_Num; ++nCurShader)
 			{
+				if (g_bLT2ChromaKeyWorldPass && (nCurShader == eShader_Lightmap))
+					continue;
 				if (m_aShaders[nCurShader])
 					m_aShaders[nCurShader]->Flush();
 			}
+			if (g_bLT2ChromaKeyWorldPass && m_aShaders[eShader_Lightmap])
+				m_aShaders[eShader_Lightmap]->Flush();
 		}
 	}
 

@@ -10,7 +10,7 @@
 #include "motion.h"
 #include "era/era.h"
 #include "era/lt1/lt1_motion_step.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 namespace
 {

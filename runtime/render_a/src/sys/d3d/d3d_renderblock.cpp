@@ -292,7 +292,8 @@ CD3D_RenderBlock::CD3D_RenderBlock() :
 	m_nTriCount(0),
 	m_nVertexCount(0),
 	m_bShadersBound(false),
-	m_bShadersDirty(true)
+	m_bShadersDirty(true),
+	m_eChromaKeyState(eChromaKey_Unbuilt)
 {
 	for (uint32 nChildLoop = 0; nChildLoop < k_NumChildren; ++nChildLoop)
 		m_aChildren[nChildLoop] = reinterpret_cast<CD3D_RenderBlock*>(k_InvalidChild);
@@ -855,10 +856,17 @@ bool CD3D_RenderBlock::Draw(const ViewParams& Params)
 
 	GetLightList(Params, &(cDrawState.m_pLightList), &(cDrawState.m_nNumLights));
 
+	// The chroma-key pass draws the lightmapped sections itself when it can, and skips their two passes
+	bool bChromaKeyDrawn = g_bLT2ChromaKeyWorldPass &&
+		(Params.m_eRenderMode != ViewParams::eRenderMode_Glow) && DrawChromaKeyLightmapped();
+
 	// Draw the shaders
 	for (uint32 nShaderLoop = 0; nShaderLoop < k_eShader_Num; ++nShaderLoop)
 	{
 		if (m_aShaderIndices[nShaderLoop] == k_InvalidShaderIndex)
+			continue;
+		if (bChromaKeyDrawn && (nShaderLoop >= (uint32)eShader_Lightmap) &&
+			(nShaderLoop <= (uint32)eShader_Lightmap_Texture_DOT3EnvBumpMap))
 			continue;
 		CRenderShader *pShader = m_pWorld->GetShader((ERenderShader)nShaderLoop);
 		pShader->Draw(cDrawState, m_aShaderIndices[nShaderLoop]);
@@ -866,6 +874,136 @@ bool CD3D_RenderBlock::Draw(const ViewParams& Params)
 
 	IncFrameStat(eFS_RBSections, (int32)(m_aSections.size()));
 
+	return true;
+}
+
+// The texture and lightmap passes carry the same polygons in the same order, so pair them by position and check every pair
+bool CD3D_RenderBlock::BuildChromaKeyLightmapped()
+{
+	std::vector<uint32> aTextureTris, aLightmapTris;
+	std::vector<uint32> aTextureSections, aLightmapSections;
+
+	for (uint32 nSection = 0; nSection < m_aSections.size(); ++nSection)
+	{
+		const CRBSection &cSection = m_aSections[nSection];
+		bool bLightmap = (cSection.m_eShader == eShader_Lightmap);
+		bool bTexture = (cSection.m_eShader == eShader_Lightmap_Texture);
+
+		if (!bLightmap && !bTexture)
+		{
+			// The other lightmapped kinds keep the two passes
+			if ((cSection.m_eShader > eShader_Lightmap) &&
+				(cSection.m_eShader <= eShader_Lightmap_Texture_DOT3EnvBumpMap))
+				return false;
+			continue;
+		}
+
+		// So does a scrolling or animated texture, or a section bound to a fallback shader
+		if (cSection.m_pTextureEffect || cSection.m_pSpriteData[0] ||
+			(cSection.m_eBoundShader < eShader_Lightmap) ||
+			(cSection.m_eBoundShader > eShader_Lightmap_Texture_DOT3EnvBumpMap) ||
+			(bTexture && !cSection.m_pTexture[0]))
+			return false;
+
+		for (uint32 nTri = 0; nTri < cSection.m_nTriCount; ++nTri)
+		{
+			(bLightmap ? aLightmapTris : aTextureTris).push_back(cSection.m_nStartIndex + nTri * 3);
+			(bLightmap ? aLightmapSections : aTextureSections).push_back(nSection);
+		}
+	}
+
+	if (aTextureTris.empty() || (aTextureTris.size() != aLightmapTris.size()))
+		return false;
+
+	m_aChromaKeyVerts.reserve(aTextureTris.size() * 3);
+	for (uint32 nTri = 0; nTri < aTextureTris.size(); ++nTri)
+	{
+		for (uint32 nVert = 0; nVert < 3; ++nVert)
+		{
+			const SRBVertex &cTexture = m_aVertices[m_aIndices[aTextureTris[nTri] + nVert]];
+			const SRBVertex &cLightmap = m_aVertices[m_aIndices[aLightmapTris[nTri] + nVert]];
+			if ((cTexture.m_vPos.x != cLightmap.m_vPos.x) ||
+				(cTexture.m_vPos.y != cLightmap.m_vPos.y) ||
+				(cTexture.m_vPos.z != cLightmap.m_vPos.z))
+				return false;
+
+			SChromaKeyVertex cVertex;
+			cVertex.m_vPos = cTexture.m_vPos;
+			cVertex.m_fU0 = cTexture.m_fU0;
+			cVertex.m_fV0 = cTexture.m_fV0;
+			cVertex.m_fU1 = cLightmap.m_fU0;
+			cVertex.m_fV1 = cLightmap.m_fV0;
+			m_aChromaKeyVerts.push_back(cVertex);
+		}
+
+		if (m_aChromaKeyRuns.empty() ||
+			(m_aChromaKeyRuns.back().m_nTextureSection != aTextureSections[nTri]) ||
+			(m_aChromaKeyRuns.back().m_nLightmapSection != aLightmapSections[nTri]))
+		{
+			SChromaKeyRun cRun;
+			cRun.m_nTextureSection = aTextureSections[nTri];
+			cRun.m_nLightmapSection = aLightmapSections[nTri];
+			cRun.m_nStartVertex = nTri * 3;
+			cRun.m_nTriCount = 0;
+			m_aChromaKeyRuns.push_back(cRun);
+		}
+		++m_aChromaKeyRuns.back().m_nTriCount;
+	}
+
+	return true;
+}
+
+// LT2's chroma-key world flush: the texture on stage 0 gives the alpha, the lightmap modulates on stage 1
+// at 1X, and the pass's SRCALPHA / INVSRCALPHA blend leaves a near-zero texel's background undarkened
+bool CD3D_RenderBlock::DrawChromaKeyLightmapped()
+{
+	if (m_aShaderIndices[eShader_Lightmap] == k_InvalidShaderIndex)
+		return false;
+
+	if (m_eChromaKeyState == eChromaKey_Unbuilt)
+		m_eChromaKeyState = BuildChromaKeyLightmapped() ? eChromaKey_Ready : eChromaKey_Unusable;
+	if (m_eChromaKeyState != eChromaKey_Ready)
+		return false;
+
+	CRenderShader_Lightmap *pLMShader = static_cast<CRenderShader_Lightmap*>(m_pWorld->GetShader(eShader_Lightmap));
+	if (!pLMShader)
+		return false;
+
+	StageStateSet ssColorArg10(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+	StageStateSet ssColorOp0(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+	StageStateSet ssAlphaArg10(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+	StageStateSet ssAlphaOp0(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+	StageStateSet ssColorArg11(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+	StageStateSet ssColorArg21(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
+	StageStateSet ssColorOp1(1, D3DTSS_COLOROP, D3DTOP_MODULATE);
+	StageStateSet ssAlphaArg21(1, D3DTSS_ALPHAARG2, D3DTA_CURRENT);
+	StageStateSet ssAlphaOp1(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
+	StageStateSet ssColorOp2(2, D3DTSS_COLOROP, D3DTOP_DISABLE);
+	StageStateSet ssAlphaOp2(2, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+	SamplerStateSet ssAddressU1(1, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	SamplerStateSet ssAddressV1(1, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+
+	PD3DDEVICE->SetVertexShader(NULL);
+	PD3DDEVICE->SetFVF(D3DFVF_XYZ | D3DFVF_TEX2 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE2(1));
+
+	for (uint32 nRun = 0; nRun < m_aChromaKeyRuns.size(); ++nRun)
+	{
+		const SChromaKeyRun &cRun = m_aChromaKeyRuns[nRun];
+
+		// The lightmap first, because each bind writes the alpha reference and the texture's is the one needed
+		if (!pLMShader->BindLightmap(m_aShaderIndices[eShader_Lightmap], cRun.m_nLightmapSection, 1))
+			d3d_DisableTexture(1);
+		d3d_SetTexture(m_aSections[cRun.m_nTextureSection].m_pTexture[0], 0, eFS_WorldBaseTexMemory);
+
+		PD3DDEVICE->DrawPrimitiveUP(D3DPT_TRIANGLELIST, cRun.m_nTriCount,
+			&m_aChromaKeyVerts[cRun.m_nStartVertex], sizeof(SChromaKeyVertex));
+
+		IncFrameStat(eFS_ShaderDrawPrim, 1);
+		IncFrameStat(eFS_WorldTriangles, cRun.m_nTriCount);
+	}
+
+	d3d_DisableTexture(1);
+	d3d_DisableTexture(0);
 	return true;
 }
 

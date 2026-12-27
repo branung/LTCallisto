@@ -81,6 +81,12 @@ public:
 			default : WriteData(&tValue, sizeof(T) * 8); break;
 		}
 	}
+
+	// A game port's extra members, inline and not virtual so the interface is unchanged.
+	// Undefined unless a port's prefix header defines it.
+#ifdef LTMESSAGE_WRITE_PORT_MEMBERS
+	LTMESSAGE_WRITE_PORT_MEMBERS
+#endif
 };
 
 typedef CLTReference<ILTMessage_Write> CLTMsgRef_Write;
@@ -194,6 +200,11 @@ public:
 			default : { PeekData(pValue, sizeof(T) * 8); break; }
 		}
 	}
+
+	// As ILTMessage_Write's above
+#ifdef LTMESSAGE_READ_PORT_MEMBERS
+	LTMESSAGE_READ_PORT_MEMBERS
+#endif
 };
 
 typedef CLTReference<ILTMessage_Read> CLTMsgRef_Read;

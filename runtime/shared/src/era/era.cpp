@@ -14,6 +14,12 @@ static const EraImplSet s_aEraSets[ENGINE_ERA_COUNT] =
 	// LT1 25.1's object mover, off unless LT1ObjectPass.
 	{ "LT1",     era_lt1_CollideWithWorld, era_lt1_CalcMotion,
 	             era_lt1_MoveObject, era_lt1_ChangeObjectDimensions, era_lt1_RotateWorldModel },
+	// No routines of their own yet: Jupiter's, under their eras' knobs
+	{ "LT1.5",   LTNULL, LTNULL, LTNULL, LTNULL, LTNULL },
+	{ "LT2",     LTNULL, LTNULL, LTNULL, LTNULL, LTNULL },
+	// Die Hard's physics step: the server's off unless LT2_5MotionStep, the client's off unless LT2_5CalcMotionX87.
+	// Its walk and object pass are Jupiter's, under the LT2_5 knobs
+	{ "LT2.5",   LTNULL, era_lt2_5_CalcMotion, LTNULL, LTNULL, LTNULL },
 };
 
 const EraImplSet &era_Get()

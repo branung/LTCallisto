@@ -38,6 +38,22 @@ struct BoneSetListItem
 	uint32				iIndexIntoIndexBuff;
 };
 
+// Palette slots a partition group may use. Fewer than the device offers only makes groups smaller
+const uint32 kMaxPaletteSlots = 16;
+
+// Three vertices naming up to four nodes each
+const uint32 kMaxBonesPerTri = 12;
+
+// One hardware-sized slice of a mesh whose skinning names more nodes than the device's matrix
+// palette holds (CD3DSkelMesh::PartitionBonePalette)
+struct PaletteGroup
+{
+	uint32				iFirstVert, iVertCount;		// The slice's vertices
+	uint32				iStartIndex, iPolyCount;	// The slice's triangles
+	uint32				nBones;						// Palette slots this slice uses
+	uint8				aBone[16];					// Slot -> real node index
+};
+
 class CD3DSkelMesh : public CDISkelMesh
 {
 public:
@@ -59,6 +75,10 @@ public:
 	bool					Load_MP(ILTStream& pFile);		// Load File (Matrix Palette Export)
 	bool					Load_RD(ILTStream& pFile);		// Load File (Render Direct Export)
 	void					ReCreateObject();		// Create the VBs and stuff from our sys mem copies...
+
+	// Splits the mesh into slices the device's matrix palette can hold, so it stays on hardware
+	// vertex processing. Returns whether it did
+	bool					PartitionBonePalette();
 	void					FreeDeviceObjects();	// We're loosing focus, free the stuff...
 
 	uint32				GetPolyCount()			{ return m_iPolyCount; }
@@ -87,6 +107,8 @@ private:
 
 	inline int32		SetTransformsToBoneSet(BoneSetListItem* pBoneSet,DDMatrix* pTransforms, int32 nNumMatrices);
 	inline uint32		SetMatrixPalette(uint32 MinBone,uint32 MaxBone,DDMatrix* pTransforms);
+	inline void			SetMatrixPaletteFromList(const uint8* pBones, uint32 nBones, DDMatrix* pTransforms);
+	inline void			SetVertexBlendForBonesPerVert();
 
 // [dlj] remove this because DX9 doesn't have this bug
 	//cached render states
@@ -114,6 +136,10 @@ private:
 	bool						m_bNonFixPipeData;		// Our mesh has non fixed function pipe data (we need to use a shader, or nothing)...
 	bool						m_bReIndexedBones;		// Are our bones re-index for our piece...
 	uint32*					m_pReIndexedBoneList;
+
+	// The palette slices when the mesh needed splitting, 0 when it didn't
+	uint32					m_nPaletteGroups;
+	PaletteGroup*			m_pPaletteGroups;
 
 	// Sys mem copies of our data...
 	uint8*					m_pVertData[4];

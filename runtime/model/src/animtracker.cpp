@@ -4,7 +4,7 @@
 #include "model_ops.h"
 #include "de_objects.h"   // LTObject::m_Flags, for FLAG_ANIMTRANSITION
 #include "ltsysoptim.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 
 extern int32 g_CV_ModelTransitionMS;
@@ -29,6 +29,7 @@ void trk_Init(LTAnimTracker *pTracker, Model *pModel, uint32 iAnim)
 	pTracker->m_hHintNode = INVALID_MODEL_NODE;
 	pTracker->m_hLastHintAnim = INVALID_MODEL_ANIM;
 	pTracker->m_dwLastHintTime = 0;
+	pTracker->m_nLT2_5Send = 0;
     
 	if(pModel)
 	{
@@ -67,7 +68,8 @@ bool trk_IsStopped(LTAnimTracker *pTracker)
 	//if we are invalid we are stopped
 	if(!pTracker->IsValid())
 	{
-		return true;
+		// LT1InvalidAnimNotDone: LT1, AVP2 and Die Hard answer not stopped
+		return !g_bLT1InvalidAnimNotDone;
 	}
 
 	//if we are looping we are never stopped
@@ -132,12 +134,13 @@ bool trk_SetCurAnim(LTAnimTracker *pTracker, uint32 iAnim, bool bTransition)
 	pTracker->m_TimeRef.m_Cur.m_iFrame = 0;
 	pTracker->m_TimeRef.m_Cur.m_Time = 0;
 
-	// LT1AnimTransition: LT1 only starts the blend for an object with FLAG_ANIMTRANSITION.
+	// LT1AnimTransition and LT2AnimTransition: LT1 and LT2 only start the blend for an object with FLAG_ANIMTRANSITION.
 	// Callers ask for a transition by Jupiter's rules, so the flag overrides them
-	if(g_bLT1AnimTransition && bTransition)
+	if((g_bLT1AnimTransition || g_bLT2AnimTransition) && bTransition)
 	{
 		LTObject *pObj = pTracker->GetModelInstance();
-		bTransition = pObj && (pObj->m_Flags & FLAG_ANIMTRANSITION) != 0;
+		const uint32 nBit = g_bLT2AnimTransitionBit7 ? (uint32)(1 << 7) : (uint32)FLAG_ANIMTRANSITION;
+		bTransition = pObj && (pObj->m_Flags & nBit) != 0;
 	}
 
 	if(bTransition && pTracker->IsValid())
@@ -457,7 +460,12 @@ void trk_ScanToKeyFrame(LTAnimTracker *pTracker, uint32 msDelta, bool bProcessKe
 
 	if(pTracker->m_CurKey >= (iEndKey+1) && (pTracker->m_Flags & AT_LOOPING))
 	{
-		pTracker->m_TimeRef.m_Cur.m_Time %= endTime;
+		// Some MM9 models loop an animation whose keys are all at 0 ms. 
+		// It is held at 0 - as a one key animation is - instead of dividing by zero.
+		if (endTime)
+			pTracker->m_TimeRef.m_Cur.m_Time %= endTime;
+		else
+			pTracker->m_TimeRef.m_Cur.m_Time = 0;
 		pTracker->m_CurKey = 0;
 	}
 

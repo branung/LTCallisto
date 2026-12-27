@@ -38,6 +38,9 @@ RCONVAR(g_CV_CacheTextures, "CacheTextures", int, 0);
 RCONVAR(g_CV_ModelNear, "reallyclose_near", float, 0.1f);
 RCONVAR(g_CV_ModelFar, "reallyclose_far", float, 7.0f);
 RCONVAR(g_CV_PVModelFOV, "PVModelFOV", float, 75.0f);
+// Depth range the really-close pass writes into. Jupiter crushes it to the front tenth so a player-view weapon is never
+// hidden by the world; 1.0 lets really-close objects sort against ordinary ones by their actual Z
+RCONVAR(g_CV_ReallyCloseMaxZ, "reallyclose_maxz", float, 0.1f);
 RCONVAR(g_CV_PVModelAspect, "PVModelAspect", float, 0.0f);
 RCONVAR(g_CV_PVModelSceneFOV, "PVModelSceneFOV", int, 0); // Project really close models through the scene's own projection as LT1 does, with only near and far changed
 RCONVAR(g_CV_PVModelEnvmapVelocity, "PVModelEnvmapVelocity", float, 128.0f);
@@ -123,6 +126,11 @@ RCONVAR(g_CV_StencilBitDepth, "StencilBitDepth", int, 0);
 RCONVAR(g_CV_ForceSwapEffectBlt, "ForceSwapEffectBlt", int, 0);
 RCONVAR(g_CV_AntiAliasFSOverSample, "AntiAliasFSOverSample", int, 0);
 RCONVAR(g_CV_ForceSWVertProcess, "ForceSWVertProcess", int, 0);
+
+// Splits a skinned mesh whose nodes run past the device's matrix palette into palette-sized draws
+// instead of software vertex processing (CD3DSkelMesh::PartitionBonePalette).
+// 0 is the old software fallback, not a neutral setting
+RCONVAR(g_CV_BonePalettePartition, "BonePalettePartition", int, 1);
 RCONVAR(g_CV_Dither, "Dither", int, 1);
 RCONVAR(g_CV_S3TCEnable, "S3TCEnable", int, 1);
 RCONVAR(g_CV_MaxTexAspectRatio, "MaxTexAspectRatio", int, 0);

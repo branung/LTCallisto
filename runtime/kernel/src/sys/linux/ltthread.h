@@ -144,7 +144,11 @@ CSysSerialVar::CSysSerialVar()
 {
 	// allow a thread to call multiple times in a row
 	pthread_mutexattr_init(&m_MutexAttr);
+#ifdef __APPLE__
+	pthread_mutexattr_settype(&m_MutexAttr, PTHREAD_MUTEX_RECURSIVE);	// POSIX's name, because glibc's _NP one is Linux only
+#else
 	pthread_mutexattr_settype(&m_MutexAttr, PTHREAD_MUTEX_RECURSIVE_NP);
+#endif
 	pthread_mutex_init(&m_Mutex, &m_MutexAttr);
 
 

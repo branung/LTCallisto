@@ -36,12 +36,28 @@ define_holder(IWorldClientBSP, world_bsp_client);
 
 //IWorldSharedBSP holder
 #include "world_shared_bsp.h"
+#include "era_vars.h"
 static IWorldSharedBSP *world_bsp_shared;
 define_holder(IWorldSharedBSP, world_bsp_shared);
 
 //the Z bias level to use for biased rotatable sprites
 #define SPRITE_ZBIAS			4
 #define SPRITE_POSITION_ZBIAS	-20.0f
+
+// Jupiter skips the bias on a FLAG_REALLYCLOSE sprite. LT2 tests the bias flag first and it wins,
+// so under LT2SpriteBias a really-close sprite is biased too.
+static inline bool d3d_SpriteWantsBias(const SpriteInstance *pInstance)
+{
+	if (!(pInstance->m_Flags & FLAG_SPRITEBIAS))
+		return false;
+	return g_bLT2SpriteBias || !(pInstance->m_Flags & FLAG_REALLYCLOSE);
+}
+
+// LT2_5SpriteBiasNear: LT 2.5's bias is -2.0, not -20.0
+static inline float d3d_SpritePositionZBias()
+{
+	return g_bLT2_5SpriteBiasNear ? -2.0f : SPRITE_POSITION_ZBIAS;
+}
 
 #define SPRITE_MINFACTORDIST	10.0f
 #define SPRITE_MAXFACTORDIST	500.0f
@@ -303,25 +319,43 @@ static void d3d_DrawRotatableSprite(const ViewParams& Params, SpriteInstance *pI
 		}
 	}
 
-	if((pInstance->m_Flags & FLAG_SPRITEBIAS) && !(pInstance->m_Flags & FLAG_REALLYCLOSE))
+	if(d3d_SpriteWantsBias(pInstance))
 	{
+		// A really-close sprite is drawn in camera space, so its bias runs along the camera's own axes
+		LTVector vBasisPos, vBasisRight, vBasisUp, vBasisForward;
+		if(pInstance->m_Flags & FLAG_REALLYCLOSE)
+		{
+			vBasisPos.Init(0.0f, 0.0f, 0.0f);
+			vBasisRight.Init(1.0f, 0.0f, 0.0f);
+			vBasisUp.Init(0.0f, 1.0f, 0.0f);
+			vBasisForward.Init(0.0f, 0.0f, 1.0f);
+		}
+		else
+		{
+			vBasisPos = Params.m_Pos;
+			vBasisRight = Params.m_Right;
+			vBasisUp = Params.m_Up;
+			vBasisForward = Params.m_Forward;
+		}
+
 		//adjust the points
 		for(uint32 nCurrPt = 0; nCurrPt < nPoints; nCurrPt++)
 		{
-			//get the sprite vertex that we are modifying
-			LTVector& vPt = SpriteVerts[nCurrPt].m_Vec;
+			// The points being drawn. A clipped sprite has up to 45, which wrote past the end of
+			// SpriteVerts when this indexed it.
+			LTVector& vPt = pPoints[nCurrPt].m_Vec;
 
 			//find a point relative to the viewer position
-			LTVector vPtRelCamera = vPt - Params.m_Pos;
+			LTVector vPtRelCamera = vPt - vBasisPos;
 
 			//determine the distance from the camera
-			float fZ = vPtRelCamera.Dot(Params.m_Forward);
+			float fZ = vPtRelCamera.Dot(vBasisForward);
 
 			if(fZ <= NEARZ)
 				continue;
 
 			//find the bias, up to, but not including the near plane
-			float fBiasDist = SPRITE_POSITION_ZBIAS;
+			float fBiasDist = d3d_SpritePositionZBias();
 			if((fZ + fBiasDist) < NEARZ)
 				fBiasDist = NEARZ - fZ;
 			
@@ -329,9 +363,9 @@ static void d3d_DrawRotatableSprite(const ViewParams& Params, SpriteInstance *pI
 			//but have it be the same size
 			float fScale = 1 + fBiasDist / fZ;
 
-			vPt = Params.m_Right * vPtRelCamera.Dot(Params.m_Right) * fScale +
-				  Params.m_Up * vPtRelCamera.Dot(Params.m_Up) * fScale +
-				  (fZ + fBiasDist) * Params.m_Forward + Params.m_Pos;
+			vPt = vBasisRight * vPtRelCamera.Dot(vBasisRight) * fScale +
+				  vBasisUp * vPtRelCamera.Dot(vBasisUp) * fScale +
+				  (fZ + fBiasDist) * vBasisForward + vBasisPos;
 		}
 	}
 #ifdef USE_ID3DXEFFECT
@@ -445,10 +479,11 @@ static void d3d_DrawSprite(const ViewParams& Params, SpriteInstance *pInstance, 
 	SpriteVerts[2].SetupVert(vPos + vRight - vUp, nColor, 1.0f, 1.0f);
 	SpriteVerts[3].SetupVert(vPos - vRight - vUp, nColor, 0.0f, 1.0f);
 
-	if((pInstance->m_Flags & FLAG_SPRITEBIAS) && !(pInstance->m_Flags & FLAG_REALLYCLOSE))
+	// A really-close sprite skipped the near-plane return above, and the scale below divides by fZ
+	if(d3d_SpriteWantsBias(pInstance) && fZ > 0.001f)
 	{
 		//find the bias, up to, but not including the near plane
-		float fBiasDist = SPRITE_POSITION_ZBIAS;
+		float fBiasDist = d3d_SpritePositionZBias();
 		if((fZ + fBiasDist) < NEARZ)
 			fBiasDist = NEARZ - fZ;
 		

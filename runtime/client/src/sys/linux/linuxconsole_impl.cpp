@@ -1079,7 +1079,7 @@ LTRESULT CConsole::LoadBackground()
 		if ( !g_CV_GameDataDir || !g_CV_GameDataDir[0] )
 			return dResult;
 		char szPath[512];
-		LTSNPrintF(szPath, sizeof(szPath), "%s\\console.pcx", g_CV_GameDataDir);
+		LTSNPrintF(szPath, sizeof(szPath), "%s/console.pcx", g_CV_GameDataDir);
 		if ( (pStream = streamsim_Open(szPath, "rb")) == LTNULL )
 			return dResult;
 	}

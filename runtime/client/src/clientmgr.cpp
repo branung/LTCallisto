@@ -56,6 +56,7 @@
 #include "ltmessage_client.h"
 #include "lt1driver.h"
 #include "stringmgr.h"
+#include "unfreed_strings.h"
 #include "debuggeometry.h"
 #include "setupobject.h"
 #include "systimer.h"
@@ -128,7 +129,7 @@ static ILTDrawPrim* g_pLTDrawPrimInternal;
 define_holder_to_instance(ILTDrawPrim, g_pLTDrawPrimInternal, Internal);
 
 #include "vkdefs.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 // How many milliseconds the models animate this frame (whole ms during a demo, as LT1 did)
 static uint32 s_nAnimFrameMS = 0;
@@ -278,6 +279,9 @@ LTRESULT CClientMgr::Init(const char **resTrees, uint32 nResTrees, uint32 nNumCo
     m_AxisOffsets[0] = m_AxisOffsets[1] = m_AxisOffsets[2] = 0.0f;
     memset((void*)m_Commands, 0, sizeof(m_Commands));
     m_iCurInputSlot = 0;
+    memset(m_aLT2_5LastCommands, 0, sizeof(m_aLT2_5LastCommands));
+    m_nLT2_5LastCommands = 0;
+    m_fLT2_5TimeSinceUpdate = 0.0f;
 
 
     // Add files to the file manager.
@@ -543,7 +547,6 @@ LTRESULT CClientMgr::StartShell(StartGameRequest *pRequest)
 
     // A session the LT1 query found is a retail LT1 server, which Jupiter's JoinSession can't speak to.
     // It's joined as a console connect to its address would be, through CLT1Driver
-    extern int32 g_LT1Net;
     if (g_LT1Net && pRequest->m_Type == STARTGAME_CLIENT && !(pRequest->m_flags & SG_LOBBY)
         && pRequest->m_pNetSession && ((NetMgrSession*)pRequest->m_pNetSession)->m_bLT1)
     {
@@ -1422,7 +1425,24 @@ void CClientMgr::ProcessAllInput(bool bForceClear) {
 		SendUpdate(&m_NetMgr, m_pCurShell->m_HostID);
 
 		// LT1ServerCommands: this frame's command states, ahead of the shell's Update and so of the server's tick, as LT1's update packet carried them
-		if (g_bLT1ServerCommands)
+		bool bSendCommands = true;
+		if (g_bLT1ServerCommands && g_bLT2_5CommandSend)
+		{
+			// Die Hard sends when the list of commands on differs from the last one sent, or 0.2 s after the last send.
+			// Its test compares as many bytes of the int32 list as it has commands, so a change that keeps the count and those bytes waits
+			m_fLT2_5TimeSinceUpdate += m_FrameTime;
+			const uint32 nToSave = (nCommandsOn < 64) ? (uint32)nCommandsOn : 64;
+			bSendCommands = nCommandsOn > 64 || nToSave != m_nLT2_5LastCommands
+				|| memcmp(m_aLT2_5LastCommands, commandsOn, nToSave) != 0
+				|| m_fLT2_5TimeSinceUpdate > 0.2f;
+			if (bSendCommands)
+			{
+				memcpy(m_aLT2_5LastCommands, commandsOn, nToSave);
+				m_nLT2_5LastCommands = nToSave;
+				m_fLT2_5TimeSinceUpdate = 0.0f;
+			}
+		}
+		if (g_bLT1ServerCommands && bSendCommands)
 		{
 			uint32 aWords[LT1_COMMAND_WORDS];
 			memset(aWords, 0, sizeof(aWords));
@@ -1463,6 +1483,9 @@ int CClientMgr::GetErrorCode()
 }
 
 
+// Set while a game draws a load-screen frame (ILTLT2_5Client::SetLoadScreenFrame). LT2_5LoadPrecision reads it
+int32 g_bLT2_5LoadScreenFrame = 0;
+
 void CClientMgr::ShowDrawSurface(uint flags)
 {
 	#ifdef LITHTECH_ESD
@@ -1473,7 +1496,10 @@ void CClientMgr::ShowDrawSurface(uint flags)
     graph_mgr->Mgr()->Draw();
 
     if (r_GetRenderStruct()->m_bInitted) {
-        r_GetRenderStruct()->SwapBuffers(flags); }
+        r_GetRenderStruct()->SwapBuffers(flags);
+        // Die Hard is at 24 bits from a world's first rendered frame on, and its load screen's frames leave it at 53
+        if (!g_bLT2_5LoadScreenFrame)
+            g_nLT2_5Fpu53 = 0; }
 }
 
 
@@ -1543,13 +1569,6 @@ void CClientMgr::UpdateAllSounds()
 // ------------------------------------------------------------------ //
 // Internal helpers.
 // ------------------------------------------------------------------ //
-
-static void ClientStringWhine(const char *pString, void *pUser)
-{
-    con_WhitePrintf("Unfreed string: %s", pString);
-}
-
-
 
 static void FreeSpriteList(LTList *pList)
 {
@@ -1758,7 +1777,7 @@ void CClientMgr::Term()
 
     // Kill the ClientDE interface..
     ci_Term();
-    str_ShowAllStringsAllocated(ClientStringWhine, NULL);
+    UnfreedStrings_Report("");
 
     // Kill the file manager.
     client_file_mgr->Term();
@@ -2061,6 +2080,9 @@ void CClientMgr::OnEnterServer() {
     m_ServerConsoleMirror.Alloc = dalloc;
     m_ServerConsoleMirror.Free = dfree;
     cc_InitState(&m_ServerConsoleMirror);
+    m_bServerConsoleMirror = true;
+
+    m_nLT2_5LastCommands = 0;
 }
 
 
@@ -2074,7 +2096,9 @@ void CClientMgr::OnExitServer(CClientShell *pShell) {
     client_file_mgr->OnDisconnect();
 
     // Shutdown the server mirror console state.
-    cc_TermState(&m_ServerConsoleMirror);
+    if (m_bServerConsoleMirror)
+        cc_TermState(&m_ServerConsoleMirror);
+    m_bServerConsoleMirror = false;
 }
 
 void CClientMgr::RunCommandLine(uint32 flags)
@@ -2426,6 +2450,8 @@ bool CClientMgr::MakeCubicEnvMap(CameraInstance *pCamera, uint32 nSize, const ch
 
     Desc.m_Rect.right  = Desc.m_Rect.left + width;
     Desc.m_Rect.bottom = Desc.m_Rect.top + height;
+
+    wide_CorrectSceneFOV(Desc.m_xFov, width, height, width, height);
 
     Desc.m_GlobalLightScale = m_GlobalLightScale;
 

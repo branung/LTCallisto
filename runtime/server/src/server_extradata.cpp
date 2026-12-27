@@ -34,6 +34,7 @@ define_holder(IWorldServerBSP, world_bsp_server);
 
 //Model interface
 #include "iltmodel.h"
+#include "era_vars.h"
 static ILTModel *model;
 define_holder_to_instance(ILTModel, model, Server);
 
@@ -112,8 +113,21 @@ LTRESULT se_ChangeModelFile(LTObject *pObject, const char* pszFile)
 		//see if the models match up, if so, we don't need to reset it
 		pModelInstance->BindModelDB(pModel);
 
+		if (g_bLT2SameModelKeepsAnim)
+		{
+			// LT2 restarts only a tracker that is invalid or on another model, so naming the model a prop already has keeps its animation
+			for (LTAnimTracker *pTracker = pModelInstance->m_AnimTrackers; pTracker; pTracker = pTracker->GetNext())
+			{
+				if (!pTracker->IsValid() || pTracker->GetModel() != pModel)
+					trk_Init(pTracker, pModel, 0);
+				pTracker->m_Flags |= AT_DOCALLBACKS;
+			}
+		}
+		else
+		{
 		// add do callback to trakers.
 		pModelInstance->InitAnimTrackers(AT_DOCALLBACKS);
+		}
 	}
 	else
 	{
@@ -253,7 +267,6 @@ static LTRESULT se_InitWorldModel(LTObject *pObject, ObjectCreateStruct *pStruct
 		newDims = (pModelBsp->m_MaxBox - pModelBsp->m_MinBox) * 0.5f;
 
 		// LT1WorldModelLast: report a binding that differs from Jupiter's first stricmp match
-		extern int32 g_bLT1WorldModelLast;
 		if (g_bLT1WorldModelLast)
 		{
 			for (uint32 i = 0; i < world_bsp_server->NumWorldModels(); i++)
@@ -279,7 +292,7 @@ static LTRESULT se_InitWorldModel(LTObject *pObject, ObjectCreateStruct *pStruct
 	}
 	else
 	{
-		RETURN_ERROR(1, se_InitWorldModel, LT_MISSINGWORLDMODEL);
+		RETURN_ERROR_PARAM(1, se_InitWorldModel, LT_MISSINGWORLDMODEL, pStruct->m_Filename);
 	}
 }
 
@@ -316,7 +329,6 @@ LTRESULT sm_InitExtraData(LTObject *pObject, ObjectCreateStruct *pStruct)
 
 	// LT1WorldModelLast: a world model's filename is a model name compared with case,
 	// and FormatFilename uppercases it on Windows, where the strcmp would then find nothing
-	extern int32 g_bLT1WorldModelLast;
 	if (g_bLT1WorldModelLast &&
 		(pObject->m_ObjectType == OT_WORLDMODEL || pObject->m_ObjectType == OT_CONTAINER))
 	{

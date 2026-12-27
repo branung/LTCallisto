@@ -9,6 +9,7 @@
 #include <stdio.h>
 
 #ifdef __GNUC__
+#include <strings.h>
 #include <string>
 #include <algorithm>
 
@@ -562,7 +563,8 @@ int CString::Compare(LPCTSTR lpsz) const
 int CString::CompareNoCase(LPCTSTR lpsz) const 
 {
 #ifdef __GNUC__
-	return ( ci_string(GetBuffer()) == ci_string(lpsz) );
+	// 0 when equal, as stricmp
+	return strcasecmp(GetBuffer(), lpsz);
 #else
 	return stricmp(GetBuffer(), lpsz); 
 #endif

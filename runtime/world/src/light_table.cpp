@@ -3,7 +3,7 @@
 
 #include "light_table.h"
 #include "ltsysoptim.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 // MACROS...
 #define LTRGB_TO_VECTOR(dest, src)							\

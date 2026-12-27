@@ -74,7 +74,47 @@ private:
 // True if the filename ends in .abc (case-insensitive).
 bool abc_IsABCFilename(const char *pFilename);
 
-// Reads an ABC v6 model and produces the equivalent LTB image
-LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize);
+// True if the stream begins with an "LTBHeader" section, the LTB container Die Hard and the
+// other LT 2.5 licensees ship, which abc_BuildLTBImage reads. The stream's position is restored.
+bool abc_IsSectionedLTB(ILTStream *pStream);
+
+// What abc_CheckV12 reports, counted over vertices in every LOD of every piece
+struct ABCV12Stats
+{
+	uint32  nVerts;         // Vertices examined
+	uint32  nOK;            // Reconstructed from their own weights
+	uint32  nOff;           // Missed the tolerance
+	uint32  nOutOfRange;    // A weight named a node that doesn't exist
+	uint32  nDegenerate;    // Accumulated w was zero
+	uint32  nOverCap;       // More weights than Jupiter can blend
+	uint32  nMaxWeights;    // Most weights on any one vertex
+	uint32  nZeroWeight;    // v13 vertices with no weight (morph models), bound to node 0
+	uint32  nPieces;
+	uint32  nNodes;
+	uint32  nVersion;
+};
+
+// Parses an ABC v12-family model and checks each vertex against the skinning identity.
+// A test entry point that builds no LTB. Returns LT_INVALIDDATA if the image is not v12 or does not parse.
+LTRESULT abc_CheckV12(ILTStream *pStream, ABCV12Stats *pStats);
+
+// A compiled LT 2.5 piece's D3D material
+struct ABCPieceMaterial
+{
+	float m_Diffuse[4];
+	float m_Ambient[4];
+	float m_Emissive[4];
+	float m_Specular[4];
+	float m_fPower;
+};
+
+// Reads an ABC v6 or v9-v13 model, or a sectioned LT 2.5 .ltb, and produces the equivalent LTB image.
+// *pbLT2, when given, says whether the source was the LT2 family (v12 and on) rather than LT1's v6.
+// *pfGlobalRadius, when given, gets an LT2 model's own radius from its header, or -1.
+// *ppMaterials, when given, gets one material per image piece in image order, for a compiled LT 2.5 .ltb only.
+// Every other model leaves it NULL. The caller delete[]s it.
+LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize,
+                           bool *pbLT2 = LTNULL, float *pfGlobalRadius = LTNULL,
+                           ABCPieceMaterial **ppMaterials = LTNULL, uint32 *pnMaterials = LTNULL);
 
 #endif  // __MODEL_ABC_H__

@@ -8,6 +8,7 @@
 #include "common_draw.h"
 #include "setupmodel.h"
 #include "rendershadowlist.h"
+#include "era_vars.h"
 
 extern ModelDraw g_ModelDraw;
 
@@ -25,6 +26,7 @@ extern void d3d_ProcessVolumeEffect(LTObject *pObject);
 
 extern void d3d_DrawSolidModels(const ViewParams& Params);
 extern void d3d_DrawSolidWorldModels(const ViewParams& Params);
+extern void d3d_DrawChromaKeyWorldModels(const ViewParams& Params);
 extern void d3d_DrawSolidPolyGrids(const ViewParams& Params);
 extern void d3d_DrawEarlyTranslucentPolyGrids(const ViewParams& Params);
 extern void d3d_DrawSolidVolumeEffects(const ViewParams& Params);
@@ -53,7 +55,18 @@ LTVector d3d_GetDims_Generic(LTObject *pObject)
 LTVector d3d_GetDims_Model(LTObject *pObject)
 {
 	ModelInstance *pModel = (ModelInstance*)pObject;
-	return pModel->GetModelDB()->m_VisRadius * pModel->m_Scale;
+	Model *pDB = pModel->GetModelDB();
+
+	// LT2ModelGlobalRadius: LT 2.5 culls a model by the file's radius times its largest scale
+	if (g_bLT2ModelGlobalRadius && pDB->m_fLT2GlobalRadius >= 0.0f)
+	{
+		const LTVector &s = pModel->m_Scale;
+		const float fScale = LTMAX(s.x, LTMAX(s.y, s.z));
+		const float r = pDB->m_fLT2GlobalRadius * fScale;
+		return LTVector(r, r, r);
+	}
+
+	return pDB->m_VisRadius * pModel->m_Scale;
 }
 
 LTVector d3d_GetDims_ParticleSystem(LTObject *pObject)
@@ -239,6 +252,9 @@ void d3d_FlushObjectQueues(const ViewParams& Params)
 	//we should draw the models last. They may be tagged as solid but some render styles
 	//may still be using transparency so this is safest if done last
 	d3d_DrawSolidModels(Params);
+
+	// LT2 draws its chroma-key WorldModels after the chroma-key models
+	d3d_DrawChromaKeyWorldModels(Params);
 	
 	// Last, draw all the translucent things.
 	d3d_SetTranslucentObjectStates();

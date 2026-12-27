@@ -8,7 +8,10 @@ CRelevantLightList::CRelevantLightList() :
 	m_nMaxLights(MAX_LIGHTS_SUPPORTED_BY_D3D),
 	m_vAmbient(0, 0, 0),
 	m_vObjectPos(0, 0, 0),
-	m_vObjectDims(0, 0, 0)
+	m_vObjectDims(0, 0, 0),
+	m_bArrival(false),
+	m_nGatherMax(0),
+	m_nGathered(0)
 {
 }
 
@@ -20,6 +23,23 @@ CRelevantLightList::~CRelevantLightList()
 //or find its contribution and add it to the ambient light
 void CRelevantLightList::InsertLight(const CRenderLight& Light, float fConvertToAmbient)
 {
+	//LT 2.5 keeps the first lights to arrive and drops the rest. Nothing is ranked and nothing reaches the ambient.
+	if (m_bArrival)
+	{
+		const bool bGathered = (Light.GetType() != CRenderLight::eLight_Dir);
+		if ((bGathered && (m_nGathered >= m_nGatherMax)) || (m_nNumLights >= MAX_LIGHTS_SUPPORTED_BY_D3D))
+			return;
+
+		const uint32 nSlot = m_nNumLights++;
+		m_Scores[nSlot].m_fScore	= 0.0f;
+		m_Scores[nSlot].m_vSample	= Light.GetLightSample(m_vObjectPos);
+		m_Scores[nSlot].m_nIndex	= nSlot;
+		m_Lights[nSlot]				= Light;
+		if (bGathered)
+			m_nGathered++;
+		return;
+	}
+
 	//figure out the largest lighting component of the light
 	LTVector vSample = Light.GetLightSample(m_vObjectPos);
 	float fScore = LTMAX(vSample.x, LTMAX(vSample.y, vSample.z));
@@ -108,6 +128,20 @@ void CRelevantLightList::ClearList()
 {
 	m_vAmbient.Init(0, 0, 0);
 	m_nNumLights = 0;
+	m_bArrival = false;
+	m_nGathered = 0;
+}
+
+void CRelevantLightList::SetArrivalOrder(bool bOn, uint32 nGatherMax)
+{
+	m_bArrival = bOn;
+	m_nGatherMax = nGatherMax;
+}
+
+void CRelevantLightList::LimitLights(uint32 nMax)
+{
+	if (m_nNumLights > nMax)
+		m_nNumLights = (uint16)nMax;
 }
 
 //this gets a light at a specific location

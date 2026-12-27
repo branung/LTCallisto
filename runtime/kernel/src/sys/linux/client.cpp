@@ -68,8 +68,14 @@ static bool StartClient(ClientGlob *pGlob)
     resTree.push_back("SOUND.REZ");
 
     // The -rez archives from the command line, as on Windows. LT1 games pass theirs this way
-    for (uint32 i = 0; i + 1 < command_line_args->Argc() && resTree.size() < MAX_RESTREES; i++) {
+    for (uint32 i = 0; i + 1 < command_line_args->Argc(); i++) {
         if (strcasecmp(command_line_args->Argv(i), "-rez") == 0) {
+            // A dropped tree otherwise shows up later as a missing file, not a missing archive
+            if (resTree.size() >= MAX_RESTREES) {
+                DebugOut("-rez %s: dropped, more than %u resource trees\n",
+                         command_line_args->Argv(i + 1), (unsigned)MAX_RESTREES);
+                continue;
+            }
             resTree.push_back(command_line_args->Argv(i + 1));
         }
     }
@@ -180,6 +186,9 @@ int RunClientApp()
         LTRESULT dResult = LT_OK;
         for(;;)
         {
+            if (dsi_ClientShutdownRequested())
+                break;
+
             dResult = g_pClientMgr->Update();
             if(dResult != LT_OK)
                 break;
@@ -200,7 +209,9 @@ int RunClientApp()
                 dsi_PrintToConsole("Running for %.1f seconds", (float)(SDL_GetTicks() - g_EngineStartMS) / 1000.0f);
             }
 
-            if (g_CV_CursorCenter && !g_ClientGlob.m_bLostFocus) {
+            const bool bFocusNow = pGlob->m_window &&
+                ((SDL_GetWindowFlags(pGlob->m_window) & SDL_WINDOW_INPUT_FOCUS) != 0);
+            if (g_CV_CursorCenter && bFocusNow && !g_ClientGlob.m_bLostFocus) {
                 SDL_GetWindowSize(pGlob->m_window, &wndRect.w,&wndRect.h);
                 SDL_GetWindowPosition(pGlob->m_window, &wndRect.x,&wndRect.y);
 #if 0

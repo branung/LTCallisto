@@ -7,7 +7,7 @@
 #include "ltbasetypes.h"
 #include "concommand.h"
 #include "packetdefs.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 
 
@@ -119,12 +119,15 @@ int32	g_bLT1DimsDetach = 0; // An object whose box changes size is detached from
 int32	g_bLT1StairSwept = 0; // The stair step's box covers the whole move and moves with each push. Needs LT1StairStep and goes with LT1WorldOnce. Set on both client and server
 int32	g_bLT1WorldOnce = 0; // MoveObject collides with the main world once, after the other objects. Set on both client and server
 int32	g_bLT1SoundStep = 0; // The server's tracked sounds count down by game time rather than system time. Server only
+int32	g_bLT1Reverb = 0; // The room's reverb through the 3D provider's EAX names, as LT1 had it. Only the OpenAL driver answers it. Client only
+int32	g_bLT1SoundOverflow = 0; // A 3D sound that finds every 3D channel taken plays on an ordinary one, instead of waiting and starting late. Client only
 int32	g_bLT1AutoDeactivate = 0; // An object nothing has pinged for its deactivation time stops updating. Needs LT1 vis data. Server only
 int32	g_LT1Net = 0; // A console connect speaks LithTech 1.0's protocol through CLT1Driver, to join a retail Shogo or Blood 2 server. Client only
 int32	g_bLT1ServerCommands = 0; // The client sends its command states at the start of each frame, and the server keeps them for IsCommandOn and OnCommandOn, as LT1's did. Both sides
 int32	g_bLT1ClientPVS = 0; // A client is only sent what LT1's visibility walk reaches from its view, filtered as LT1's, plus its forced objects unfiltered. A world without vis data sends every filed object. Server only
 int32	g_bLT1FileOrder = 0; // The visibility walk meets a node's newest filed objects first, as LT1's does. Server only
 int32	g_bLT1AnimTransition = 0; // A model with FLAG_ANIMTRANSITION holds a newly set animation for ModelTransitionMS, firing no string keys. Set on both client and server
+int32	g_bLT1InvalidAnimNotDone = 0; // A tracker with no model or animation bound answers not stopped, as LT1, AVP2 and Die Hard do. Set on both client and server
 int32	g_bLT1NetInterp = 0; // The client eases a networked object to each update over 1.1 server periods, with no velocity. Prediction 0 still turns the easing off. Set on both client and server
 int32	g_bLT1WorldTouchPos = 0; // A mover's main world touch handler sees the position it was stopped at. Set on both client and server
 int32	g_bLT1SolidResize = 0; // In LT1 a resize only collides for a FLAG_SOLID object, while Jupiter also collides touch notify and container objects. Set on both client and server
@@ -178,12 +181,229 @@ int32	g_bLT1ModelShading = 0; // Shade models with LT1's fixed direction ramp ra
 int32	g_bWidescreenFOV = 0; // Horizontal widescreen - widens the horizontal FOV by aspect/4:3 at render time
 int32	g_CV_ConsoleEcho = 0; // The Linux console also writes every line to stdout
 int32	g_CV_HeadlessWorld = 0; // Load worlds and models a renderer declines, so a build with no renderer can enter a level (for testing)
-int32	g_nEngineEra = 0; // The engine line a game was built for, selecting its era set (era/era.h). 0 Jupiter, 1 LT1
+int32	g_nEngineEra = 0; // The engine line a game was built for, selecting its era set (era/era.h). 0 Jupiter, 1 LT1, 2 LT1.5, 3 LT2, 4 LT2.5
 int32	g_bLT1CollideWithWorld = 0; // Under EngineEra 1, retail Shogo's world walk in place of Jupiter's and the walk vars in it. Both sides
 int32	g_bLT1MotionStep = 0; // Under EngineEra 1, LT1's whole physics step in place of Jupiter's and the stand vars in it. Both sides
 int32	g_bLT1WorldModelLast = 0; // A world model object binds to the LAST model of its name, compared with case, as LT1's list and strcmp do. Read at world load. Both sides
 int32	g_bLT1ObjectPass = 0; // Under EngineEra 1, 25.1's MoveObject, resize and rotation in place of Jupiter's. Both sides
 int32	g_bLT1ZeroMoveSkip = 0; // A world walk for a move under 0.0001 on every axis does nothing, as LT1's does. Both sides
+
+// LT 2.5's object light rules for a converted v66 world: a light's BrightScale multiplies its color, and a light a LightGroup names lights no object.
+// Read when the world is converted so it is set before the world loads. Both sides.
+int32	g_bLT2_5ObjectLights = 0;
+
+// Die Hard bakes no world light into the object light grid: the grid keeps the world's ambient, and every light that
+// lights objects is a StaticLight. Read when the world is converted and loaded, so it is set before the world loads. Both sides.
+int32	g_bLT2_5NoLightGrid = 0;
+
+// LT 2.5 loads a model with any number of pieces, where Jupiter refuses more than MAX_PIECES_PER_MODEL.
+// AVP2's power loader has 68. Both sides.
+int32	g_bLT2_5ModelPieces = 0;
+
+// LT 2.5's command tokenizer: an empty "()" or "" is a one-space token rather than the end of the command, a bracket
+// mid-word starts a new token, and '%' inside brackets is kept. AVP2's AI goal commands carry an empty "()". Both sides
+int32	g_bLT2_5ConParse = 0;
+
+// LT 2.5 sends each non-container object MID_AFFECTPHYSICS with its own pending move, after CalcMotion and before the move.
+// Jupiter sends it to containers only. AVP2's AIs need it to arrive anywhere. Server only
+int32	g_bLT2_5SelfAffectPhysics = 0;
+
+// LT 2.5 keeps an object's acceleration from one update to the next: it clears it just before the update and restores it
+// after each physics step. Jupiter clears it after every step, so AVP2's AIs walked slower the faster the frame rate. Server only
+int32	g_bLT2_5KeepAcceleration = 0;
+
+// Under LT2AutoDeactivate the countdown marks an object, and nothing puts a marked object to sleep, as in Die Hard's build.
+// An object then sleeps only on OBJSTATE_AUTODEACTIVATE_NOW, so a door stays awake past its deactivation time. Server only
+int32	g_bLT2_5DeactivateMarkOnly = 0;
+
+// Die Hard's CalcMotion works through the velocity it is given, which on the client is the object's own.
+// Its friction branch stores the new velocity first and computes the move from it. Both sides.
+int32	g_bLT2_5CalcMotionInPlace = 0;
+
+// Under EngineEra 4, the physics step is Die Hard's: LT2_5MotionStep on the server, LT2_5CalcMotionX87 on the client.
+// Each side's is its own module's function, so each knob is read on one side only
+int32	g_bLT2_5MotionStep = 0;
+int32	g_bLT2_5CalcMotionX87 = 0;
+
+// LT2_5IntersectLine: world rays walk as AVP2's engine walks them, so a ray that starts on a surface does not hit it
+int32	g_bLT2_5IntersectLine = 0;
+// LT2_5OptimizeMask (server): CanOptimizeObject as Die Hard has it, so an object that goes through the world stays in the tree
+int32	g_bLT2_5OptimizeMask = 0;
+// LT2_5AttachRotate (server): an attached world model that is solid, a container or touch notified turns with its parent through RotateWorldModel
+int32	g_bLT2_5AttachRotate = 0;
+// LT2_5MoveResetsNodes (server): moving or rotating a model clears its cached node transforms, as the client's moves do
+int32	g_bLT2_5MoveResetsNodes = 0;
+// ZeroNewObjects (server): a game object's memory is zeroed before its constructor runs, because Die Hard's objects leave members unset
+int32	g_bZeroNewObjects = 0;
+// UpdateElapsedTime (server): inside the update of an object on the 0.01 s cadence, GetFrameTime answers the time since its last
+// update when that is longer than the frame, so an object that moves by the frame time keeps its speed above 100 fps
+int32	g_bUpdateElapsedTime = 0;
+// LT2_5CommandSend (client, with LT1ServerCommands): the commands go to the server only when the list of commands on changes,
+// or 0.2 s after the last send, as Die Hard's client sends them
+int32	g_bLT2_5CommandSend = 0;
+// LT2_5MoverX87: CalculateCollisionResponse sums V.N in Die Hard's order, z, y, x
+int32	g_bLT2_5MoverX87 = 0;
+// LT2_5SetPosRadius (SetPos gives an object its radius) is defined beside LTObject.
+// Die Hard's arithmetic to the last bit, LT2_5RotationX87, LT2_5NodeEval, LT2_5SlerpExe, LT2_5SocketMatrix
+// and LT2_5LoadPrecision, is defined beside the code each switches.
+
+// Three rules of Die Hard's mover, each set on both sides. LT2_5StairBand: the stair pass's band is a fixed
+// (16 + 0.5) * 0.5. LT2_5CylinderOnce: a FLAG2_PLAYERCOLLIDE mover gets one cylinder pass, whatever it hits.
+// LT2_5NoWorldBlockers: no world blocker calls, before the walk or after a cylinder hit.
+int32	g_bLT2_5StairBand = 0;
+int32	g_bLT2_5CylinderOnce = 0;
+int32	g_bLT2_5NoWorldBlockers = 0;
+
+// LT2_5PBlockCollide: a box, cylinder or stair walk takes the tree of the world PBlock that holds the move's start.
+// The PBlocks leave out nodes whose polygons aren't solid, which the whole BSP can hide a solid polygon behind.
+// Read at world load and at each move, on both sides
+int32	g_bLT2_5PBlockCollide = 0;
+
+// LT2MoveInPlace: the client's ILTPhysics::MoveObject runs a move to the object's own position, as LT2's does.
+// It pushes the object out of what it overlaps. The server's still returns early
+int32	g_bLT2MoveInPlace = 0;
+
+// Four more rules of Die Hard's mover, each set on both sides.
+// LT2_5CollideAll: every candidate the movement box finds is collided, with no overlap test before the move.
+// LT2_5PolyTest: a polygon is tested as a fan of triangles. LT2_5StairPass: a stair pass can climb two steps,
+// keeps both ends raised and counts its lift only on a move's first try. LT2_5PushbackStale: a box that starts
+// inside a polygon ends its walk 50 steps back along its move, because the loop never rebuilds the box
+int32	g_bLT2_5CollideAll = 0;
+int32	g_bLT2_5PolyTest = 0;
+int32	g_bLT2_5StairPass = 0;
+int32	g_bLT2_5PushbackStale = 0;
+
+// A model piece with its own D3D material, from a compiled LT 2.5 .ltb, is lit with it when it draws with the backup render style,
+// rather than with the style's ambient 1, diffuse 0.8 and no emissive.
+int32	g_bLT2_5PieceMaterial = 0;
+
+// LT 2.5's model blend. An additive or multiply model blends at full alpha, and below full alpha or with
+// FLAG2_LT2_5BLEND or FLAG2_LT2_5FADE it is drawn SRCALPHA/INVSRCALPHA by the object's alpha, a fading corpse writing z.
+int32	g_bLT2_5ModelBlend = 0;
+
+// FLAG_SPRITEBIAS pulls a sprite 2 units toward the camera, as LT 2.5's does, not 20. Client only.
+int32	g_bLT2_5SpriteBiasNear = 0;
+
+// An object with FLAG2_LT2_5VISOFF skips every visibility test, as LT 2.5's "visoff" does
+int32	g_bLT2_5VisOff = 0;
+
+// An LT2 model is culled by its file's own radius times its largest scale, as LT 2.5 culls it, not by the
+// converter's bind pose radius
+int32	g_bLT2ModelGlobalRadius = 0;
+
+// LT 2.5's model light law. Every light that reaches a model is a D3D point light with attenuation
+// 0.7 + (2 / r^2) d^2 and range r^2.
+int32	g_bLT2_5ModelLightLaw = 0;
+
+// A model keeps the first min(MaxModelLights, 16) lights to reach it and drops the rest, with four device lights,
+// or five with a dynamic one, as LT 2.5 does. Jupiter ranks them and folds the rest into the ambient.
+int32	g_bLT2_5ModelLightSlots = 0;
+
+// LT2_5LiveMusic: DirectMusic segments are synthesized as they are heard, by one performance for the level, on the
+// beat or measure the control file or the segment asks for, with the control file's reverb and the game's volume in
+// hundredths of a dB. Read when a level's music loads.
+int32	g_bLT2_5LiveMusic = 0;
+
+// The render mode list reports an X8R8G8B8 mode as 24 bits, as LT 2.5's renderer does
+int32	g_bLT2_5ModeDepth24 = 0;
+
+// A model with no render style of its own is alpha-tested by its skin's AlphaRef, as a world surface is.
+// Without it NOLF's masked foliage draws as solid quads.
+int32	g_bLT2ModelAlphaRef = 0;
+
+// An opaque model carrying FLAG2_LT2CHROMAKEY is drawn after the other solid models, alpha-tested GREATER
+// against its skin's AlphaRef or 0, as LT2 draws AVP2's aliens
+int32	g_bLT2ModelChromaKey = 0;
+
+// The chroma-key model pass also blends SRCALPHA / INVSRCALPHA, as Die Hard's engine does, so a keyed skin's
+// soft edges blend instead of drawing solid. Needs LT2ModelChromaKey.
+int32	g_bLT2_5ModelChromaKeyBlend = 0;
+
+// An opaque WorldModel carrying FLAG2_LT2CHROMAKEY is drawn after the chroma-key models, alpha-tested and
+// blended, a lightmapped face as texture times lightmap.
+int32	g_bLT2WorldModelChromaKey = 0;
+
+// A model with an object alpha below 1 blends, FLAG2_ADDITIVE or FLAG2_MULTIPLY choosing the factors and the
+// fog color. LT1ObjectColor's blend without LT1's object color.
+int32	g_bLT2ModelBlend = 0;
+
+// A translucent WorldModel whose polygon 0 is SURF_ADDITIVE is drawn ONE/ONE with the fog color 0, as LT2 draws it
+int32	g_bLT2WorldModelAdditive = 0;
+
+// A sky WorldModel blends by its polygon 0's surface flags, as LT2's does, and a transparent dome at alpha 0 isn't drawn
+int32	g_bLT2SkyObjectAlpha = 0;
+
+// FLAG_SPRITEBIAS biases a FLAG_REALLYCLOSE sprite too, as LT2's does, and is sent to clients. Set on both client and server.
+int32	g_bLT2SpriteBias = 0;
+
+// A model whose first flags word carries bit 5, LT2's FLAG_ENVIRONMENTMAP, gets the chrome pass in LT2's frame,
+// and the bit is sent to clients. Set on both client and server.
+int32	g_bLT2ModelEnvMap = 0;
+
+// A world surface whose texture is a sprite (.spr) takes the sprite's frame 0 at load - as LT2's loader does - instead of trying the file as a DTX
+int32	g_bLT2SurfaceSprite = 0;
+
+// LT2's model light law: the sun lerps from the ambient by N.L, and a light is accepted when |model - light| - VisRadius
+// < radius, blends a cone from inner to outer color, and adds color * (1 - d^2/r^2) * (L.N) with L fixed per model.
+// Drawn exactly by a vertex shader where the mesh allows, otherwise as one directional light per light. Client side.
+int32	g_bLT2ModelLights = 0;
+
+// LT2's resize: LT1GrowDim's probes and axis order, and a partial resize is kept. The embed checks stay LT1ObjectDims's
+int32	g_bLT2ObjectDims = 0;
+
+// LT 2.x's stair pass keeps the velocity impulse of each plane it steps onto, so a walking player's gravity is cancelled along
+// the slope. Jupiter discards it
+int32	g_bLT2TalonStairImpulse = 0;
+// A player cylinder backing out of a wall reflects along it at twice the depth, as LT 2.x's does. Jupiter uses once
+int32	g_bLT2CylinderSide2 = 0;
+// The clearance a stair lift adds above the floor. LT 2.x adds none
+float	g_fLT2StairGap = 0.01f;
+// A compressed world position uses LT2's encoding: 16 bits an axis, truncated, over the v66 world's header extents.
+// Only for a converted v66 world. Set on both client and server.
+int32	g_bLT2CompPos16 = 0;
+
+// LT 2.x's server SetCurAnim answers LT_OK, and setting the playing animation again sends CF_FORCEMODELINFO,
+// so the client restarts it too
+int32	g_bLT2TalonCurAnim = 0;
+// LT 2.x's server SetCurAnimTime stores the time and resets the tracker at it, so no blend is left running
+int32	g_bLT2TalonCurAnimTime = 0;
+
+// LT2's object auto deactivation, under the server's AutoDeactivate console variable. A countdown marks an object, and at the
+// end of the frame the client's PVS walk wakes what it reaches and the rest sleep. The converter reads it too, so the VisBSP
+// keeps its PVS, which means it must be set before the world loads, on both sides
+int32	g_bLT2AutoDeactivate = 0;
+
+// A model with FLAG_ANIMTRANSITION holds a newly set animation for that animation's own interpolation time, which the v12
+// converter then writes into the model. LT1AnimTransition's gate without its ModelTransitionMS fallback. Both sides
+int32	g_bLT2AnimTransition = 0;
+// With LT2AnimTransition, the hold is asked for by bit 7 of the object's flags, LT2's FLAG_ANIMTRANSITION, not Jupiter's bit 22
+int32	g_bLT2AnimTransitionBit7 = 0;
+// The server's animation records go to the client object's own trackers in list order, and none is added or removed.
+// Jupiter matches by id and removes every tracker the server didn't name, the client shell's included
+int32	g_bLT2AnimInfoByOrder = 0;
+// With LT2AnimInfoByOrder, a new model's records are applied again after SpecialEffectNotify, so a tracker the client shell
+// added there gets its weight set. Otherwise a model whose animation never changes is never drawn
+int32	g_bLT2AnimInfoTwice = 0;
+
+// A local client's PreLoadWorld gets the world as the server was asked for it, in the game's own spelling, 
+// as LT2's model_SetWorldName gave it.
+int32	g_bLT2LocalPreLoadServerName = 0;
+char	g_szLT2ServerWorldName[_MAX_PATH] = "";
+
+// AutoDeactivate as an engine variable, one value either console sets, as Die Hard binds it. With LT2_5AutoDeactivateGlobal
+// LT2AutoDeactivate reads it in place of the server console's variable, because Die Hard's client sets it and its server never does
+int32	g_nAutoDeactivate = 0;
+int32	g_bLT2_5AutoDeactivateGlobal = 0;
+
+// A tracker's time goes to the client as Die Hard sends it, a word share of the animation's length, to within a millisecond
+// rounded down. Jupiter rounds up to 8 ms and runs the client ahead. The wire changes, so set it on both sides or neither
+int32	g_bLT2_5AnimShare = 0;
+// An animation update leaves out a tracker the game has marked sent: the game writes 4 into its send word when it
+// changes the tracker, the writer sends it once and stores 2, and a tracker holding 2 is no longer sent
+int32	g_bLT2_5TrackerSend = 0;
+// Giving a model the model it already has keeps its animation, as LT2 restarts only a tracker that is invalid or on
+// another model. Jupiter restarts every tracker on animation 0
+int32	g_bLT2SameModelKeepsAnim = 0;
 
 int32	g_CV_MasterPaletteMode = 2;
 
@@ -231,6 +451,13 @@ LTCommandVar	*g_pNameVar = LTNULL;
 LTBOOL		g_bUpdateServer = LTTRUE;
 
 int32	g_nSoundDebugLevel = 0;
+const char*	g_CV_SoundDriver = NULL; // "DirectSound" makes a Windows build with OpenAL use the DirectSound driver. Read when the sound starts
+// Whether the OpenAL driver is heard while another window is in front. DirectSound isn't, so Windows starts at 0
+#ifdef _WIN32
+int32	g_nSoundInBackground = 0;
+#else
+int32	g_nSoundInBackground = 1;
+#endif
 LTBOOL	g_bSoundShowCounts = LTFALSE;
 int32	g_nMusicTrace = 0; // One line per LT1 music section sequenced, rendered and started. Off by default
 
@@ -404,6 +631,8 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("CollideParticles", &g_CV_CollideParticles),
 	EV_LONG("SoundShowCounts", &g_bSoundShowCounts),
 	EV_LONG("SoundDebugLevel", &g_nSoundDebugLevel),
+	EV_STRING("SoundDriver", &g_CV_SoundDriver),
+	EV_LONG("SoundInBackground", &g_nSoundInBackground),
 	EV_LONG("MusicTrace", &g_nMusicTrace),
 	EV_LONG("ErrorLog", &g_bErrorLog),
 	EV_LONG("AlwaysFlushLog", &g_bAlwaysFlushLog),
@@ -443,12 +672,15 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT1StairSwept", &g_bLT1StairSwept),
 	EV_LONG("LT1WorldOnce", &g_bLT1WorldOnce),
 	EV_LONG("LT1SoundStep", &g_bLT1SoundStep),
+	EV_LONG("LT1Reverb", &g_bLT1Reverb),
+	EV_LONG("LT1SoundOverflow", &g_bLT1SoundOverflow),
 	EV_LONG("LT1AutoDeactivate", &g_bLT1AutoDeactivate),
 	EV_LONG("LT1Net", &g_LT1Net),
 	EV_LONG("LT1ServerCommands", &g_bLT1ServerCommands),
 	EV_LONG("LT1ClientPVS", &g_bLT1ClientPVS),
 	EV_LONG("LT1FileOrder", &g_bLT1FileOrder),
 	EV_LONG("LT1AnimTransition", &g_bLT1AnimTransition),
+	EV_LONG("LT1InvalidAnimNotDone", &g_bLT1InvalidAnimNotDone),
 	EV_LONG("LT1NetInterp", &g_bLT1NetInterp),
 	EV_LONG("LT1WorldTouchPos", &g_bLT1WorldTouchPos),
 	EV_LONG("LT1SolidResize", &g_bLT1SolidResize),
@@ -510,6 +742,77 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT1WorldModelLast", &g_bLT1WorldModelLast),
 	EV_LONG("LT1ObjectPass", &g_bLT1ObjectPass),
 	EV_LONG("LT1ZeroMoveSkip", &g_bLT1ZeroMoveSkip),
+	EV_LONG("LT2_5ObjectLights", &g_bLT2_5ObjectLights),
+	EV_LONG("LT2_5NoLightGrid", &g_bLT2_5NoLightGrid),
+	EV_LONG("LT2_5ModelPieces", &g_bLT2_5ModelPieces),
+	EV_LONG("LT2_5ConParse", &g_bLT2_5ConParse),
+	EV_LONG("LT2_5SelfAffectPhysics", &g_bLT2_5SelfAffectPhysics),
+	EV_LONG("LT2_5KeepAcceleration", &g_bLT2_5KeepAcceleration),
+	EV_LONG("LT2_5DeactivateMarkOnly", &g_bLT2_5DeactivateMarkOnly),
+	EV_LONG("LT2_5CalcMotionInPlace", &g_bLT2_5CalcMotionInPlace),
+	EV_LONG("LT2_5MotionStep", &g_bLT2_5MotionStep),
+	EV_LONG("LT2_5CalcMotionX87", &g_bLT2_5CalcMotionX87),
+	EV_LONG("LT2_5IntersectLine", &g_bLT2_5IntersectLine),
+	EV_LONG("LT2_5OptimizeMask", &g_bLT2_5OptimizeMask),
+	EV_LONG("LT2_5AttachRotate", &g_bLT2_5AttachRotate),
+	EV_LONG("LT2_5MoveResetsNodes", &g_bLT2_5MoveResetsNodes),
+	EV_LONG("ZeroNewObjects", &g_bZeroNewObjects),
+	EV_LONG("UpdateElapsedTime", &g_bUpdateElapsedTime),
+	EV_LONG("LT2_5CommandSend", &g_bLT2_5CommandSend),
+	EV_LONG("LT2_5SetPosRadius", &g_bLT2_5SetPosRadius),
+	EV_LONG("LT2_5MoverX87", &g_bLT2_5MoverX87),
+	EV_LONG("LT2_5RotationX87", &g_bLT2_5RotationX87),
+	EV_LONG("LT2_5NodeEval", &g_bLT2_5NodeEval),
+	EV_LONG("LT2_5SlerpExe", &g_bLT2_5SlerpExe),
+	EV_LONG("LT2_5SocketMatrix", &g_bLT2_5SocketMatrix),
+	EV_LONG("LT2_5LoadPrecision", &g_bLT2_5LoadPrecision),
+	EV_LONG("LT2_5StairBand", &g_bLT2_5StairBand),
+	EV_LONG("LT2_5CylinderOnce", &g_bLT2_5CylinderOnce),
+	EV_LONG("LT2_5NoWorldBlockers", &g_bLT2_5NoWorldBlockers),
+	EV_LONG("LT2_5PBlockCollide", &g_bLT2_5PBlockCollide),
+	EV_LONG("LT2MoveInPlace", &g_bLT2MoveInPlace),
+	EV_LONG("LT2_5CollideAll", &g_bLT2_5CollideAll),
+	EV_LONG("LT2_5PolyTest", &g_bLT2_5PolyTest),
+	EV_LONG("LT2_5StairPass", &g_bLT2_5StairPass),
+	EV_LONG("LT2_5PushbackStale", &g_bLT2_5PushbackStale),
+	EV_LONG("LT2_5PieceMaterial", &g_bLT2_5PieceMaterial),
+	EV_LONG("LT2_5ModelBlend", &g_bLT2_5ModelBlend),
+	EV_LONG("LT2_5SpriteBiasNear", &g_bLT2_5SpriteBiasNear),
+	EV_LONG("LT2_5VisOff", &g_bLT2_5VisOff),
+	EV_LONG("LT2ModelGlobalRadius", &g_bLT2ModelGlobalRadius),
+	EV_LONG("LT2_5ModelLightLaw", &g_bLT2_5ModelLightLaw),
+	EV_LONG("LT2_5ModelLightSlots", &g_bLT2_5ModelLightSlots),
+	EV_LONG("LT2_5ModeDepth24", &g_bLT2_5ModeDepth24),
+	EV_LONG("LT2_5LiveMusic", &g_bLT2_5LiveMusic),
+	EV_LONG("LT2SurfaceSprite", &g_bLT2SurfaceSprite),
+	EV_LONG("LT2ModelAlphaRef", &g_bLT2ModelAlphaRef),
+	EV_LONG("LT2ModelChromaKey", &g_bLT2ModelChromaKey),
+	EV_LONG("LT2_5ModelChromaKeyBlend", &g_bLT2_5ModelChromaKeyBlend),
+	EV_LONG("LT2WorldModelChromaKey", &g_bLT2WorldModelChromaKey),
+	EV_LONG("LT2ModelBlend", &g_bLT2ModelBlend),
+	EV_LONG("LT2WorldModelAdditive", &g_bLT2WorldModelAdditive),
+	EV_LONG("LT2SpriteBias", &g_bLT2SpriteBias),
+	EV_LONG("LT2SkyObjectAlpha", &g_bLT2SkyObjectAlpha),
+	EV_LONG("LT2ModelEnvMap", &g_bLT2ModelEnvMap),
+	EV_LONG("LT2ModelLights", &g_bLT2ModelLights),
+	EV_LONG("LT2ObjectDims", &g_bLT2ObjectDims),
+	EV_LONG("LT2TalonStairImpulse", &g_bLT2TalonStairImpulse),
+	EV_LONG("LT2CylinderSide2", &g_bLT2CylinderSide2),
+	EV_FLOAT("LT2StairGap", &g_fLT2StairGap),
+	EV_LONG("LT2CompPos16", &g_bLT2CompPos16),
+	EV_LONG("LT2TalonCurAnim", &g_bLT2TalonCurAnim),
+	EV_LONG("LT2TalonCurAnimTime", &g_bLT2TalonCurAnimTime),
+	EV_LONG("LT2AutoDeactivate", &g_bLT2AutoDeactivate),
+	EV_LONG("LT2AnimTransition", &g_bLT2AnimTransition),
+	EV_LONG("LT2AnimTransitionBit7", &g_bLT2AnimTransitionBit7),
+	EV_LONG("LT2AnimInfoByOrder", &g_bLT2AnimInfoByOrder),
+	EV_LONG("LT2AnimInfoTwice", &g_bLT2AnimInfoTwice),
+	EV_LONG("LT2LocalPreLoadServerName", &g_bLT2LocalPreLoadServerName),
+	EV_LONG("AutoDeactivate", &g_nAutoDeactivate),
+	EV_LONG("LT2_5AutoDeactivateGlobal", &g_bLT2_5AutoDeactivateGlobal),
+	EV_LONG("LT2_5AnimShare", &g_bLT2_5AnimShare),
+	EV_LONG("LT2_5TrackerSend", &g_bLT2_5TrackerSend),
+	EV_LONG("LT2SameModelKeepsAnim", &g_bLT2SameModelKeepsAnim),
 	EV_LONG("FullLightScale", &g_CV_FullLightScale),
 	EV_LONG("ForceClear", &g_CV_ForceClear),
 	EV_LONG("ModelTransitionMS", &g_CV_ModelTransitionMS),

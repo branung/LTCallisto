@@ -60,6 +60,10 @@ struct ObjectCreateStruct;
 #include "transformmaker.h"
 #endif
 
+#ifndef __ERA_VARS_H__
+#include "era_vars.h"
+#endif
+
 #define INVALID_OBJECTID ((unsigned short)-1)
 
 #define INVALID_SERIALIZEID 0xFFFF
@@ -77,6 +81,7 @@ struct ObjectCreateStruct;
 #define IFLAG_MAINWORLDMODEL	(1<<9)	// Is this object the main world model?
 
 #define IFLAG_AUTODEACTIVATED	(1<<13) // LT1AutoDeactivate: the countdown ran out.. so no update, animation or physics until awoken.
+#define IFLAG_LT25DEACTIVATENOW	(1<<14) // LT2AutoDeactivate: the countdown ran out, and the object sleeps at the frame's end unless a client sees it. Not in the inactive mask
 
 // Just a helper to see if an object is inactive.
 #define IFLAG_INACTIVE_MASK (IFLAG_INACTIVE|IFLAG_INACTIVE_TOUCH|IFLAG_AUTODEACTIVATED)
@@ -122,7 +127,6 @@ struct ClientData
 
     void            *m_pUserData;       // User data..
 };
-
 
 // All objects sitting in the BSP are LTObjects.
 class LTObject : public WorldTreeObj
@@ -193,7 +197,8 @@ public:
 	bool IsTranslucent() const
 	{
 		return	(m_ColorA < 255) ||										//our alpha isn't completely solid
-				(m_Flags2 & (FLAG2_ADDITIVE | FLAG2_FORCETRANSLUCENT));	// or they have a flag set forcing translucency
+				(m_Flags2 & (FLAG2_ADDITIVE | FLAG2_FORCETRANSLUCENT |
+				             FLAG2_LT2_5BLEND));						// or they have a flag set forcing translucency
 	}
 
 	// Determines if this object is paused or not
@@ -204,7 +209,8 @@ public:
 
     // Get/Set position and dims.  These automatically update m_MinBox and m_MaxBox.
     const LTVector &GetPos() const					{ return m_Pos; }
-    void			SetPos(const LTVector &pos)		{ m_Pos = pos; m_MinBox = m_Pos - m_Dims; m_MaxBox = m_Pos + m_Dims; }
+    void			SetPos(const LTVector &pos)		{ m_Pos = pos; m_MinBox = m_Pos - m_Dims; m_MaxBox = m_Pos + m_Dims;
+												  if (g_bLT2_5SetPosRadius) m_Radius = m_Dims.Mag() + 0.1f; }
 
 	void			SetDims(const LTVector &dims)	{ m_Dims = dims; UpdateBBox(GetPos(), m_Dims); m_Radius = m_Dims.Mag() + 0.1f; }
 	const LTVector& GetDims() const					{ return m_Dims; }
@@ -521,7 +527,8 @@ public:
 	// if a pointer to model is going to be kept for long, add-ref please.
     Model*              GetModelDB()                            { return m_AnimTracker.GetModel(); }
 
-    bool                IsPieceHidden(uint32 index) const       { ASSERT(index < MAX_PIECES_PER_MODEL); return !!(m_HiddenPieces[index / 32] & (1 << (index % 32))); }
+    // A piece past the mask, from a model loaded under LT2_5ModelPieces, is never hidden
+    bool                IsPieceHidden(uint32 index) const       { return index < MAX_PIECES_PER_MODEL && !!(m_HiddenPieces[index / 32] & (1 << (index % 32))); }
 
     // Hidden skeleton nodes
     // The ABC loader emits one bone set per node

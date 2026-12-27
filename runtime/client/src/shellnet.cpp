@@ -58,7 +58,7 @@ define_holder(ILTClient, ilt_client);
 
 //IClientShell game client shell object.
 #include "iclientshell.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IClientShell *i_client_shell;
 define_holder(IClientShell, i_client_shell);
 
@@ -116,11 +116,11 @@ static LTRESULT SwitchModelAnim(CClientShell *pShell,
         return LT_OK;
     }
 
-	// LT1AnimTransition: only a change of animation starts the hold.
+	// LT1AnimTransition and LT2AnimTransition: only a change of animation starts the hold.
 	// Model info updates can resync the same animation every frame, which would keep restarting it.
 	// During a hold the resync is ignored, since the server is holding too. Otherwise it only corrects the animation's time
 	{
-		if (g_bLT1AnimTransition && animIndex == trk_GetCurAnimIndex(pTracker))
+		if ((g_bLT1AnimTransition || g_bLT2AnimTransition) && animIndex == trk_GetCurAnimIndex(pTracker))
 		{
 			if (pTracker->m_InterpolationMS != NOT_INTERPOLATING)
 				return LT_OK;
@@ -212,14 +212,23 @@ static void RemoveTaggedTrackers(ModelInstance* pInst)
 }
 
 // Reads and applies animation info out of the packet.
+
+// LT2AnimInfoTwice: a new model's animation records, kept to be applied again after SpecialEffectNotify
+static CPacket_Read s_cNewAnimInfo;
+static bool s_bNewAnimInfo = false;
+
 static LTRESULT ReadAnimInfo(CClientShell *pShell, 
 							 ModelInstance *pInst, 
 							 CPacket_Read &cPacket,
 							 bool bAllowTransition,
 							 bool bAllowReset)
 {
+	// LT2AnimInfoByOrder: the k-th tracker sent goes to the k-th tracker in the object's own list
+	const bool bByOrder = g_bLT2AnimInfoByOrder != 0;
+	LTAnimTracker *pNextByOrder = (bByOrder && pInst) ? pInst->m_AnimTrackers : LTNULL;
+
 	//we first need to tag every tracker as one that needs to be removed
-	if( pInst )
+	if( pInst && !bByOrder )
 		TagTrackersForRemove(pInst);
 
 	bool bFirstTracker = true;
@@ -258,7 +267,12 @@ static LTRESULT ReadAnimInfo(CClientShell *pShell,
 			MODELINFO_ANIMTIME_SIZE2,
 			MODELINFO_ANIMTIME_SIZE3
 		};
-		nAnimTime = cPacket.ReadBits(aAnimLengths[nAnimSizeType]) * MODELINFO_ANIMTIME_RES;
+		nAnimTime = cPacket.ReadBits(aAnimLengths[nAnimSizeType]);
+		// Under LT2_5AnimShare the server sent whole milliseconds
+		{
+			if (!g_bLT2_5AnimShare)
+				nAnimTime *= MODELINFO_ANIMTIME_RES;
+		}
 
 		if (bFirstTracker) 
 		{
@@ -280,6 +294,20 @@ static LTRESULT ReadAnimInfo(CClientShell *pShell,
 			fAnimRate = cPacket.Readfloat();
 		else
 			fAnimRate = MODELINFO_RATEMODIFIER_DEFAULT;
+
+		// LT2 takes the next tracker in the object's list, whatever its id. Past the end of the list the entry is dropped
+		if( pInst && bByOrder )
+		{
+			LTAnimTracker *pTracker = pNextByOrder;
+			if (!pTracker)
+				continue;
+			pNextByOrder = pTracker->GetNext();
+			if (bDirty)
+				SwitchModelAnim(pShell, pInst, pTracker, nAnimIndex, bLooping, bPlaying, nAnimTime,
+					fAnimRate, bAllowTransition, bAllowReset);
+			pTracker->m_TimeRef.m_iWeightSet = nWeightSet;
+			continue;
+		}
 
 		//we've finished reading in all the data for the tracker, so now create it
 		if( pInst )
@@ -330,7 +358,7 @@ static LTRESULT ReadAnimInfo(CClientShell *pShell,
     }
 
 	//now we can go through and any anim tracker that still has a remove flag can be removed
-	if( pInst )
+	if( pInst && !bByOrder )
 		RemoveTaggedTrackers(pInst);
 
 	return LT_OK;
@@ -440,8 +468,13 @@ static LTRESULT UnpackObjectChange( CClientShell *pShell,
 	{
         if (pObject->m_ObjectType == OT_MODEL) 
 		{
-		
-         
+			// LT2AnimInfoTwice: a new model's records are kept for the second pass after SpecialEffectNotify
+			if ((changeFlags & CF_NEWOBJECT) && g_bLT2AnimInfoByOrder && g_bLT2AnimInfoTwice)
+			{
+				s_cNewAnimInfo = cPacket;
+				s_bNewAnimInfo = true;
+			}
+
 		   dResult = ReadAnimInfo(pShell, 
 								   ToModel(pObject), 
 								   cPacket, 
@@ -464,7 +497,7 @@ static LTRESULT UnpackObjectChange( CClientShell *pShell,
 	{
         // Read in the flags but keep anything that wasn't in the client flag mask.
         pObject->m_Flags = cPacket.Readuint32() | (pObject->m_Flags & ~ClientFlagMask());	// 32 bits, see clientflagmask.h
-        pObject->m_Flags2 = cPacket.Readuint16();
+        pObject->m_Flags2 = cPacket.Readuint32();	// 32 bits, because the port's own FLAG2 bits sit above 15
         pObject->m_UserFlags = cPacket.Readuint32();
     }
 
@@ -763,6 +796,9 @@ static LTRESULT ReadPlaySound(CClientShell *pShell, CPacket_Read &cPacket)
         }
     }
 
+    if (playSoundInfo.m_dwFlags & PLAYSOUND_CTRL_TYPE)
+        playSoundInfo.m_nSoundVolumeClass = cPacket.Readuint8();
+
     playSoundInfo.m_UserData = cPacket.Readuint32();
 
     g_pClientMgr->PlaySound(&playSoundInfo, &playSoundFileRef, 0.0f);
@@ -857,8 +893,21 @@ inline LTRESULT ReadObjectSubPacket(CClientShell *pShell,
 						CSubMsg_Client(CPacket_Read(cSFXData)));
                 }
             }
+
+			// LT2AnimInfoTwice: the same records again, transition off and reset on
+			if (s_bNewAnimInfo && pObject->m_ObjectType == OT_MODEL)
+			{
+				CPacket_Read cAgain = s_cNewAnimInfo;
+				ReadAnimInfo(pShell, ToModel(pObject), cAgain, false, true);
+			}
         }
     }
+
+	if (s_bNewAnimInfo)
+	{
+		s_bNewAnimInfo = false;
+		s_cNewAnimInfo.Clear();
+	}
 
     return LT_OK;
 }
@@ -948,6 +997,9 @@ static LTRESULT ReadNewSoundInfo(CClientShell *pShell, CPacket_Read &cPacket, Pl
         *pfOffsetTime = 0;
     }
 
+    if (pPlaySoundInfo->m_dwFlags & PLAYSOUND_CTRL_TYPE)
+        pPlaySoundInfo->m_nSoundVolumeClass = cPacket.Readuint8();
+
     pPlaySoundInfo->m_UserData = cPacket.Readuint32();
 
     if (bLocalOverride) 
@@ -1023,8 +1075,20 @@ inline LTRESULT ReadSoundSubPacket(CClientShell *pShell, CPacket_Read &cPacket, 
         }
     }
 
+    // Server is fading the sound out (LT 2.5's KillSoundFade).
+    if (flags & CF_SOUNDFADE)
+	{
+        const uint8 nFadeTime = cPacket.Readuint8();
+        if (pSoundInst)
+		{
+            if (nFadeTime)
+                pSoundInst->FadeOut((float)nFadeTime * 0.1f);
+            else
+                pSoundInst->EndLoop();
+        }
+    }
     // Server is killing the loop.
-    if (flags & CF_SOUNDINFO) 
+    else if (flags & CF_SOUNDINFO) 
 	{
         if (pSoundInst) 
 		{
@@ -1068,7 +1132,7 @@ static LTRESULT ReadObjectRemoves(CClientShell *pShell, CPacket_Read &cPacket)
                 pSoundInstance = (CSoundInstance *)pRecord->m_pRecordData;
 
                 // If sound is ending a loop, then just flag it for removal.
-                if (pSoundInstance->GetSoundInstanceFlags() & SOUNDINSTANCEFLAG_ENDLOOP) 
+                if (pSoundInstance->GetSoundInstanceFlags() & (SOUNDINSTANCEFLAG_ENDLOOP | SOUNDINSTANCEFLAG_FADE)) 
 				{
                     pSoundInstance->DisconnectFromServer();
                 }
@@ -1408,7 +1472,8 @@ static LTRESULT OnConsoleVar(CClientShell *pShell, CPacket_Read &cPacket)
 	char *pszStringVal = (char*)alloca(nValueLength);
 	cPacket.ReadString(pszStringVal, nValueLength);
 
-    cc_SetConsoleVariable(&g_pClientMgr->m_ServerConsoleMirror, pszVarName, pszStringVal);
+    if (g_pClientMgr->m_bServerConsoleMirror)
+        cc_SetConsoleVariable(&g_pClientMgr->m_ServerConsoleMirror, pszVarName, pszStringVal);
 
     return LT_OK;
 }
@@ -1829,6 +1894,13 @@ LTRESULT CClientShell::ProcessPackets(void)
 		{
             break;
         }
+
+		// A handler started another game, so this shell is terminated and the packets still queued are the new connection's
+		if (g_pClientMgr->m_pCurShell != this)
+		{
+			dsi_ConsolePrint("CClientShell: a new game started during this shell's update. Its packets are left to the new one.");
+			break;
+		}
     }
 
     g_pClientMgr->m_NetMgr.EndGettingPackets();

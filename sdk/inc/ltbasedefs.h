@@ -1329,6 +1329,14 @@ This sound will only be played once (reduces memory overhead). Used with the \b 
 structure's \b m_dwFlags member variable.
 */
     PLAYSOUND_ONCE        =  0x1000,
+
+/*!
+The sound has a class (the \b PlaySoundInfo structure's \b m_nSoundVolumeClass member
+variable), which the server sends to the client. LithTech 2.5's flag, at its value.
+Without it a server sound is class 0 on the client. Used with the \b PlaySoundInfo
+structure's \b m_dwFlags member variable.
+*/
+    PLAYSOUND_CTRL_TYPE   =  0x2000,
 };
 
 
@@ -2140,6 +2148,23 @@ DECompat maps LT1's FLAG_ENVIRONMENTMAP onto this bit.
     //! LT1's FLAG_MODELTINT, whose bit is Jupiter's FLAG_SPRITEBIAS.
     //! Only read at full alpha, as LT1's was.
    FLAG2_LT1MODELTINT		=		(1<<12),
+
+    //! LT2's FLAG2_CHROMAKEY, whose own bit is Jupiter's FLAG2_ADDITIVE. An opaque model that carries it
+    //! is alpha-tested, GREATER against its skin's AlphaRef or 0. Only read under LT2ModelChromaKey.
+   FLAG2_LT2CHROMAKEY		=		(1<<13),
+
+    //! Die Hard's Flags2 bit 10, whose bit is Jupiter's FLAG2_USEMODELOBBS. The model is translucent at any alpha
+    //! and is drawn SRCALPHA/INVSRCALPHA by its skin's alpha, even when additive. Only read under LT2_5ModelBlend.
+   FLAG2_LT2_5BLEND			=		(1<<14),
+
+    //! Die Hard's Flags2 bit 13, whose bit is Jupiter's FLAG2_MIRRORVISIBLE: a fading corpse. Blended like
+    //! FLAG2_LT2_5BLEND, but it keeps writing z and is translucent only while its alpha is below full.
+   FLAG2_LT2_5FADE			=		(1<<15),
+
+    //! Die Hard's Flags2 bit 12, its scripts' "visoff", whose bit is Jupiter's FLAG2_MIRRORBRUSH. The object skips
+    //! every visibility test: it is kept on the world tree's always visible list, the gather takes it, and a model
+    //! isn't culled by its radius. Only read under LT2_5VisOff.
+   FLAG2_LT2_5VISOFF		=		(1<<16),
 
 };
 

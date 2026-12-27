@@ -55,7 +55,7 @@ function(lt_launcher_target target)
 		target_compile_definitions(${target} PRIVATE LTLAUNCH_PROFILE=${ARGV1})
 	elseif(LTCALLISTO_UPDATE_REPO)
 		# The combined launcher checks GitHub for a newer build (launcher_updater.cpp).
-		# Only the network calls differ: WinHTTP on Windows, libcurl on Linux, loaded at run time.
+		# Only the network calls differ: WinHTTP on Windows, libcurl on Linux and macOS, loaded at run time.
 		# Building on Linux needs libcurl's header (libcurl4-openssl-dev), not its library
 		set(http_src "")
 		if(NOT LT_UPDATE_KEY)
@@ -119,6 +119,35 @@ lt_launcher_target(LTCallisto)
 
 if(WIN32)
 	target_sources(LTCallisto PRIVATE ${LT_LAUNCHER_DIR}/ltcallisto.rc) # Its icon
+endif()
+
+# On macOS the combined launcher is LTCallisto.app, so Finder opens it as an app and not in Terminal.
+# Its icon is ltcallisto.png made into an .icns at build time by sips and iconutil, which come with macOS.
+if(APPLE)
+	set(icns_dir ${CMAKE_BINARY_DIR}/tools/launcher/ltcallisto.iconset)
+	set(icns ${CMAKE_BINARY_DIR}/tools/launcher/ltcallisto.icns)
+	set(png ${LT_LAUNCHER_DIR}/ltcallisto.png)
+	# macOS masks a full square icon itself, so the image's own rounded rim comes off and the system's mask makes the corners
+	set(cropped ${CMAKE_BINARY_DIR}/tools/launcher/ltcallisto_mac.png)
+	set(icns_cmds COMMAND ${CMAKE_COMMAND} -E rm -rf ${icns_dir} COMMAND ${CMAKE_COMMAND} -E make_directory ${icns_dir}
+		COMMAND sips -c 976 976 ${png} --out ${cropped})
+	foreach(size 16 32 128 256 512)
+		math(EXPR size2 "${size} * 2")
+		list(APPEND icns_cmds
+			COMMAND sips -z ${size} ${size} ${cropped} --out ${icns_dir}/icon_${size}x${size}.png
+			COMMAND sips -z ${size2} ${size2} ${cropped} --out ${icns_dir}/icon_${size}x${size}@2x.png)
+	endforeach()
+	add_custom_command(OUTPUT ${icns} ${icns_cmds} COMMAND iconutil -c icns ${icns_dir} -o ${icns}
+		DEPENDS ${png} VERBATIM)
+	target_sources(LTCallisto PRIVATE ${icns})
+	set_source_files_properties(${icns} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+	set_target_properties(LTCallisto PROPERTIES
+		MACOSX_BUNDLE TRUE
+		MACOSX_BUNDLE_BUNDLE_NAME LTCallisto
+		# The copy in the build tree must not share the installed app's id, or the Dock's Apps list shows neither.
+		# bundle_mac.sh gives the shipped copy the plain id.
+		MACOSX_BUNDLE_GUI_IDENTIFIER org.ltcallisto.LTCallisto.dev
+		MACOSX_BUNDLE_ICON_FILE ltcallisto.icns)
 endif()
 
 if(WIN32 AND TARGET SDL2::SDL2)

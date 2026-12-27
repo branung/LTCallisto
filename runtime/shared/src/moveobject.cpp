@@ -13,7 +13,7 @@
 #include "ltsysoptim.h"
 #include "moveplayer.h"
 #include "fullintersectline.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 #include "era/era.h"
 
 extern int32 g_CV_NewPlayerPhysics;	// Use the new player physics
@@ -672,6 +672,18 @@ static LTBOOL DoSolidWMCollision
 }
 
 
+// Die Hard's box test: the boxes overlap by more than t on every axis.
+// A negative t is its test with no tolerance, which counts touching as overlapping
+static inline bool DHBoxesOverlap(const LTVector &min1, const LTVector &max1,
+	const LTVector &min2, const LTVector &max2, float t)
+{
+	if (t < 0.0f)
+		return !(min2.x > max1.x) && !(min1.x > max2.x) && !(min2.y > max1.y) &&
+			!(min1.y > max2.y) && !(min2.z > max1.z) && !(min1.z > max2.z);
+	return !(max1.x - t < min2.x) && !(max2.x - t < min1.x) && !(max1.y - t < min2.y) &&
+		!(max2.y - t < min1.y) && !(max1.z - t < min2.z) && !(max2.z - t < min1.z);
+}
+
 inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 	LTVector &startPos, LTVector &destPos)
 {
@@ -690,9 +702,13 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 		vDeltaPos = destPos - startPos;
 	}
 
+	// LT2_5CollideAll: Die Hard's MaybeCollide has no overlap test, so this function has its own.
+	// The client never pushes the blocker, and the mover is pushed back only through an overlap of more than 0.0001
+	const bool bDHBoxTest = g_bLT2_5CollideAll != 0;
+
 	// Special case if the pusher's blocking priority is greater than the object
 	// it hit.  Then it physically moves the blocker.
-	if(pState->m_pAbstract->ShouldPushObject(pState, pState->m_pObj, pTestObj))
+	if((!bDHBoxTest || pState->m_bServer) && pState->m_pAbstract->ShouldPushObject(pState, pState->m_pObj, pTestObj))
 	{
 		GetSmallestPushaway(pTestObj->m_MinBox, pTestObj->m_MaxBox, 
 			pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox, pushAmount, pushPlane);
@@ -756,7 +772,10 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 		// If they're still intersecting, go to the below area where the pusher is stopped
 		// by the blocker.  Only consider it crushing if there is significant penetration, otherwise
 		// it's just date-crushing.
-		if(DoBoxesIntersect( pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox, 
+		// Die Hard tests again with no tolerance
+		if(bDHBoxTest ? DHBoxesOverlap(pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox,
+				pTestObj->m_MinBox, pTestObj->m_MaxBox, -1.0f) :
+			DoBoxesIntersect( pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox, 
 			pTestObj->m_MinBox, pTestObj->m_MaxBox, 0.1f ))
 		{
 			// Still intersecting.. send a crush message to pTestObj.
@@ -768,6 +787,10 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 		}
 	}
 				
+	if(bDHBoxTest && !DHBoxesOverlap(pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox,
+		pTestObj->m_MinBox, pTestObj->m_MaxBox, 0.0001f))
+		return LTFALSE;
+
 	// Find the smallest dimension we can move pInputObj back on.
 	GetSmallestPushaway(pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox, 
 		pTestObj->m_MinBox, pTestObj->m_MaxBox, pushAmount, pushPlane);
@@ -825,6 +848,15 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 	// Do a collision response.
 	DoInterObjectCollisionResponse(pState->m_pAbstract, pState->m_pObj, 
 		pTestObj, &g_PushPlanes[pushPlane], fPlaneDist, INVALID_HPOLY);
+
+	// Die Hard sends a crush message while the boxes still overlap by more than 0.0001, and answers true only then
+	if(bDHBoxTest)
+	{
+		if(!DHBoxesOverlap(pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox,
+			pTestObj->m_MinBox, pTestObj->m_MaxBox, 0.0001f))
+			return LTFALSE;
+		pState->m_pAbstract->DoCrush(pTestObj, pState->m_pObj);
+	}
 	
 	return LTTRUE;
 }
@@ -1123,10 +1155,20 @@ inline LTBOOL MaybeCollide(MoveState *pState, LTObject *pTestObj)
 		const bool bDestGate = g_bLT1MoverBoxGate && !pTestObj->IsMainWorldModel();
 		LTVector *pMoverMin = bDestGate ? &pState->m_pObj->m_MinBox : &pState->m_vMoveMin;
 		LTVector *pMoverMax = bDestGate ? &pState->m_pObj->m_MaxBox : &pState->m_vMoveMax;
-		if( DoObjectsIntersect( pState->m_pObj, pTestObj, pMoverMin,
+		// LT2_5CollideAll: Die Hard collides every candidate, asking only whether either is a world model
+		LTBOOL bCandidate;
+		if (g_bLT2_5CollideAll)
+		{
+			bWorldModel = (HasWorldModel(pState->m_pObj) && !(pState->m_pObj->m_Flags & FLAG_BOXPHYSICS)) ||
+			              (HasWorldModel(pTestObj) && !(pTestObj->m_Flags & FLAG_BOXPHYSICS));
+			bCandidate = LTTRUE;
+		}
+		else
+			bCandidate = DoObjectsIntersect( pState->m_pObj, pTestObj, pMoverMin,
 			pMoverMax, &pTestObj->m_MinBox, &pTestObj->m_MaxBox,
 			pState->m_vStartPos, pState->m_vDestPos,
-			0.0f, &bWorldModel))
+			0.0f, &bWorldModel);
+		if( bCandidate )
 		{
 			//Special case for main world... objects collide with it unless they have
 			//FLAG_GOTHRUWORLD set.
@@ -1423,7 +1465,7 @@ static LTBOOL IsBoxEmbeddedInWorld(MoveState *pState, const LTVector &vMin, cons
 // LT1GrowDim: LT1's grow along one axis. It probes down by the growth, then up by twice that from where it stopped.
 // If the up probe got all it asked for, or the down probe was blocked, the object is recentered down from the top.
 // Otherwise a third probe goes down by twice the growth and the object is recentered up from the bottom,
-// so a blocked up probe doesn't cost the axis when there's room below
+// so a blocked up probe doesn't cost the axis when there's room below. LT2ObjectDims takes it too, because LT2 grows the same way
 static void GrowDimLT1(MoveState *pState, int32 nDim, float &fTarget)
 {
 	LTObject *pObj = pState->m_pObj;
@@ -1474,7 +1516,7 @@ static void GrowDimLT1(MoveState *pState, int32 nDim, float &fTarget)
 
 static void GrowDim(MoveState *pState, int32 nDim, float &newDim)
 {
-	if (g_bLT1GrowDim)
+	if (g_bLT1GrowDim || g_bLT2ObjectDims)
 	{
 		GrowDimLT1(pState, nDim, newDim);
 		return;
@@ -1958,9 +2000,9 @@ LTBOOL ChangeObjectDimensions(MoveState *pState, LTVector &newDims, LTBOOL bColl
 				vOldPos + vOldDims - vPreInset);
 		}
 
-		if (g_bLT1GrowDim)
+		if (g_bLT1GrowDim || g_bLT2ObjectDims)
 		{
-			// LT1GrowDim: LT1 resizes Y, then X, then Z, and never touches FLAG2_PLAYERCOLLIDE.
+			// LT1GrowDim and LT2ObjectDims: LT1 and LT2 resize Y, then X, then Z, and never touch FLAG2_PLAYERCOLLIDE.
 			// The order matters when more than one axis grows, as when Shogo's CMoveMgr::ResetDims grows all three
 			static const int32 kLT1Order[3] = { 1, 0, 2 };
 			for (int k = 0; k < 3; ++k)
@@ -2026,8 +2068,8 @@ LTBOOL ChangeObjectDimensions(MoveState *pState, LTVector &newDims, LTBOOL bColl
 			}
 		}
 
-		// LT1 keeps a partial result
-		if (!bRet && !g_bLT1ObjectDims)
+		// LT1 and LT2 keep a partial result
+		if (!bRet && !g_bLT1ObjectDims && !g_bLT2ObjectDims)
 		{
 			pObj->SetDims(vOldDims);
 			MoveObject(pState, vOldPos, MO_SETCHANGEFLAG|MO_MOVESTANDINGONS|MO_NOSLIDING|MO_TELEPORT);

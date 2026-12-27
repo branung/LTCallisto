@@ -100,7 +100,7 @@ SMusicMgr *GetMusicMgr();
 
 #define MAX_DLLNAME_LEN         255
 #define MAX_CLIENTNAME_LEN      200
-#define MAX_RESTREES            20
+#define MAX_RESTREES            32
 
 
 #define MAX_CLIENTERRORSTRING_LEN   300
@@ -245,6 +245,8 @@ class CClientMgr {
 
         // The server mirror console state.
         ConsoleState            m_ServerConsoleMirror;
+        // True only while connected, because the mirror is uninitialized before that and freed after
+        bool                    m_bServerConsoleMirror = false;
 
 		// Returns false if the command is off, or bigger than MAX_CLIENT_COMMANDS
         bool					IsCommandOn(uint32 nCommand) const;
@@ -253,6 +255,11 @@ class CClientMgr {
         // Commands for the current and previous frames.
         uint8                   m_Commands[2][MAX_CLIENT_COMMANDS];
         uint32                  m_iCurInputSlot; // Alternates between the two slots.
+
+        // LT2_5CommandSend: what Die Hard's SendUpdate keeps of the last command list it sent
+        uint8                   m_aLT2_5LastCommands[64];
+        uint32                  m_nLT2_5LastCommands;
+        float                   m_fLT2_5TimeSinceUpdate;
 
     //-------------------------------------------------------------------------
     //Above here is stuff will eventually be split out of this class and put

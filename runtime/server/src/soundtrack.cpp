@@ -77,6 +77,9 @@ LTBOOL CSoundTrack::Init(PlaySoundInfo *pPlaySoundInfo, float fStartTime,
 	m_nVolume = pPlaySoundInfo->m_nVolume;
 	m_fPitchShift = pPlaySoundInfo->m_fPitchShift;
 	
+    // The first packet carries a position even for a sound that has none
+    m_vPosition.Init();
+
     // Need position from playsoundinfo if not attached...
     if (!(m_dwFlags & PLAYSOUND_ATTACHED))
     {
@@ -97,6 +100,8 @@ LTBOOL CSoundTrack::Init(PlaySoundInfo *pPlaySoundInfo, float fStartTime,
 
     // Remember the user data
     m_UserData = pPlaySoundInfo->m_UserData;
+    m_nSoundVolumeClass = pPlaySoundInfo->m_nSoundVolumeClass;
+    m_fFadeTime = 0.0f;
 
     m_bRemove = LTFALSE;
 

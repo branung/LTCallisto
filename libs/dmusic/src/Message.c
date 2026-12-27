@@ -13,6 +13,8 @@ void DmMessage_copy(DmMessage* slf, DmMessage* cpy, int64_t time) {
 		cpy->band.band = DmBand_retain(slf->band.band);
 	} else if (slf->type == DmMessage_STYLE) {
 		cpy->style.style = DmStyle_retain(slf->style.style);
+	} else if (slf->type == DmMessage_SEGMENT && slf->segment.segment != NULL) {
+		cpy->segment.segment = DmSegment_retain(slf->segment.segment);
 	}
 
 	if (time >= 0) {
@@ -29,6 +31,9 @@ void DmMessage_free(DmMessage* slf) {
 		DmBand_release(slf->band.band);
 	} else if (slf->type == DmMessage_STYLE) {
 		DmStyle_release(slf->style.style);
+	} else if (slf->type == DmMessage_SEGMENT && slf->segment.segment != NULL) {
+		// Not upstream: a queued segment is owned by its message, like a band or a style
+		DmSegment_release(slf->segment.segment);
 	}
 }
 
@@ -192,11 +197,22 @@ void DmMessageQueue_free(DmMessageQueue* slf) {
 	}
 }
 
-static DmMessageQueueItem* DmMessageQueue_getAt(DmMessageQueue* slf, size_t time, DmMessageType type) {
+static bool DmMessage_sameLayer(DmMessage const* a, DmMessage const* b) {
+	switch (a->type) {
+	case DmMessage_COMMAND:
+		return a->command.layer == b->command.layer;
+	case DmMessage_STYLE:
+		return a->style.layer == b->style.layer;
+	default:
+		return true;
+	}
+}
+
+static DmMessageQueueItem* DmMessageQueue_getAt(DmMessageQueue* slf, size_t time, DmMessage const* msg) {
 	for (size_t i = 0; i < slf->queue_length; ++i) {
 		int64_t delta = (int64_t) slf->queue[i]->data.time - (int64_t) time;
 		int64_t d = delta < 0 ? (delta * -1) : delta;
-		if (d < 10 && slf->queue[i]->data.type == type) {
+		if (d < 10 && slf->queue[i]->data.type == msg->type && DmMessage_sameLayer(&slf->queue[i]->data, msg)) {
 			return slf->queue[i];
 		}
 	}
@@ -210,7 +226,7 @@ DmResult DmMessageQueue_add(DmMessageQueue* slf, DmMessage* msg, uint32_t time, 
 	}
 
 	if (cr != DmQueueConflict_APPEND) {
-		DmMessageQueueItem* itm = DmMessageQueue_getAt(slf, time, msg->type);
+		DmMessageQueueItem* itm = DmMessageQueue_getAt(slf, time, msg);
 		if (itm != NULL) {
 			if (cr == DmQueueConflict_KEEP) {
 				return DmResult_SUCCESS;
@@ -285,4 +301,141 @@ void DmMessageQueue_clear(DmMessageQueue* slf) {
 	}
 
 	slf->queue_length = 0;
+}
+
+DmResult DmMessageQueue_cancelRequests(DmMessageQueue* slf, uint32_t from) {
+	DmMessageList kept;
+	DmMessageList_init(&kept);
+
+	DmResult rv = DmResult_SUCCESS;
+	for (size_t i = 0; i < slf->queue_length && rv == DmResult_SUCCESS; ++i) {
+		DmMessage* msg = &slf->queue[i]->data;
+		if (msg->type == DmMessage_SEGMENT && !msg->segment.natural && msg->segment.start >= from) {
+			continue;
+		}
+
+		DmMessage copy;
+		DmMessage_copy(msg, &copy, -1);
+		rv = DmMessageList_add(&kept, copy);
+	}
+
+	if (rv == DmResult_SUCCESS && kept.length != slf->queue_length) {
+		DmMessageQueue_clear(slf);
+		for (size_t i = 0; i < kept.length && rv == DmResult_SUCCESS; ++i) {
+			rv = DmMessageQueue_add(slf, &kept.data[i], kept.data[i].time, DmQueueConflict_APPEND);
+		}
+	}
+
+	DmMessageList_free(&kept);
+	return rv;
+}
+
+static uint32_t Dm_rebase(uint32_t time, uint32_t base) {
+	return time > base ? time - base : 0;
+}
+
+DmResult DmMessageQueue_takeRequests(DmMessageQueue* slf, DmMessageList* out, uint32_t base) {
+	for (size_t i = 0; i < slf->queue_length; ++i) {
+		DmMessage* msg = &slf->queue[i]->data;
+		if (msg->type != DmMessage_SEGMENT || msg->segment.natural) {
+			continue;
+		}
+
+		DmMessage copy;
+		DmMessage_copy(msg, &copy, Dm_rebase(msg->time, base));
+		copy.segment.start = Dm_rebase(msg->segment.start, base);
+		DmResult rv = DmMessageList_add(out, copy);
+		if (rv != DmResult_SUCCESS) {
+			DmMessage_free(&copy);
+			return rv;
+		}
+	}
+
+	return DmResult_SUCCESS;
+}
+
+bool DmMessageQueue_hasRequest(DmMessageQueue* slf, uint32_t until) {
+	for (size_t i = 0; i < slf->queue_length; ++i) {
+		DmMessage* msg = &slf->queue[i]->data;
+		if (msg->type == DmMessage_SEGMENT && !msg->segment.natural && msg->segment.start <= until) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+DmResult
+DmMessageQueue_takeNotes(DmMessageQueue* slf, DmMessageQueue* from, uint32_t until, uint32_t base, bool cut) {
+	DmMessageList kept;
+	DmMessageList_init(&kept);
+
+	DmResult rv = DmResult_SUCCESS;
+	for (size_t i = 0; i < from->queue_length && rv == DmResult_SUCCESS; ++i) {
+		DmMessage msg = from->queue[i]->data;
+		bool const sounds_later = msg.time >= until;
+
+		switch (msg.type) {
+		case DmMessage_NOTE:
+			if (msg.note.origin >= until || (cut && msg.note.on && sounds_later)) {
+				continue;
+			}
+
+			if (cut && sounds_later) {
+				msg.time = until;
+			}
+
+			msg.note.origin = Dm_rebase(msg.note.origin, base);
+			break;
+		case DmMessage_CONTROL:
+		case DmMessage_PITCH_BEND:
+			if (sounds_later) {
+				continue;
+			}
+			break;
+		default:
+			continue;
+		}
+
+		msg.time = Dm_rebase(msg.time, base);
+		rv = DmMessageList_add(&kept, msg);
+	}
+
+	DmMessageQueue_clear(from);
+	for (size_t i = 0; i < kept.length && rv == DmResult_SUCCESS; ++i) {
+		rv = DmMessageQueue_add(slf, &kept.data[i], kept.data[i].time, DmQueueConflict_APPEND);
+	}
+
+	DmMessageList_free(&kept);
+	return rv;
+}
+
+bool DmMessageQueue_hasWork(DmMessageQueue* slf, uint32_t until) {
+	for (size_t i = 0; i < slf->queue_length; ++i) {
+		DmMessage const* msg = &slf->queue[i]->data;
+		switch (msg->type) {
+		case DmMessage_COMMAND:
+			if (msg->command.start < until) {
+				return true;
+			}
+			break;
+		case DmMessage_STYLE:
+			if (msg->style.start < until) {
+				return true;
+			}
+			break;
+		case DmMessage_BAND:
+		case DmMessage_TEMPO:
+		case DmMessage_CHORD:
+		case DmMessage_TIME_SIGNATURE:
+			if (msg->time < until) {
+				return true;
+			}
+			break;
+		default:
+			break;
+		}
+	}
+
+	return false;
 }

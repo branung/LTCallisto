@@ -15,7 +15,7 @@
 #include "lt1modelshadow.h"
 
 #include "world_client_bsp.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static IWorldClientBSP *world_bsp_client;
 define_holder(IWorldClientBSP, world_bsp_client);
 

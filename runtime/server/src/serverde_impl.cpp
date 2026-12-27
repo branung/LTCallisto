@@ -98,7 +98,7 @@ define_holder_to_instance(ILTSoundMgr, ilt_soundmgr_server, Server);
 
 //ILTPhysics game interface
 #include "iltphysics.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 static ILTPhysics *ilt_physics_server;
 define_holder_to_instance(ILTPhysics, ilt_physics_server, Server);
 
@@ -1008,6 +1008,10 @@ LTFLOAT CLTServer::GetTime()
 
 LTFLOAT CLTServer::GetFrameTime()
 {
+	// UpdateElapsedTime: inside an object's own update, the time since its last one when that is longer than the frame
+	extern float g_fObjectUpdateTime;
+	if (g_fObjectUpdateTime > g_pServerMgr->m_FrameTime)
+		return g_fObjectUpdateTime;
 	return g_pServerMgr->m_FrameTime;
 }
 
@@ -2256,6 +2260,11 @@ void si_SetClientInfoFlags(HCLIENT hClient, uint32 dwClientFlags)
 
 	pClient->m_ClientFlags &= ~CFLAG_FULLRES;
 	pClient->m_ClientFlags &= ~CFLAG_SENDCOBJROTATION;
+	pClient->m_ClientFlags &= ~CFLAG_LT25AUTOACTIVATE;
+
+	// LT2's CIF_AUTOACTIVATEOBJECTS, bit 5, which Jupiter's enum doesn't reach. Only read under LT2AutoDeactivate
+	if (dwClientFlags & (1<<5))
+		pClient->m_ClientFlags |= CFLAG_LT25AUTOACTIVATE;
 
 	if (dwClientFlags & CIF_FULLRES)
 		pClient->m_ClientFlags |= CFLAG_FULLRES;
@@ -2281,6 +2290,8 @@ uint32 si_GetClientInfoFlags(HCLIENT hClient)
 		flags |= CIF_FULLRES;
 	if (pClient->m_ClientFlags & CFLAG_SENDCOBJROTATION)
 		flags |= CIF_SENDCOBJROTATION;
+	if (pClient->m_ClientFlags & CFLAG_LT25AUTOACTIVATE)
+		flags |= (1<<5); // LT2's CIF_AUTOACTIVATEOBJECTS
 	return flags;
 }
 
@@ -2624,6 +2635,8 @@ void si_SetNextUpdate(HOBJECT hObj, LTFLOAT nextUpdate)
 		return;
 
 	HandleToServerObj(hObj)->sd->m_NextUpdate = nextUpdate;
+	HandleToServerObj(hObj)->sd->m_fUpdateInterval = nextUpdate;
+	HandleToServerObj(hObj)->sd->m_fUpdateElapsed = 0.0f;
 }
 
 void si_SetObjectState(HOBJECT hObj, int state)
@@ -2643,6 +2656,15 @@ void si_SetObjectState(HOBJECT hObj, int state)
 		case OBJSTATE_INACTIVE_TOUCH:
 			stateFlags = IFLAG_INACTIVE_TOUCH;
 			break;
+		case 3:
+		{
+			// LT2's OBJSTATE_AUTODEACTIVATE_NOW. Without LT2AutoDeactivate it stays OBJSTATE_ACTIVE
+			extern bool sm_LT25AutoDeactivateNow(LTObject *pObj);
+			if (sm_LT25AutoDeactivateNow(pObj))
+				return;
+			stateFlags = 0;
+			break;
+		}
 		default:
 			stateFlags = 0;
 			break;
@@ -2727,6 +2749,10 @@ LTRESULT si_DoObjectRotation(HOBJECT hObj, const LTRotation *pRotation, bool bSn
 	{
 		pObj->m_Rotation = *pRotation;
 	}
+
+	// The node cache was filled at the old rotation
+	if (g_bLT2_5MoveResetsNodes && pObj->m_ObjectType == OT_MODEL)
+		pObj->ToModel()->ResetCachedTransformNodeStates();
 
 	SetObjectChangeFlags(pObj, CF_ROTATION | ((bSnap) ? CF_SNAPROTATION : 0));
 
@@ -2962,25 +2988,30 @@ bool si_GetModelFilenames(HOBJECT hObj, char *pFilename, int fileBufLen, char *p
 	if (pObj->m_ObjectType != OT_MODEL) 
 		return false;
 
-	if (ilt_model_server->GetModelDBFilename( hObj, pFilename, fileBufLen ) != LT_OK)
+	// Either buffer may be NULL, as LT 2.5 allows.
+	if (pFilename && fileBufLen > 0 &&
+		ilt_model_server->GetModelDBFilename( hObj, pFilename, fileBufLen ) != LT_OK)
 	{
 		pFilename[0] = 0;
 	}
 
-	if (pObj->sd->m_pSkin) 
+	if (pSkinName && skinBufLen > 0)
 	{
-		LTStrCpy(pSkinName, server_filemgr->GetUsedFilename(pObj->sd->m_pSkin), skinBufLen);
-	}
-	else
-	{
-		pSkinName[0] = 0;
+		if (pObj->sd->m_pSkin) 
+		{
+			LTStrCpy(pSkinName, server_filemgr->GetUsedFilename(pObj->sd->m_pSkin), skinBufLen);
+		}
+		else
+		{
+			pSkinName[0] = 0;
+		}
 	}
 
 #if defined(__LINUX)
 	// A Linux build's names come back with '/', but game code compares them with its own DOS paths.
-	for (char *p = pFilename; *p; ++p)
+	for (char *p = pFilename; p && fileBufLen > 0 && *p; ++p)
 		if (*p == '/') *p = '\\';
-	for (char *p = pSkinName; *p; ++p)
+	for (char *p = pSkinName; p && skinBufLen > 0 && *p; ++p)
 		if (*p == '/') *p = '\\';
 #endif
 

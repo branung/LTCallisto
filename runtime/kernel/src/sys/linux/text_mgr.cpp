@@ -115,6 +115,23 @@ static void ScanFontDir(const std::string& sDir, int nDepth)
             sFamily = sStem.substr(0, nDash);
             sStyle  = sStem.substr(nDash + 1);
         }
+        else
+        {
+            // macOS names faces with spaces, as in "Times New Roman Bold Italic.ttf".
+            // Only these trailing words are styles, so "Arial Black" stays a family of its own.
+            static const char* const kStyleWords[] = {
+                " Bold Italic", " Bold Oblique", " Bold", " Italic", " Oblique", " Regular", NULL };
+            for (const char* const* ppWord = kStyleWords; *ppWord; ++ppWord)
+            {
+                size_t nLen = strlen(*ppWord);
+                if (sStem.size() > nLen && sStem.compare(sStem.size() - nLen, nLen, *ppWord) == 0)
+                {
+                    sFamily = sStem.substr(0, sStem.size() - nLen);
+                    sStyle  = std::string(*ppWord + 1);
+                    break;
+                }
+            }
+        }
 
         FontFile ff;
         ff.m_sFamily = NormalizeFontName(sFamily.c_str());
@@ -154,6 +171,13 @@ static void ScanFontDirs()
     }
     ScanFontDir("/usr/local/share/fonts", 0);
     ScanFontDir("/usr/share/fonts", 0);
+#ifdef __APPLE__
+    // macOS ships the Windows faces the games ask for, under /System/Library/Fonts/Supplemental
+    if (pszHome)
+        ScanFontDir(std::string(pszHome) + "/Library/Fonts", 0);
+    ScanFontDir("/Library/Fonts", 0);
+    ScanFontDir("/System/Library/Fonts", 0);
+#endif
 }
 
 // Windows font names games ask for, with stand ins best first
@@ -179,7 +203,10 @@ static const FontAlias kFontAliases[] = {
 };
 
 static const char* const kFallbackFamilies[] = {
-    "dejavusans", "liberationsans", "freesans", "dejavusansmono", NULL
+    "dejavusans", "liberationsans", "freesans", "dejavusansmono",
+    // macOS has none of the above, but the Windows faces themselves
+    "arial", "helvetica",
+    NULL
 };
 
 // How well a file's style suffix matches; higher is better
@@ -269,6 +296,21 @@ bool tmgr_FindFontFile(const char* pszFace, std::string& sOut)
 }
 
 
+// The games' text is Windows-1252, where 0x80-0x9F are curly quotes, dashes and the like.
+// The rest matches Unicode
+int tmgr_Cp1252CodePoint(char chText)
+{
+    static const unsigned short k[32] = {
+        0x20AC, 0,      0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+        0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0,      0x017D, 0,
+        0,      0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+        0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0,      0x017E, 0x0178 };
+    const unsigned char c = (unsigned char)chText;
+    if (c >= 0x80 && c <= 0x9F && k[c - 0x80])
+        return k[c - 0x80];
+    return c;
+}
+
 static float GlyphAdvance(const LinuxFont* pFont, int ch)
 {
     int nAdvance = 0, nLeftBearing = 0;
@@ -282,13 +324,13 @@ static void MeasureString(const LinuxFont* pFont, const char* pszText, int nChar
     float fWidth = 0.0f;
     for (int i = 0; i < nChars; ++i)
     {
-        fWidth += GlyphAdvance(pFont, (unsigned char)pszText[i]);
+        fWidth += GlyphAdvance(pFont, tmgr_Cp1252CodePoint(pszText[i]));
         if (i + 1 < nChars)
         {
             fWidth += (float)stbtt_GetCodepointKernAdvance(
                 &pFont->m_Info,
-                (unsigned char)pszText[i],
-                (unsigned char)pszText[i + 1]) * pFont->m_ScaleX;
+                tmgr_Cp1252CodePoint(pszText[i]),
+                tmgr_Cp1252CodePoint(pszText[i + 1])) * pFont->m_ScaleX;
         }
     }
 
@@ -324,7 +366,7 @@ static bool RasterizeString(const LinuxFont* pFont, const char* pszText, int nCh
     float fX = 0.0f;
     for (int i = 0; i < nChars; ++i)
     {
-        int ch = (unsigned char)pszText[i];
+        int ch = tmgr_Cp1252CodePoint(pszText[i]);
 
         // Subpixel positioning, since whole pixels bunch the letters at small sizes
         float fShift = fX - (float)floor(fX);
@@ -373,7 +415,7 @@ static bool RasterizeString(const LinuxFont* pFont, const char* pszText, int nCh
         if (i + 1 < nChars)
         {
             fX += (float)stbtt_GetCodepointKernAdvance(&pFont->m_Info, ch,
-                    (unsigned char)pszText[i + 1]) * pFont->m_ScaleX;
+                    tmgr_Cp1252CodePoint(pszText[i + 1])) * pFont->m_ScaleX;
         }
     }
 
@@ -697,9 +739,18 @@ static void tmgr_DeleteFont(HLTFONT hFont)
     delete pFont;
 }
 
-static LTRESULT tmgr_SetFontExtraSpace(HLTFONT hFont, int pixels)
+// A handle this manager no longer owns, deleted or never made, is answered as no font, as DeleteFont answers it.
+// Game code keeps a font handle after deleting it.
+static LinuxFont* LiveFont(HLTFONT hFont)
 {
     LinuxFont* pFont = (LinuxFont*)hFont;
+    if (!pFont) return NULL;
+    return std::find(g_Fonts.begin(), g_Fonts.end(), pFont) != g_Fonts.end() ? pFont : NULL;
+}
+
+static LTRESULT tmgr_SetFontExtraSpace(HLTFONT hFont, int pixels)
+{
+    LinuxFont* pFont = LiveFont(hFont);
     if (!pFont) return LT_ERROR;
 
     // Per font. Windows keeps it on a shared HDC, where the last font set wins
@@ -709,7 +760,7 @@ static LTRESULT tmgr_SetFontExtraSpace(HLTFONT hFont, int pixels)
 
 static LTRESULT tmgr_GetFontExtraSpace(HLTFONT hFont, int &pixels)
 {
-    LinuxFont* pFont = (LinuxFont*)hFont;
+    LinuxFont* pFont = LiveFont(hFont);
     if (!pFont) return LT_ERROR;
 
     pixels = pFont->m_ExtraSpace;
@@ -718,7 +769,7 @@ static LTRESULT tmgr_GetFontExtraSpace(HLTFONT hFont, int &pixels)
 
 static void tmgr_GetStringDimensions(HLTFONT hFont, HSTRING hString, int *sizeX, int *sizeY)
 {
-    LinuxFont* pFont = (LinuxFont*)hFont;
+    LinuxFont* pFont = LiveFont(hFont);
 
     const char* pszText;
     int nChars;
@@ -735,7 +786,7 @@ static void tmgr_GetStringDimensions(HLTFONT hFont, HSTRING hString, int *sizeX,
 static void tmgr_DrawStringToSurface(HSURFACE hDest, HLTFONT hFont, HSTRING hString,
                                      LTRect *pRect, HLTCOLOR hForeColor, HLTCOLOR hBackColor)
 {
-    LinuxFont* pFont = (LinuxFont*)hFont;
+    LinuxFont* pFont = LiveFont(hFont);
 
     const char* pszText;
     int nChars;
@@ -759,7 +810,7 @@ static HSURFACE tmgr_CreateSurfaceFromString(HLTFONT hFont, HSTRING hString,
                                              HLTCOLOR hForeColor, HLTCOLOR hBackColor,
                                              int extraPixelsX, int extraPixelsY)
 {
-    LinuxFont* pFont = (LinuxFont*)hFont;
+    LinuxFont* pFont = LiveFont(hFont);
     if (!pFont) return LTNULL;
 
     const char* pszText = NULL;

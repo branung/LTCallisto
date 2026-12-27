@@ -345,6 +345,9 @@ typedef enum DmMessageType {
 	DmMessage_TEMPO,
 	DmMessage_CHORD,
 	DmMessage_COMMAND,
+
+	DmMessage_TIME_SIGNATURE,
+	DmMessage_SEGMENT_END,
 } DmMessageType;
 
 typedef struct DmMessage_Tempo {
@@ -353,9 +356,19 @@ typedef struct DmMessage_Tempo {
 	double tempo;
 } DmMessage_Tempo;
 
+/// \brief The track group that every track belongs to.
+#define DmInt_GROUP_ALL 0xFFFFFFFFu
+
 typedef struct DmMessage_Command {
 	DmMessageType type;
 	uint32_t time;
+
+	/// \brief In a segment, the groups of the track it came from. In a queue, the layer it is for.
+	uint32_t group;
+	uint32_t layer;
+
+	/// \brief In a queue, when the pattern begins. The message's own time is earlier by #DmSegment.lead.
+	uint32_t start;
 	uint16_t measure;
 	uint8_t beat;
 	DmCommandType command;
@@ -367,6 +380,7 @@ typedef struct DmMessage_Command {
 typedef struct DmMessage_Chord {
 	DmMessageType type;
 	uint32_t time;
+	uint32_t group;
 
 	char name[32];
 	uint16_t measure;
@@ -395,6 +409,13 @@ typedef struct DmMessage_Style {
 	uint32_t time;
 	DmReference reference;
 	DmStyle* style;
+
+	/// \brief The groups of the style's track, and which of the segment's style tracks it is.
+	uint32_t group;
+	uint32_t layer;
+
+	/// \brief As for #DmMessage_Command.
+	uint32_t start;
 } DmMessage_Style;
 
 typedef struct DmMessage_SegmentChange {
@@ -402,11 +423,26 @@ typedef struct DmMessage_SegmentChange {
 	uint32_t time;
 	DmSegment* segment;
 	uint32_t loop;
+
+	/// \brief When the segment begins. The message comes ahead of it by the notes its patterns play early.
+	uint32_t start;
+
+	/// \brief The previous segment ran to its end, as opposed to being interrupted.
+	bool natural;
 } DmMessage_SegmentChange;
+
+typedef struct DmMessage_TimeSignature {
+	DmMessageType type;
+	uint32_t time;
+	DmTimeSignature signature;
+} DmMessage_TimeSignature;
 
 typedef struct DmMessage_Note {
 	DmMessageType type;
 	uint32_t time;
+
+	/// \brief Where the note stands on its pattern's grid. It may sound before that or after.
+	uint32_t origin;
 
 	bool on;
 	uint8_t note;
@@ -452,9 +488,37 @@ typedef union DmMessage {
 	DmMessage_Note note;
 	DmMessage_Control control;
 	DmMessage_PitchBend pitch_bend;
+	DmMessage_TimeSignature time_signature;
 } DmMessage;
 
 DmArray_DEFINE(DmMessageList, DmMessage);
+
+/// \brief A note or controller change from a sequence track.
+typedef struct DmSequenceItem {
+	/// \brief The time the event was written at, before its offset. This decides whether a pass over the segment
+	///        includes it; the message's own time is when it sounds.
+	uint32_t origin;
+	DmMessage message;
+} DmSequenceItem;
+
+DmArray_DEFINE(DmSequenceList, DmSequenceItem);
+
+/// \brief From its time on, a style's notes for a channel go to another one, or nowhere.
+typedef struct DmMute {
+	uint32_t time;
+	uint32_t group;
+	uint32_t channel;
+	uint32_t map;
+} DmMute;
+
+enum {
+	DmInt_CHANNEL_MUTED = 0xFFFFFFFF,
+
+	/// \brief DMUS_EMBELLISHT_MOTIF: the pattern is not for segments, but played by name.
+	DmInt_EMBELLISHMENT_MOTIF = 16,
+};
+
+DmArray_DEFINE(DmMuteList, DmMute);
 
 typedef struct DmSynthFont {
 	DmDls* dls;
@@ -467,20 +531,51 @@ typedef struct DmSynthChannel {
 	int32_t transpose;
 
 	float reset_volume;
+
+	float reset_expression;
 	float reset_pan;
 	int reset_pitch;
+
+	/// \brief What the controllers stand at, for the next instrument the channel gets.
+	int volume;
+	int expression;
+	int pan;
+	int pitch;
+
+	/// \brief The key each note was started with, for its note off: a band may change #transpose in between.
+	uint8_t keys[128];
 } DmSynthChannel;
 
+/// \brief The collection an instrument's number stands for.
+typedef struct DmSynthPatch {
+	uint32_t patch;
+	DmDls* dls;
+} DmSynthPatch;
+
 DmArray_DEFINE(DmSynthFontArray, DmSynthFont);
+DmArray_DEFINE(DmSynthPatchArray, DmSynthPatch);
 
 typedef struct DmSynth {
 	uint32_t rate;
 	float volume;
 	DmSynthFontArray fonts;
 
+	/// \brief The instruments of the bands the program played itself (#DmPerformance_playBand).
+	///
+	/// If there are any, they are all there is: a segment's band picks from them by number.
+	DmSynthPatchArray patches;
+
+	/// \brief Channels from here up have no port and are silent. 0 for no limit.
+	uint32_t channel_limit;
+
 	size_t channels_len;
 	DmSynthChannel* channels;
 } DmSynth;
+
+enum {
+	/// \brief A beat. Patterns and segments are prepared no further ahead.
+	DmInt_MAX_LEAD = 768,
+};
 
 struct DmSegment {
 	_Atomic size_t reference_count;
@@ -511,6 +606,14 @@ struct DmSegment {
 
 	DmMessageList messages;
 
+	/// \brief The notes and curves of the segment's sequence tracks.
+	DmSequenceList sequence;
+
+	DmMuteList mutes;
+
+	/// \brief How far ahead of their pattern its notes may play, up to #DmInt_MAX_LEAD.
+	uint32_t lead;
+
 	bool downloaded;
 };
 
@@ -536,27 +639,68 @@ typedef struct DmMessageQueue {
 	}* blocks;
 } DmMessageQueue;
 
+/// \brief One style track of the playing segment. Each plays its own patterns, all of them at once.
+typedef struct DmLayer {
+	/// \brief The notes and curves of the layer's pattern, and the command which follows it.
+	DmMessageQueue queue;
+
+	DmStyle* style;
+	uint32_t group;
+	uint8_t groove;
+	uint8_t groove_range;
+
+	/// \brief How often each of the style's patterns has been played.
+	uint32_t* plays;
+} DmLayer;
+
+enum {
+	DmInt_MAX_LAYERS = 16,
+};
+
 struct DmPerformance {
 	_Atomic size_t reference_count;
 	mtx_t lock;
 
 	DmMessageQueue control_queue;
-	DmMessageQueue music_queue;
+
+	DmLayer layers[DmInt_MAX_LAYERS];
+	uint32_t layer_count;
+
+	/// \brief Notes and curves which came from a sequence track rather than from a style's pattern.
+	///
+	/// A pattern change clears its layer's queue, which must not take these with it. It also holds the note offs of
+	/// notes ringing on past the pattern or segment which started them (see #carry_notes).
+	DmMessageQueue sequence_queue;
+
+	/// \brief The notes of motifs, which play on from segment to segment.
+	DmMessageQueue motif_queue;
 
 	DmSegment* segment;
 	uint32_t segment_start;
-	DmStyle* style;
+
+	/// \brief The part of the segment being played starts here in the segment's own time.
+	uint32_t segment_offset;
+
+	/// \brief How far ahead its patterns are prepared.
+	uint32_t lead;
 	DmBand* band;
 	DmSynth synth;
 
 	uint32_t sample_rate;
-	uint32_t variation;
 	uint32_t time;
-	uint8_t groove;
-	uint8_t groove_range;
 	double tempo;
 	DmMessage_Chord chord;
 	DmTimeSignature time_signature;
+
+	/// \brief When #time_signature took effect. Beats and measures are counted from here.
+	uint32_t signature_start;
+
+	/// \brief The part of a tick the last render call ended after #time.
+	double time_fraction;
+
+	bool carry_notes;
+	DmSegmentEndCallback* end_callback;
+	void* end_context;
 };
 
 /// \brief Allocate \p len bytes on the heap.
@@ -596,6 +740,8 @@ DMINT void Dm_report(DmLogLevel lvl, char const* fmt, ...);
 DMINT uint32_t Dm_rand(void);
 
 DMINT size_t max_usize(size_t a, size_t b);
+/// \brief Tells whether two names are the same, whatever their case.
+DMINT bool Dm_equalNames(char const* a, char const* b);
 DMINT int32_t max_s32(int32_t a, int32_t b);
 DMINT uint8_t min_u8(uint8_t a, uint8_t b);
 DMINT float lerp(float x, float start, float end);
@@ -609,7 +755,7 @@ DMINT uint32_t Dm_getBeatLength(DmTimeSignature sig);
 DMINT uint32_t Dm_getMeasureLength(DmTimeSignature sig);
 DMINT double Dm_getTicksPerSecond(DmTimeSignature time_signature, double beats_per_minute);
 DMINT double Dm_getTicksPerSample(DmTimeSignature time_signature, double beats_per_minute, uint32_t sample_rate);
-DMINT uint32_t Dm_getTimeOffset(uint32_t grid_start, int32_t time_offset, DmTimeSignature sig);
+DMINT int32_t Dm_getTimeOffset(uint32_t grid_start, int32_t time_offset, DmTimeSignature sig);
 DMINT uint32_t Dm_getSampleCountForDuration(uint32_t duration,
                                             DmTimeSignature time_signature,
                                             double tempo,
@@ -627,6 +773,13 @@ DMINT DmResult DmLoader_getDownloadableSound(DmLoader* slf, DmReference const* r
 DMINT DmResult DmSegment_create(DmSegment** slf);
 DMINT DmResult DmSegment_parse(DmSegment* slf, void* buf, size_t len);
 
+/// \brief The chord of a track of \p group at \p time in the segment, or the default one.
+DMINT DmMessage_Chord const* DmSegment_getChord(DmSegment const* slf, uint32_t group, uint32_t time);
+
+/// \brief The channel that notes for \p channel go to, or #DmInt_CHANNEL_MUTED.
+DMINT uint32_t DmSegment_getChannel(DmSegment const* slf, uint32_t group, uint32_t channel, uint32_t time);
+DMINT DmMessage_Chord const* Dm_getDefaultChord(void);
+
 DMINT void DmMessage_copy(DmMessage* slf, DmMessage* cpy, int64_t time);
 DMINT void DmMessage_free(DmMessage* slf);
 DMINT DmResult DmMessageQueue_init(DmMessageQueue* slf);
@@ -635,6 +788,27 @@ DMINT DmResult DmMessageQueue_add(DmMessageQueue* slf, DmMessage* msg, uint32_t 
 DMINT bool DmMessageQueue_get(DmMessageQueue* slf, DmMessage* msg);
 DMINT void DmMessageQueue_pop(DmMessageQueue* slf);
 DMINT void DmMessageQueue_clear(DmMessageQueue* slf);
+
+/// \brief Empties \p from, which may be \p slf, and keeps what is still to be heard once something new begins.
+/// \param until When that is. A note belongs to what came before if it stands before this on its grid.
+/// \param base Taken off the times of the messages.
+/// \param cut Nothing of what came before sounds past \p until.
+DMINT DmResult
+DmMessageQueue_takeNotes(DmMessageQueue* slf, DmMessageQueue* from, uint32_t until, uint32_t base, bool cut);
+
+/// \brief Tells whether the playing segment has anything left to do before \p until other than sound its notes.
+DMINT bool DmMessageQueue_hasWork(DmMessageQueue* slf, uint32_t until);
+
+/// \brief Drops the segments requested for \p from or later.
+DMINT DmResult DmMessageQueue_cancelRequests(DmMessageQueue* slf, uint32_t from);
+
+/// \brief Copies the requested segments that have yet to start, their times counted from \p base.
+DMINT DmResult DmMessageQueue_takeRequests(DmMessageQueue* slf, DmMessageList* out, uint32_t base);
+
+/// \brief Tells whether a segment is requested for \p until or earlier.
+DMINT bool DmMessageQueue_hasRequest(DmMessageQueue* slf, uint32_t until);
+DMINT uint32_t DmCurve_getSequenceTime(uint32_t time, int16_t offset);
+DMINT DmResult DmCurve_generateSequence(DmCurve* curve, uint32_t time, uint32_t channel, DmSequenceList* out);
 
 DMINT DmResult DmBand_create(DmBand** slf);
 DMINT DmBand* DmBand_retain(DmBand* slf);
@@ -646,15 +820,20 @@ DMINT void DmInstrument_free(DmInstrument* slf);
 
 DMINT DmResult DmStyle_create(DmStyle** slf);
 DMINT DmStyle* DmStyle_retain(DmStyle* slf);
-DMINT void DmStyle_release(DmStyle* slf);
 DMINT DmResult DmStyle_parse(DmStyle* slf, void* buf, size_t len);
 DMINT DmResult DmStyle_download(DmStyle* slf, DmLoader* loader);
 DMINT DmPart* DmStyle_findPart(DmStyle* slf, DmPartReference* pref);
+
+/// \brief Finds a band or a motif by name. `NULL` if there is none.
+DMINT DmBand* DmStyle_findBand(DmStyle const* slf, char const* name);
+DMINT DmPattern* DmStyle_findMotif(DmStyle const* slf, char const* name);
 DMINT DmPattern* DmStyle_getRandomPattern(DmStyle* slf, uint32_t groove, DmCommandType cmd);
 
 DMINT void DmPart_init(DmPart* slf);
 DMINT void DmPart_free(DmPart* slf);
-DMINT uint32_t DmPart_getValidVariationCount(DmPart* slf);
+DMINT uint32_t DmStyle_getLead(DmStyle const* slf);
+DMINT uint32_t DmPart_getValidVariations(DmPart const* slf);
+DMINT uint32_t DmPart_pickVariation(uint32_t valid, uint32_t index);
 
 DMINT void DmPartReference_init(DmPartReference* slf);
 DMINT void DmPartReference_free(DmPartReference* slf);
@@ -668,6 +847,8 @@ DMINT void DmSynth_reset(DmSynth* slf);
 
 DMINT void DmSynth_setVolume(DmSynth* slf, float vol);
 DMINT DmResult DmSynth_createTsfForDls(DmDls* dls, tsf** out);
+/// \brief Makes a band's instruments the ones every later band picks from, by number.
+DMINT DmResult DmSynth_addInstruments(DmSynth* slf, DmBand* band);
 DMINT void DmSynth_sendBandUpdate(DmSynth* slf, DmBand* band);
 DMINT void DmSynth_sendControl(DmSynth* slf, uint32_t channel, uint8_t control, float value);
 DMINT void DmSynth_sendControlReset(DmSynth* slf, uint32_t channel, uint8_t control, float reset);

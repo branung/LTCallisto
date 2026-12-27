@@ -14,7 +14,7 @@
 #include "bdefs.h"
 
 #include "clientshell.h"
-#include "world_v56.h"
+#include "world_convert.h"
 #include "de_world.h"
 #include "setupobject.h"
 #include "clientmgr.h"
@@ -64,6 +64,7 @@ define_holder(IClientShell, i_client_shell);
 
 //IWorldBlindObjectData holder
 #include "world_blind_object_data.h"
+#include "era_vars.h"
 static IWorldBlindObjectData *g_iWorldBlindObjectData = LTNULL;
 define_holder(IWorldBlindObjectData, g_iWorldBlindObjectData);
 
@@ -153,6 +154,7 @@ CClientShell::CClientShell()
     m_GameTime = m_LastGameTime = m_GameFrameTime = 0.0f;
 
     m_HostID = INVALID_CONNID;
+    m_bTermed = false;
 
     m_pDriver = NULL;
 
@@ -210,6 +212,11 @@ void CClientShell::Term()
 {
     HHashIterator *hIterator;
     HHashElement *hElement;
+
+    // Once only, because by the time a shell replaced during its update is deleted, the globals are the new game's
+    if (m_bTermed)
+        return;
+    m_bTermed = true;
 
     // Let the client manager do its thing..
     g_pClientMgr->OnExitServer(this);
@@ -418,6 +425,11 @@ LTRESULT CClientShell::Update()
         dResult = ProcessPackets();
     }
 
+    // Replaced during ProcessPackets: this shell is terminated, and an error from it would disconnect the new one.
+    // The new shell takes its first update next frame.
+    if (g_pClientMgr->m_pCurShell != this)
+        return LT_OK;
+
     if (dResult != LT_OK) {
       return dResult | ERROR_DISCONNECT;
     }
@@ -526,7 +538,26 @@ bool CClientShell::CreateVisContainerObjects() {
         pWorldData = world_bsp_client->GetWorldModel(i);
 
         dResult = LT_OK;
-        if (pWorldData->OriginalBSP()->m_WorldInfoFlags & (WIF_PHYSICSBSP | WIF_VISBSP))
+        // An LT2 terrain section is solid and ray-hit but not visible, because the terrain draws as part of the main  world.
+        // LT 2.5's client makes it this way at its translation as the BSPs are
+        if ((pWorldData->OriginalBSP()->m_WorldInfoFlags & WIF_TERRAIN) &&
+            strncmp(pWorldData->m_pValidBsp->m_WorldName, "#$#", 3) == 0)
+        {
+            ocs.Clear();
+            ocs.m_ObjectType = OT_WORLDMODEL;
+            ocs.m_Flags = FLAG_SOLID | FLAG_RAYHIT;
+            SAFE_STRCPY(ocs.m_Filename, pWorldData->m_pValidBsp->m_WorldName);
+            ocs.m_Pos = pWorldData->OriginalBSP()->m_WorldTranslation;
+
+            dResult = g_pClientMgr->AddObjectToClientWorld(OBJID_CLIENTCREATED,
+                &internalSetup, &pObject, true, false);
+
+            if (dResult != LT_OK)
+            {
+                return false;
+            }
+        }
+        else if (pWorldData->OriginalBSP()->m_WorldInfoFlags & (WIF_PHYSICSBSP | WIF_VISBSP))
         {
             // Ok, make an object for it.
             ocs.Clear();
@@ -632,7 +663,27 @@ void WorldBsp::SetPolyTexturePointers() {
 
         ref.m_FileType = FILE_ANYFILE;
         ref.m_pFilename = m_TextureNames[pSurface->m_iTexture];
-    
+
+        // LT2SurfaceSprite: a surface whose texture is a sprite takes the sprite's current frame, frame 0 at load, as LT2's loader does.
+        // Jupiter tries the .spr as a DTX, which fails and leaves the default texture. 
+        // The render blocks draw the sprite either way.
+        // LT2 keys on SURF_SPRITEANIMATE, which a v85 world doesn't have, so this keys on the extension as the render block does
+        if (g_bLT2SurfaceSprite && ref.m_pFilename)
+        {
+            size_t nLen = strlen(ref.m_pFilename);
+            if (nLen >= 4 && stricmp(ref.m_pFilename + nLen - 4, ".spr") == 0)
+            {
+                Sprite *pSprite = LTNULL;
+                if (LoadSprite(&ref, &pSprite) == LT_OK && pSprite &&
+                    pSprite->m_nAnims > 0 && pSprite->m_Anims[0].m_nFrames > 0 &&
+                    pSprite->m_Anims[0].m_Frames[0].m_pTex)
+                {
+                    pSurface->m_pTexture = pSprite->m_Anims[0].m_Frames[0].m_pTex;
+                    continue;
+                }
+            }
+        }
+
         pSurface->m_pTexture = g_pClientMgr->AddSharedTexture(&ref);
 
         if (!pSurface->m_pTexture && (g_DebugLevel >= 1))
@@ -700,7 +751,7 @@ void CClientShell::CloseWorlds()
     world_bsp_client->Term();
 }
 
-// Gives world_v56's texture lookup a way to open a game file
+// Gives the world converter's texture lookup a way to open a game file
 static ILTStream *cs_OpenGameFile(const char *pszName)
 {
 	if (!client_file_mgr) return LTNULL;
@@ -773,7 +824,7 @@ LTRESULT CClientShell::DoLoadWorld(const CPacket_Read &cPacket, bool bLocal)
 
 	// LithTech 1.0 levels are converted in memory before anything reads them
 	{
-		ILTStream *pV56 = world_v56_WrapStream(pStream, cs_OpenGameFile);
+		ILTStream *pV56 = world_WrapStream(pStream, cs_OpenGameFile);
 		if (pV56)
 		{
 			pStream->Release();
@@ -783,7 +834,12 @@ LTRESULT CClientShell::DoLoadWorld(const CPacket_Read &cPacket, bool bLocal)
 
 	// Tell the client shell a world is about to load.
 	// Called for a local client too, as Shogo sets m_strCurrentWorldName here and nowhere else
-	if (i_client_shell != NULL && (!m_bLocal || g_bLocalPreLoadWorld))
+	if (i_client_shell != NULL && m_bLocal && g_bLT2LocalPreLoadServerName && g_szLT2ServerWorldName[0])
+	{
+		// LT2 tells a local client the world as the server was asked for it
+		i_client_shell->PreLoadWorld(g_szLT2ServerWorldName);
+	}
+	else if (i_client_shell != NULL && (!m_bLocal || g_bLocalPreLoadWorld))
 	{
 #ifdef _WIN32
 		i_client_shell->PreLoadWorld(pWorldName);

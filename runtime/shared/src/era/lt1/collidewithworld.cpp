@@ -12,7 +12,7 @@
 #include "moveobject.h"
 #include "era/era.h"
 #include "era/lt1/lt1_world_collide.h"
-#include "lt1_vars.h"
+#include "era_vars.h"
 
 extern int32 g_DebugLevel;
 
