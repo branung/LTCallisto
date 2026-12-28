@@ -1663,11 +1663,31 @@ void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, c
 }
 
 
+// Where a world info key starts, in any letter case, as the original engines look keys up
+static size_t FindInfoKey(const std::string &sInfo, const char *pKey)
+{
+	const size_t nKey = strlen(pKey);
+	for (size_t i = 0; i + nKey <= sInfo.size(); ++i)
+	{
+		size_t k = 0;
+		while (k < nKey)
+		{
+			char a = sInfo[i + k], b = pKey[k];
+			if (a >= 'A' && a <= 'Z') a = (char)(a + 32);
+			if (b >= 'A' && b <= 'Z') b = (char)(b + 32);
+			if (a != b) break;
+			++k;
+		}
+		if (k == nKey) return i;
+	}
+	return std::string::npos;
+}
+
 // LightTableRes out of the world info string (or dDefault when the world does not carry one)
 static double ParseLT1LightTableRes(const std::string &sInfo, double dDefault)
 {
 	static const char szKey[] = "LightTableRes";
-	size_t i = sInfo.find(szKey);
+	size_t i = FindInfoKey(sInfo, szKey);
 	if (i == std::string::npos) return dDefault;
 
 	std::string rest = sInfo.substr(i + sizeof(szKey) - 1);
@@ -1695,7 +1715,7 @@ static void ParseLT1AmbientLight(const std::string &sInfo, uint8 *pOut)
 {
 	pOut[0] = pOut[1] = pOut[2] = 0;
 	static const char szKey[] = "AmbientLight";
-	size_t i = sInfo.find(szKey);
+	size_t i = FindInfoKey(sInfo, szKey);
 	if (i == std::string::npos) return;
 
 	std::string rest = sInfo.substr(i + sizeof(szKey) - 1);
