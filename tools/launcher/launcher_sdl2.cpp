@@ -157,8 +157,8 @@ struct Dialog
 
 // The dialogs, narrow enough for the window with the games list hidden
 Dialog kDisplayDlg;
-Rect kGpuBox, kSizeBox, kBorderlessBox;
-const int kDropLabelW = 88; // The labels left of the dropdowns
+Rect kGpuBox, kSizeBox, kModeBox;
+const int kDropLabelW = 96; // The labels left of the dropdowns
 
 // The GPU row's height. A Mac has one GPU, so its dialog has no row.
 #ifdef __APPLE__
@@ -166,6 +166,14 @@ const int kGpuRowH = 0;
 #else
 const int kGpuRowH = 30;
 #endif
+
+// WindowMode's values in display.cfg. macOS has no exclusive fullscreen, so its list ends before it
+const char *const kWindowModes[] = { "Windowed", "Borderless", "Fullscreen (Borderless)",
+#ifndef __APPLE__
+    "Fullscreen (Exclusive)",
+#endif
+};
+const int kNumWindowModes = sizeof(kWindowModes) / sizeof(kWindowModes[0]);
 
 Dialog kCustomizeDlg;
 Rect kAvailableList, kChosenList, kAddButton, kRemoveButton, kAlwaysRezBox;
@@ -199,11 +207,11 @@ void Layout(bool bGameList)
     kDataDirBox = Rect(nDirX, 12, kBrowseButton.x - 6 - nDirX, 22);
     kGamesHeading = Rect(12, 12, kGameListW - 24, 26);
 
-    kDisplayDlg = Dialog(440, 146 + kGpuRowH);
+    kDisplayDlg = Dialog(440, 150 + kGpuRowH);
     const Rect &d = kDisplayDlg.frame;
     kSizeBox = Rect(d.x + 14 + kDropLabelW, d.y + kCaptionH + 16 + kGpuRowH, d.w - 28 - kDropLabelW, 22);
     if (kGpuRowH > 0) kGpuBox = Rect(kSizeBox.x, kSizeBox.y - kGpuRowH, kSizeBox.w, kSizeBox.h);
-    kBorderlessBox = Rect(d.x + 14, kSizeBox.y + 32, d.w - 28, 18);
+    kModeBox = Rect(kSizeBox.x, kSizeBox.y + 30, kSizeBox.w, kSizeBox.h);
 
     kCustomizeDlg = Dialog(470, 290);
     const Rect &c = kCustomizeDlg.frame;
@@ -761,7 +769,7 @@ struct App
 
     std::vector<ltlaunch::WindowSize> sizes;
     int  iSize = -1, iSizeOpen = -1;
-    bool bBorderless = false, bBorderlessOpen = false;
+    int  iWindowMode = 0, iWindowModeOpen = 0;
 
     // Display's GPU choices. Row 0 is Automatic and the cards follow it.
     std::vector<ltlaunch::Gpu> gpus;
@@ -980,7 +988,7 @@ struct App
               &kGameListToggle };
         static const std::vector<const Rect *> kDisplay =
             { &kDisplayDlg.ok, &kDisplayDlg.cancel, &kDisplayDlg.close, &kGpuBox, &kSizeBox,
-              &kBorderlessBox };
+              &kModeBox };
         static const std::vector<const Rect *> kCustomize =
             { &kCustomizeDlg.ok, &kCustomizeDlg.cancel, &kCustomizeDlg.close, &kAddButton, &kRemoveButton,
               &kAlwaysRezBox };
@@ -1044,8 +1052,7 @@ struct App
         else if (p == &kBrowseButton) BrowseDataDir();
         else if (p == &kGameListToggle) ToggleGameList();
         // Display dialog
-        else if (p == &kBorderlessBox) bBorderless = !bBorderless;
-        else if (p == &kGpuBox || p == &kSizeBox) OpenDropList(p);
+        else if (p == &kGpuBox || p == &kSizeBox || p == &kModeBox) OpenDropList(p);
         // Customize dialog
         else if (p == &kAddButton) AddRez();
         else if (p == &kRemoveButton) RemoveRez();
@@ -1327,6 +1334,7 @@ struct App
     {
         if (pDrop == &kGpuBox) return { { rDropList, (int)gpuRows.size(), nDropScroll, iGpuRow } };
         if (pDrop == &kSizeBox) return { { rDropList, (int)sizes.size(), nDropScroll, iSize } };
+        if (pDrop == &kModeBox) return { { rDropList, kNumWindowModes, nDropScroll, iWindowMode } };
         if (eOpenDialog == DialogId::Customize)
             return { { kAvailableList, (int)availableRez.size(), nAvailableScroll, iAvailableSel },
                      { kChosenList, (int)chosenRez.size(), nChosenScroll, iChosenSel } };
@@ -1392,11 +1400,11 @@ struct App
 
     std::string DisplayCfgPath() const { return ltlaunch::JoinPath(spec.m_sGameDir, "display.cfg"); }
 
-    // Takes the size and borderless setting from display.cfg
+    // Takes the resolution and window mode from display.cfg
     void ReadDisplayCfg()
     {
         const std::string sCfg = ltlaunch::ReadTextFile(DisplayCfgPath());
-        std::string sWidth, sHeight, sBorderless;
+        std::string sWidth, sHeight, sMode;
         ltlaunch::WindowSize fileSize = { 0, 0 };
         if (ltlaunch::GetConfigValue(sCfg, "ScreenWidth", sWidth) &&
             ltlaunch::GetConfigValue(sCfg, "ScreenHeight", sHeight))
@@ -1413,8 +1421,11 @@ struct App
             if (sizes[i].m_nWidth == fileSize.m_nWidth && sizes[i].m_nHeight == fileSize.m_nHeight)
                 iSize = (int)i;
 
-        bBorderless = ltlaunch::GetConfigValue(sCfg, "BorderlessWindow", sBorderless) &&
-                      std::atoi(sBorderless.c_str()) != 0;
+        // A file from before WindowMode has only BorderlessWindow. NOLF2 writes -1 for a WindowMode never chosen
+        iWindowMode = ltlaunch::GetConfigValue(sCfg, "WindowMode", sMode) ? std::atoi(sMode.c_str()) : -1;
+        if (iWindowMode < 0)
+            iWindowMode = ltlaunch::GetConfigValue(sCfg, "BorderlessWindow", sMode) && std::atoi(sMode.c_str()) != 0;
+        if (iWindowMode >= kNumWindowModes) iWindowMode = kNumWindowModes - 1;
     }
 
     std::string EnginePath() const { return ltlaunch::BuildCommandLine(spec)[0]; }
@@ -1431,7 +1442,11 @@ struct App
         iGpuRow = iGpuRowOpen = 1 + ltlaunch::ChosenGpu(gpus, EnginePath(), GpuIniPath());
     }
 
-    int DropRows() const { return pDrop == &kGpuBox ? (int)gpuRows.size() : (int)sizes.size(); }
+    int DropRows() const
+    {
+        if (pDrop == &kModeBox) return kNumWindowModes;
+        return pDrop == &kGpuBox ? (int)gpuRows.size() : (int)sizes.size();
+    }
 
     // Opens a dropdown's list under it, as long as the window has room for
     void OpenDropList(const Rect *p)
@@ -1441,7 +1456,7 @@ struct App
         int nRows = (kWinH - nY - 2 * kListPad) / kRowH;
         if (nRows > DropRows()) nRows = DropRows();
         rDropList = Rect(p->x, nY, p->w, nRows * kRowH + 2 * kListPad);
-        nDropScroll = ClampScroll(rDropList, DropRows(), p == &kGpuBox ? iGpuRow : iSize);
+        nDropScroll = ClampScroll(rDropList, DropRows(), p == &kGpuBox ? iGpuRow : p == &kSizeBox ? iSize : 0);
     }
 
     void CloseDropList()
@@ -1468,7 +1483,7 @@ struct App
     {
         ReadDisplayCfg();
         iSizeOpen = iSize;
-        bBorderlessOpen = bBorderless;
+        iWindowModeOpen = iWindowMode;
         ReadGpu();
         eOpenDialog = DialogId::Display;
     }
@@ -1476,7 +1491,7 @@ struct App
     // OK writes what changed into display.cfg, and saves a new GPU for every game
     void CloseDisplay(bool bAccept)
     {
-        if (!bAccept) { iSize = iSizeOpen; bBorderless = bBorderlessOpen; return; }
+        if (!bAccept) { iSize = iSizeOpen; iWindowMode = iWindowModeOpen; return; }
 
         std::vector<ltlaunch::ConfigValue> values;
         if (iSize != iSizeOpen && iSize >= 0)
@@ -1484,8 +1499,8 @@ struct App
             values.push_back({ "ScreenWidth", std::to_string(sizes[(size_t)iSize].m_nWidth) });
             values.push_back({ "ScreenHeight", std::to_string(sizes[(size_t)iSize].m_nHeight) });
         }
-        if (bBorderless != bBorderlessOpen)
-            values.push_back({ "BorderlessWindow", bBorderless ? "1" : "0" });
+        if (iWindowMode != iWindowModeOpen)
+            values.push_back({ "WindowMode", std::to_string(iWindowMode) });
         if (!values.empty())
         {
             const std::string sCfg = ltlaunch::SetConfigValues(ltlaunch::ReadTextFile(DisplayCfgPath()), values);
@@ -2014,13 +2029,15 @@ struct App
     {
         DrawDialog(kDisplayDlg, "Display Settings");
         if (kGpuRowH > 0) DropDown(kGpuBox, "GPU:", gpuRows[(size_t)iGpuRow], pDrop == &kGpuBox || Down(kGpuBox));
-        DropDown(kSizeBox, "Window size:", iSize >= 0 ? ltlaunch::SizeText(sizes[(size_t)iSize]) : "Default",
+        DropDown(kSizeBox, "Resolution:", iSize >= 0 ? ltlaunch::SizeText(sizes[(size_t)iSize]) : "Default",
                  pDrop == &kSizeBox || Down(kSizeBox));
-        CheckBox(kBorderlessBox, "Borderless window", bBorderless, Down(kBorderlessBox));
+        DropDown(kModeBox, "Window Mode:", kWindowModes[iWindowMode], pDrop == &kModeBox || Down(kModeBox));
 
         // Last, over what's below it
         if (pDrop == &kGpuBox) ListBox(rDropList, gpuRows, iGpuRow, nDropScroll);
         if (pDrop == &kSizeBox) ListBox(rDropList, SizeRows(), iSize, nDropScroll);
+        if (pDrop == &kModeBox)
+            ListBox(rDropList, std::vector<std::string>(kWindowModes, kWindowModes + kNumWindowModes), iWindowMode, nDropScroll);
     }
 
     void DrawCustomizeDialog()

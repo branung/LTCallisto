@@ -46,6 +46,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include "NOLFLT2Vars.h"
+#include "picturemouse.h"
 #ifndef _WIN32
 // dladdr, which finds the client shell's path below
 #include <dlfcn.h>
@@ -8349,6 +8350,8 @@ void DefaultModelHook (ModelHookData *pData, void *pUser)
 #ifdef _WIN32
 LRESULT CALLBACK HookedWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
+	const LPARAM lWindowParam = lParam;
+	lParam = MouseToPicture(g_pLTClient, uMsg, lParam);
 	switch(uMsg)
 	{
 		HANDLE_MSG(hWnd, WM_LBUTTONUP, CGameClientShell::OnLButtonUp);
@@ -8362,7 +8365,7 @@ LRESULT CALLBACK HookedWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lP
 		HANDLE_MSG(hWnd, WM_SETCURSOR, OnSetCursor);
 	}
 	_ASSERT(g_pfnMainWndProc);
-	return(CallWindowProc(g_pfnMainWndProc,hWnd,uMsg,wParam,lParam));
+	return(CallWindowProc(g_pfnMainWndProc,hWnd,uMsg,wParam,lWindowParam));
 }
 #endif // _WIN32
 
@@ -8483,6 +8486,9 @@ BOOL HookWindow()
 		if(fVal == 1.0f)
 			bClip = FALSE;
 	}
+	hVar = g_pLTClient->GetConsoleVar("WindowMode");
+	if(hVar && g_pLTClient->GetVarValueFloat(hVar) >= 2.0f)
+		bClip = FALSE; // The engine makes the window fullscreen
 
 	if(bClip)
 	{

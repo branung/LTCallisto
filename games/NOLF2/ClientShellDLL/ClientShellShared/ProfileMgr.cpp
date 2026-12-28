@@ -154,7 +154,9 @@ void SaveDisplaySettings()
 									"GammaG",
 									"GammaB",
 									"FOV",
-									"Windowed"
+									"Windowed",
+									"BorderlessWindow",
+									"WindowMode"
 								};
 
 	uint32 nNumVals = sizeof(pszValsToSave) / sizeof(pszValsToSave[0]);
@@ -1119,7 +1121,7 @@ void CUserProfile::ApplyDisplay()
 			bRestart = false;
 
 			SDL_Window* window;
-			if (g_pLTClient->GetEngineHook("sdl_window", (void**)&window) == LT_OK)
+			if (GetConsoleInt("WindowMode", -1) < 2 && g_pLTClient->GetEngineHook("sdl_window", (void**)&window) == LT_OK) // From 2 on the engine makes the window fullscreen
 			{
 				SDL_SetWindowFullscreen(window, m_bWindowed ? 0 : SDL_WINDOW_FULLSCREEN);
 			}

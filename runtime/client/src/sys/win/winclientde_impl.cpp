@@ -1855,6 +1855,17 @@ static LTRESULT cis_GetEngineHook(const char *pName, void **pData)
 #endif
 		return LT_OK;
 	}
+	else if(stricmp(pName, "window_to_picture")==0)
+	{
+		// void (*)(int *pX, int *pY)
+		*pData = (void*)r_WindowToPicture;
+		return LT_OK;
+	}
+	else if(stricmp(pName, "picture_to_window")==0)
+	{
+		*pData = (void*)r_PictureToWindow;
+		return LT_OK;
+	}
 	else if(stricmp(pName, "sdl_window")==0)
 	{
 		*pData = g_ClientGlob.m_window;

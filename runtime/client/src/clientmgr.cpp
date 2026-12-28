@@ -1120,6 +1120,17 @@ void client_input(SDL_Event e)
 	}
 }
 
+#if defined(_WIN32) || defined(USE_DXVK)
+// The games place the mouse on their own picture, which can be scaled to the window
+static void client_MouseToPicture(SDL_Event &e)
+{
+	if (e.type == SDL_MOUSEMOTION)
+		r_WindowToPicture(&e.motion.x, &e.motion.y);
+	else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP)
+		r_WindowToPicture(&e.button.x, &e.button.y);
+}
+#endif
+
 LTRESULT CClientMgr::Update()
 {
 	uint16 i;
@@ -1138,8 +1149,23 @@ LTRESULT CClientMgr::Update()
 			return LT_FINISHED;
 		}
 		client_input(e);
+#if defined(_WIN32) || defined(USE_DXVK)
+		client_MouseToPicture(e);
+#endif
 		i_client_shell->HandleEvent(e);
 	}
+
+#if defined(_WIN32) || defined(USE_DXVK)
+	// A game on this computer alone waits while its picture is gone. One with other players goes on without it
+	if (!r_RestoreLostDevice() && (!m_pCurShell || m_pCurShell->m_ShellMode == STARTGAME_NORMAL))
+	{
+		extern int64 g_nClientClockOffsetMS;
+		const uint32 nStartMS = time_GetMSTime();
+		SDL_Delay(50);
+		g_nClientClockOffsetMS -= (int64)(uint32)(time_GetMSTime() - nStartMS); // The game's clock waits too
+		return LT_OK;
+	}
+#endif
 
 #ifndef _FINAL
 	uint32 frameTicks;

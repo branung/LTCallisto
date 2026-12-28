@@ -293,24 +293,13 @@ D3DModeInfo* CD3D_Shell::PickDefaultMode(D3DDeviceInfo* pDeviceInfo, uint32 nWid
 		if ((itMode->Width != nWidth) || (itMode->Height != nHeight))
 			continue;
 
-		//if we are in windowed mode, make sure this format matches the desktop
-		if (g_bRunWindowed && (itMode->Format != m_DesktopFormat.Format))
+		//make sure this format matches the desktop, which exclusive fullscreen keeps too so that both draw alike
+		if (itMode->Format != m_DesktopFormat.Format)
 			continue; 
 
 		//if they want a HW TnL mode, and we aren't in ref rast mode, make sure it is HW
 		if((!g_CV_RefRast && bHWTnL) && !itMode->bHWTnL)
 			continue;
-
-		//if we aren't in windowed mode, make sure that the bit depth matches
-		if (!g_bRunWindowed) 
-		{
-			switch (iBitDepth) 
-			{
-			case 32 : if (itMode->Format != D3DFMT_X8R8G8B8 && itMode->Format != D3DFMT_R8G8B8)   continue; break;
-			case 24 : if (itMode->Format != D3DFMT_X8R8G8B8 && itMode->Format != D3DFMT_R8G8B8)   continue; break;
-			case 16 : if (itMode->Format != D3DFMT_R5G6B5   && itMode->Format != D3DFMT_X1R5G5B5) continue; break; 
-			} 
-		}
 
 		//we found a matching device
 		return &(*itMode); 
@@ -342,6 +331,23 @@ D3DModeInfo* CD3D_Shell::PickDefaultMode(D3DDeviceInfo* pDeviceInfo, uint32 nWid
 
 	//no matching device
 	return NULL;
+}
+
+uint32 CD3D_Shell::PickRefreshRate(uint32 iAdapter, D3DModeInfo* pMode)
+{
+	uint32 nBest = 0;
+	const uint32 nModes = m_pD3D->GetAdapterModeCount(iAdapter, pMode->Format);
+	for (uint32 iMode = 0; iMode < nModes; ++iMode)
+	{
+		D3DDISPLAYMODE Mode;
+		if (FAILED(m_pD3D->EnumAdapterModes(iAdapter, pMode->Format, iMode, &Mode)) || Mode.Width != pMode->Width || Mode.Height != pMode->Height)
+			continue;
+		if (Mode.RefreshRate == m_DesktopFormat.RefreshRate)
+			return Mode.RefreshRate;
+		if (Mode.RefreshRate > nBest)
+			nBest = Mode.RefreshRate;
+	}
+	return nBest;
 }
 
 // Go through all the Adapters/Devices and print them out...

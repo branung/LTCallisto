@@ -80,6 +80,9 @@ public:
 	D3DDeviceInfo*			GetDeviceInfo(int iAdapterID,int iDeviceID)				{ D3DAdapterInfo* pAdapter = GetAdapterInfo(iAdapterID); if (!pAdapter) return NULL; if (iDeviceID < (int)pAdapter->Devices.size()) return &pAdapter->Devices[iDeviceID]; return NULL; }
 	D3DModeInfo*			GetModeInfo(int iAdapterID,int iDeviceID,int iModeID)	{ D3DDeviceInfo* pDevice = GetDeviceInfo(iAdapterID,iDeviceID); if (!pDevice) return NULL; if (iModeID < (int)pDevice->Modes.size()) return &pDevice->Modes[iModeID]; return NULL; }
 
+	// The desktop's refresh rate when the mode has it, or else the highest it has...
+	uint32					PickRefreshRate(uint32 iAdapter, D3DModeInfo* pMode);
+
 	void					ListDevices();	// Go through all the Adapters/Devices and print them out...
 	void					GetSupportedModes(RMode*& pGlobalModeList); // List out the modes for the game...
 	D3DDeviceInfo*			FindDevice(const char* strDesc,D3DAdapterInfo** pAdapterInfo);

@@ -110,11 +110,11 @@ void d3d_Term(bool bFullTerm)						// We don't do a FullTerm on Alt-Tab (will be
 
 int d3d_Init(RenderStructInit *pInit)
 {
-	const char* pStr; RECT wndRect,screenRect;
+	RECT wndRect,screenRect;
 	pInit->m_RendererVersion = LTRENDER_VERSION;
 
 #ifdef _DEBUG
-	pStr = g_pStruct->GetParameterValueString(g_pStruct->GetParameter("RenderDebugBreak"));
+	const char* pStr = g_pStruct->GetParameterValueString(g_pStruct->GetParameter("RenderDebugBreak"));
 	if (pStr && atoi(pStr) == 1) { DebugBreak(); }
 #endif
 
@@ -122,8 +122,8 @@ int d3d_Init(RenderStructInit *pInit)
 	d3d_ReadConsoleVariables();
 
 	// Run windowed?
-	pStr = "1"; //this is now checked in the client shell
-	g_bRunWindowed = (pStr && atoi(pStr) == 1);
+	const int nWindowMode = r_GetWindowMode();
+	g_bRunWindowed = nWindowMode != WINDOWMODE_FULLSCREEN_EXCLUSIVE;
 
 	// Init globals.
 	g_hWnd				= (HWND)pInit->m_hWnd;
@@ -225,7 +225,15 @@ int d3d_Init(RenderStructInit *pInit)
 	AddDebugMessage(0, "Using Direct3D Device %s", pDeviceInfo->strDesc);
 #ifdef _WINDOWS
 	// Either maximize the window or set its size.
-	if (g_bRunWindowed || d3d_IsNullRenderOn()) 
+	if (nWindowMode == WINDOWMODE_FULLSCREEN_BORDERLESS && !d3d_IsNullRenderOn())
+	{
+		// SDL has sized the window to the screen. The bars beside a narrower picture are never drawn on, so black them once
+		GetClientRect(g_hWnd, &wndRect);
+		HDC hDC = GetDC(g_hWnd);
+		PatBlt(hDC, 0, 0, wndRect.right, wndRect.bottom, BLACKNESS);
+		ReleaseDC(g_hWnd, hDC);
+	}
+	else if (g_bRunWindowed || d3d_IsNullRenderOn()) 
 	{
 		GetWindowRect(GetDesktopWindow(), &screenRect);
 		

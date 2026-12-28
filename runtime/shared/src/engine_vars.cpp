@@ -42,6 +42,7 @@ int32	g_StairTrace = 0; // Diagnostic: the next N hits of the LT1 stair step, wi
 
 int32	g_CV_ForceNoSound = LTFALSE;
 int32	g_CV_BorderlessWindow = LTFALSE; // Create the game window without a frame (fullscreen at desktop resolution)
+int32	g_CV_WindowMode = -1; // 0 windowed, 1 borderless, 2 borderless over the whole screen, 3 exclusive fullscreen. -1 follows BorderlessWindow
 int32	g_CV_NoSaveConfig = LTFALSE; // Skip rewriting autoexec.cfg on exit
 
 int32	g_CV_CursorCenter = LTTRUE;	// Automatically resets the cursor to the center 
@@ -594,6 +595,7 @@ static LTEngineVar g_LTEngineVars[] =
 	
 	EV_LONG("CursorCenter", &g_CV_CursorCenter),
 	EV_LONG("BorderlessWindow", &g_CV_BorderlessWindow),
+	EV_LONG("WindowMode", &g_CV_WindowMode),
 	EV_LONG("NoSaveConfig", &g_CV_NoSaveConfig),
 	
 

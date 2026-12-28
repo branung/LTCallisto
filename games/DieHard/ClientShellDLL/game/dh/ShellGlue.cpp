@@ -492,6 +492,7 @@ void DieHard_SetCursor(LTBOOL bNoCenter, LTBOOL bHardware, LTBOOL bClip, int x, 
 		g_pLTClient->RunConsoleString("CursorCenter 0");
 		// x and y are the screen surface's, and SetCursorPos takes the desktop's
 		extern HWND g_hMainWnd;
+		DH_ScreenToWindow(&x, &y);
 		POINT pt; pt.x = x; pt.y = y;	// not braces: MFCStub's POINT (Linux) has a constructor
 		ClientToScreen(g_hMainWnd, &pt);
 		SetCursorPos(pt.x, pt.y);

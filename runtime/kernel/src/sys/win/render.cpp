@@ -11,6 +11,7 @@
 #include "sysconsole_impl.h"
 #include "dtxmgr.h"
 #include <SDL.h>
+#include <string>
 
 //------------------------------------------------------------------
 //------------------------------------------------------------------
@@ -48,6 +49,8 @@ SysCache g_SysCache;
 
 extern int32	g_CV_CursorCenter;
 extern int32	g_CV_BorderlessWindow;
+
+extern int32	g_CV_WindowMode;
 
 RMode g_RMode;
 
@@ -601,6 +604,118 @@ void r_InitRenderStruct(bool bFullClear)
     g_Render.m_GlobalLightDir.Norm();
 }
 
+// Whether the device is exclusive: unknown until the first start, then the same until exit, because it keeps the window it was made on
+static int g_nExclusive = -1;
+
+int r_GetWindowMode()
+{
+	int nMode = g_CV_WindowMode;
+	if (nMode < WINDOWMODE_WINDOWED || nMode > WINDOWMODE_FULLSCREEN_EXCLUSIVE)
+		nMode = g_CV_BorderlessWindow ? WINDOWMODE_BORDERLESS : WINDOWMODE_WINDOWED;
+
+	if (g_nExclusive == 1)
+		return WINDOWMODE_FULLSCREEN_EXCLUSIVE;
+#ifdef __APPLE__
+	const bool bCanBeExclusive = false; // macOS has no exclusive fullscreen
+#else
+	const bool bCanBeExclusive = g_nExclusive != 0;
+#endif
+	if (nMode == WINDOWMODE_FULLSCREEN_EXCLUSIVE && !bCanBeExclusive)
+		return WINDOWMODE_FULLSCREEN_BORDERLESS;
+	return nMode;
+}
+
+bool r_GetPictureRect(LTRect *pRect)
+{
+	SDL_Window *pWindow = (SDL_Window*)dsi_GetSDL2Window();
+	if (r_GetWindowMode() != WINDOWMODE_FULLSCREEN_BORDERLESS || !pWindow || !g_Render.m_Width || !g_Render.m_Height)
+		return false;
+
+	int nWindowW = 0, nWindowH = 0;
+	SDL_GetWindowSize(pWindow, &nWindowW, &nWindowH);
+	const int nWidth = (int)g_Render.m_Width, nHeight = (int)g_Render.m_Height;
+	if (nWindowW <= 0 || nWindowH <= 0 || (nWindowW == nWidth && nWindowH == nHeight))
+		return false;
+
+	// The picture keeps its shape, with black bars beside it. A shape within a hundredth of the screen's fills it
+	int nPictureW = nWindowW, nPictureH = nWindowH;
+	const float fShape = ((float)nWidth * nWindowH) / ((float)nHeight * nWindowW);
+	if (fShape < 0.99f)
+		nPictureW = (int)(nWindowW * fShape + 0.5f);
+	else if (fShape > 1.01f)
+		nPictureH = (int)(nWindowH / fShape + 0.5f);
+
+	pRect->left = (nWindowW - nPictureW) / 2;
+	pRect->top = (nWindowH - nPictureH) / 2;
+	pRect->right = pRect->left + nPictureW;
+	pRect->bottom = pRect->top + nPictureH;
+	return true;
+}
+
+void r_WindowToPicture(int *pX, int *pY)
+{
+	LTRect rPicture;
+	if (!r_GetPictureRect(&rPicture))
+		return;
+	const int nWidth = (int)g_Render.m_Width, nHeight = (int)g_Render.m_Height;
+	*pX = LTCLAMP((*pX - rPicture.left) * nWidth / (rPicture.right - rPicture.left), 0, nWidth - 1);
+	*pY = LTCLAMP((*pY - rPicture.top) * nHeight / (rPicture.bottom - rPicture.top), 0, nHeight - 1);
+}
+
+void r_PictureToWindow(int *pX, int *pY)
+{
+	LTRect rPicture;
+	if (!r_GetPictureRect(&rPicture))
+		return;
+	*pX = rPicture.left + *pX * (rPicture.right - rPicture.left) / (int)g_Render.m_Width;
+	*pY = rPicture.top + *pY * (rPicture.bottom - rPicture.top) / (int)g_Render.m_Height;
+}
+
+#ifdef _WIN32
+// Windows scales a program that ignores display scaling, which would blur a fullscreen picture.
+// Set for this thread only, because a window's size is in scaled pixels in the other modes
+static void r_UseRealPixels()
+{
+	typedef HANDLE (WINAPI *SetContextFn)(HANDLE);
+	SetContextFn pSetContext = (SetContextFn)GetProcAddress(GetModuleHandleA("user32.dll"), "SetThreadDpiAwarenessContext");
+	if (pSetContext && !pSetContext((HANDLE)(intptr_t)-4)) // Per monitor, version 2
+		pSetContext((HANDLE)(intptr_t)-3); // Per monitor
+}
+#endif
+
+bool r_RestoreLostDevice()
+{
+	static bool s_bLost = false;
+	if (r_GetWindowMode() != WINDOWMODE_FULLSCREEN_EXCLUSIVE)
+		return true;
+
+	IDirect3DDevice9 *pDevice = g_Render.GetD3DDevice ? g_Render.GetD3DDevice() : NULL;
+	const HRESULT hResult = pDevice ? pDevice->TestCooperativeLevel() : D3D_OK;
+	if (!s_bLost)
+	{
+		if (!g_Render.m_bInitted || hResult == D3D_OK)
+			return true;
+		s_bLost = true;
+		g_ClientGlob.m_bClientActive = LTFALSE;
+		r_TermRender(1, false);
+	}
+	if (hResult == D3DERR_DEVICELOST)
+		return false;
+
+	s_bLost = false;
+	g_ClientGlob.m_bClientActive = LTTRUE;
+	const std::string sTitle = SDL_GetWindowTitle((SDL_Window*)dsi_GetSDL2Window());
+	RMode mode = g_RMode;
+	if (r_InitRender(&mode, sTitle.c_str()) != LT_OK)
+	{
+		char szMessage[256];
+		dsi_SetupMessage(szMessage, sizeof(szMessage) - 1, LT_UNABLETORESTOREVIDEO, LTNULL);
+		dsi_OnClientShutdown(szMessage);
+	}
+	g_pClientMgr->ClearInput();
+	return true;
+}
+
 bool g_bFirstTimeInit = true;
 LTRESULT r_InitRender(RMode *pMode, const char* window_name)
 {
@@ -629,24 +744,50 @@ LTRESULT r_InitRender(RMode *pMode, const char* window_name)
 #endif
 	// No frame when asked
 	// Read on every window creation so it holds across a mode change
-	if (g_CV_BorderlessWindow)
+	const int nWindowMode = r_GetWindowMode();
+	if (g_nExclusive < 0)
+		g_nExclusive = nWindowMode == WINDOWMODE_FULLSCREEN_EXCLUSIVE;
+	if (nWindowMode != WINDOWMODE_WINDOWED)
 		flags |= SDL_WINDOW_BORDERLESS;
+	if (nWindowMode == WINDOWMODE_FULLSCREEN_BORDERLESS)
+		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+#ifdef _WIN32
+	if (nWindowMode >= WINDOWMODE_FULLSCREEN_BORDERLESS)
+		r_UseRealPixels();
+#endif
+	static SDL_Window *s_pExclusiveWindow = NULL;
 #if defined(USE_DXVK) && defined(__APPLE__)
 	// A mode change resets the same device onto this window, and DXVK keeps one presenter per window.
 	// Destroying a Vulkan window frees its Metal layer under that presenter, so it is changed in place.
 	if (window && (SDL_GetWindowFlags(window) & SDL_WINDOW_VULKAN))
 	{
 		SDL_SetWindowTitle(window, window_name);
-		SDL_SetWindowBordered(window, g_CV_BorderlessWindow ? SDL_FALSE : SDL_TRUE);
-		SDL_SetWindowSize(window, pMode->m_Width, pMode->m_Height);
-		SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+		SDL_SetWindowFullscreen(window, flags & SDL_WINDOW_FULLSCREEN_DESKTOP);
+		if (nWindowMode != WINDOWMODE_FULLSCREEN_BORDERLESS)
+		{
+			SDL_SetWindowBordered(window, nWindowMode == WINDOWMODE_BORDERLESS ? SDL_FALSE : SDL_TRUE);
+			SDL_SetWindowSize(window, pMode->m_Width, pMode->m_Height);
+			SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+		}
 	}
 	else
 #endif
+	if (window && window == s_pExclusiveWindow)
+	{
+		// An exclusive device sizes this window itself, and fails without it
+		SDL_SetWindowTitle(window, window_name);
+	}
+	else
 	{
 		SDL_DestroyWindow(window);
 		window = SDL_CreateWindow(window_name, SDL_WINDOWPOS_UNDEFINED,
 			SDL_WINDOWPOS_UNDEFINED, pMode->m_Width, pMode->m_Height, flags);
+	}
+	if (nWindowMode == WINDOWMODE_FULLSCREEN_EXCLUSIVE)
+	{
+		if (window != s_pExclusiveWindow)
+			SDL_RaiseWindow(window); // An exclusive device can only be made for the window in front
+		s_pExclusiveWindow = window;
 	}
 #ifdef USE_DXVK
 	dsi_SetSDL2Window(window);
@@ -674,6 +815,17 @@ LTRESULT r_InitRender(RMode *pMode, const char* window_name)
 
 	// Try to initialize the renderer for the requested mode.
 	initStatus = g_Render.Init(&init);
+	if (initStatus != RENDER_OK && nWindowMode == WINDOWMODE_FULLSCREEN_EXCLUSIVE)
+	{
+		dsi_ConsolePrint("Exclusive fullscreen failed, so the game runs in a borderless window over the screen");
+		g_nExclusive = 0;
+		s_pExclusiveWindow = NULL;
+		SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+#ifdef _WIN32
+		ShowCursor(FALSE); // The failed start showed it
+#endif
+		initStatus = g_Render.Init(&init);
+	}
 	if(initStatus != RENDER_OK || init.m_RendererVersion != LTRENDER_VERSION)
 	{
 		g_pClientMgr->SetupError(LT_ERRORLOADINGRENDERDLL, "Init Failed");

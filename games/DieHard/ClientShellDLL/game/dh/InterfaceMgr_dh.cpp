@@ -628,7 +628,9 @@ void CInterfaceMgr::Draw()
 		g_pLTClient->GetSurfaceDims(g_pLTClient->GetScreenSurface(), &nW, &nH);
 		g_pLTClient->RunConsoleString("CursorCenter 1");
 		// The screen surface's coordinates, made the desktop's
-		POINT pt; pt.x = (LONG)nW - 200; pt.y = (LONG)nH - 68;	// not braces, because MFCStub's POINT has a constructor
+		int nX = (int)nW - 200, nY = (int)nH - 68;
+		DH_ScreenToWindow(&nX, &nY);
+		POINT pt; pt.x = nX; pt.y = nY;	// not braces, because MFCStub's POINT has a constructor
 		ClientToScreen(g_hMainWnd, &pt);
 		SetCursorPos(pt.x, pt.y);
 		g_pLTClient->Cursor()->SetCursorMode((CursorMode)0);

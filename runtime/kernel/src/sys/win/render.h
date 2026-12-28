@@ -56,6 +56,28 @@ LTRESULT r_InitRender(RMode *pMode, const char* window_name);
 //    2 = delete surfaces
 LTRESULT r_TermRender(int surfaceHandling, bool bUnLoadDLL);
 
+// The WindowMode console variable's values
+enum
+{
+	WINDOWMODE_WINDOWED,
+	WINDOWMODE_BORDERLESS,
+	WINDOWMODE_FULLSCREEN_BORDERLESS,	// A borderless window over the whole screen, with the picture scaled to it
+	WINDOWMODE_FULLSCREEN_EXCLUSIVE
+};
+
+int r_GetWindowMode();
+
+// Where the picture sits in the window. False when it fills the window at its own size
+bool r_GetPictureRect(LTRect *pRect);
+
+// Turn a place in the window into one on the picture, and back. The games' mouse needs both
+void r_WindowToPicture(int *pX, int *pY);
+void r_PictureToWindow(int *pX, int *pY);
+
+// Exclusive fullscreen loses its device when the player switches to another program.
+// This shuts the renderer down then and starts it again on the way back. False while the device is gone
+bool r_RestoreLostDevice();
+
 //this should be called to access texture data of a texture. If it has no image and the shared texture
 //is properly setup, it will load the image data and bind it to the shared texture
 TextureData*	r_GetTextureData(SharedTexture *pTexture);

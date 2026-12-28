@@ -132,6 +132,7 @@ int CDHMenuMgr::SetMenu(int nId)
 	// The mouse in the menu's layout
 	{
 		int x = pt.x, y = pt.y;
+		DH_WindowToScreen(&x, &y);
 		DH_MenuMouseToLayout(&x, &y);
 		pt.x = x;
 		pt.y = y;

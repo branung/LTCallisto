@@ -349,7 +349,7 @@ void CD3D_Device::SetPresentationParams(D3DPRESENT_PARAMETERS& PresentationParam
 	PresentationParam.EnableAutoDepthStencil			= true;
 	PresentationParam.AutoDepthStencilFormat			= GetDefaultDepthStencilFormat(g_CV_ZBitDepth,g_CV_StencilBitDepth);
 	PresentationParam.Flags								= D3DPRESENTFLAG_LOCKABLE_BACKBUFFER;	// puffs, but need it for the console (should get rid of this eventually)...
-	PresentationParam.FullScreen_RefreshRateInHz		= D3DPRESENT_RATE_DEFAULT; //D3DPRESENT_RATE_UNLIMITED
+	PresentationParam.FullScreen_RefreshRateInHz		= g_bRunWindowed ? D3DPRESENT_RATE_DEFAULT : g_D3DShell.PickRefreshRate(m_pAdapter->iAdapterNum, pMode);
 	PresentationParam.PresentationInterval				= g_CV_VSyncOnFlip.m_Val ? D3DPRESENT_INTERVAL_DEFAULT : D3DPRESENT_INTERVAL_IMMEDIATE;
 }
 

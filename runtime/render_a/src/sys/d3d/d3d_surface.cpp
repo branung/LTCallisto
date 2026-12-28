@@ -13,6 +13,7 @@
 #include "client_formatmgr.h"
 #include "d3d_draw.h"
 #include "rendererconsolevars.h"
+#include "render.h"
 
 #include <vector>
 #include "zlib.h"
@@ -749,7 +750,14 @@ void d3d_SwapBuffers(uint flags)
 	if (!PD3DDEVICE)
 		return;
 
-	if ((flags & FLIPSCREEN_DIRTY) != 0)
+	LTRect rPicture;
+	if (r_GetPictureRect(&rPicture))
+	{
+		RECT rDest;
+		LTRectToRect(&rDest, &rPicture);
+		PD3DDEVICE->Present(NULL,&rDest,NULL,NULL);
+	}
+	else if ((flags & FLIPSCREEN_DIRTY) != 0)
 	{
 		DirtyRectSwap();
 	}

@@ -58,6 +58,10 @@ void	DH_HudScaleOpaque(HSURFACE hDest, HSURFACE hSrc, LTRect* pDest, LTRect* pSr
 // A mouse position on the screen, made the menu layout's: the inverse of the menu's draw scale.
 void	DH_MenuMouseToLayout(int* px, int* py);
 
+// Between the window's client area and the screen surface, for the cursor calls that take the desktop's coordinates
+void	DH_WindowToScreen(int* px, int* py);
+void	DH_ScreenToWindow(int* px, int* py);
+
 // The same, with x and y real-screen coordinates scaled about (cx, cy): the crosshair, which is
 // placed on the screen's center and has to stay there.
 void	DH_HudBlitAbout(HSURFACE hDest, HSURFACE hSrc, LTRect* pSrc, int x, int y, HLTCOLOR hTransColor, int cx, int cy);

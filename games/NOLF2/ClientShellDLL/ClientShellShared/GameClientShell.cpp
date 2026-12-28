@@ -54,6 +54,7 @@
 #include "PerformanceTest.h"
 #include "ScmdConsole.h"
 #include "ScmdConsoleDriver_CShell.h"
+#include "picturemouse.h"
 
 #ifndef __LINUX
 #include "mmsystem.h"
@@ -1130,7 +1131,7 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 
 		SDL_Window* window;
 
-		if (g_pLTClient->GetEngineHook("sdl_window", (void**)&window) == LT_OK)
+		if (GetConsoleInt("WindowMode", -1) < 2 && g_pLTClient->GetEngineHook("sdl_window", (void**)&window) == LT_OK) // From 2 on the engine makes the window fullscreen
 		{
 			SDL_SetWindowFullscreen(window, pProfile->m_bWindowed ? 0 : SDL_WINDOW_FULLSCREEN);
 		}
@@ -4483,6 +4484,8 @@ void DefaultModelHook (ModelHookData *pData, void *pUser)
 #ifndef _LINUX
 LRESULT CALLBACK HookedWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
+	const LPARAM lWindowParam = lParam;
+	lParam = MouseToPicture(g_pLTClient, uMsg, lParam);
 	switch(uMsg)
 	{
 		HANDLE_MSG(hWnd, WM_LBUTTONUP, CGameClientShell::OnLButtonUp);
@@ -4496,7 +4499,7 @@ LRESULT CALLBACK HookedWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lP
 		HANDLE_MSG(hWnd, WM_SETCURSOR, OnSetCursor);
 	}
 	_ASSERT(g_pfnMainWndProc);
-	return(CallWindowProc(g_pfnMainWndProc,hWnd,uMsg,wParam,lParam));
+	return(CallWindowProc(g_pfnMainWndProc,hWnd,uMsg,wParam,lWindowParam));
 }
 #endif
 

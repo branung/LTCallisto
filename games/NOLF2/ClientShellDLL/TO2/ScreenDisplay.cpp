@@ -184,6 +184,8 @@ LTBOOL CScreenDisplay::Build()
 	SetupResolutionCtrl();
 
 	m_pWindowed = AddToggle(IDS_WINDOWED_MODE, IDS_HELP_WINDOWED_MODE, kGap, &m_bWindowed);
+	if (GetConsoleInt("WindowMode", -1) >= 2)
+		m_pWindowed->Enable(LTFALSE); // The launcher's fullscreen modes don't follow it
 
 	m_pHardwareCursor = AddToggle(IDS_HARDWARE_CURSOR,IDS_HELP_HARDWARE_CURSOR,kGap,&m_bHardwareCursor);
 

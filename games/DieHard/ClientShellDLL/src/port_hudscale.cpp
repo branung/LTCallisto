@@ -84,6 +84,15 @@ float DH_GetMenuScale()
 
 // The menu lays itself out on a 640x480 frame centered on the screen and draws scaled about the
 // screen's center, so a mouse position maps back about the same point.
+static void DH_ConvertMouse(const char* pHook, int* px, int* py)
+{
+	void (*pConvert)(int*, int*) = LTNULL;
+	if (g_pLTClient->GetEngineHook((char*)pHook, (void**)&pConvert) == LT_OK) pConvert(px, py);
+}
+
+void DH_WindowToScreen(int* px, int* py) { DH_ConvertMouse("window_to_picture", px, py); }
+void DH_ScreenToWindow(int* px, int* py) { DH_ConvertMouse("picture_to_window", px, py); }
+
 void DH_MenuMouseToLayout(int* px, int* py)
 {
 	float fScale = DH_GetMenuScale();
