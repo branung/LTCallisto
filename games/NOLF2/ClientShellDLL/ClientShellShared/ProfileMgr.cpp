@@ -140,6 +140,83 @@ CommandData g_CommandArray[] =
 
 const int g_kNumCommands = sizeof(g_CommandArray) / sizeof(g_CommandArray[0]) - 1;
 
+// The controls the menu does not list, as the game's autoexec.cfg binds them
+static const struct
+{
+	const char	*pDevice;
+	const char	*pTrigger;
+	const char	*pAction;
+	int			nCode;
+} s_aFixedBindings[] =
+{
+	{ "##mouse",		"##x-axis",	"Axis1",		-1 },
+	{ "##mouse",		"##y-axis",	"Axis2",		-2 },
+	{ "##keyboard",	"##64",		"QuickSave",	COMMAND_ID_QUICKSAVE },
+	{ "##keyboard",	"##67",		"QuickLoad",	COMMAND_ID_QUICKLOAD },
+	{ "##keyboard",	"##12",		"IncLayout",	COMMAND_ID_NEXT_LAYOUT },
+	{ "##keyboard",	"##13",		"DecLayout",	COMMAND_ID_PREV_LAYOUT },
+	{ "##keyboard",	"##2",		"NextWeapon_1",	COMMAND_ID_NEXT_WEAPON_1 },
+	{ "##keyboard",	"##3",		"NextWeapon_2",	COMMAND_ID_NEXT_WEAPON_2 },
+	{ "##keyboard",	"##4",		"NextWeapon_3",	COMMAND_ID_NEXT_WEAPON_3 },
+	{ "##keyboard",	"##5",		"NextWeapon_4",	COMMAND_ID_NEXT_WEAPON_4 },
+	{ "##keyboard",	"##6",		"NextWeapon_5",	COMMAND_ID_NEXT_WEAPON_5 },
+	{ "##keyboard",	"##7",		"NextWeapon_6",	COMMAND_ID_NEXT_WEAPON_6 },
+	{ "##keyboard",	"##2",		"Choose_1",		COMMAND_ID_CHOOSE_1 },
+	{ "##keyboard",	"##3",		"Choose_2",		COMMAND_ID_CHOOSE_2 },
+	{ "##keyboard",	"##4",		"Choose_3",		COMMAND_ID_CHOOSE_3 },
+	{ "##keyboard",	"##5",		"Choose_4",		COMMAND_ID_CHOOSE_4 },
+	{ "##keyboard",	"##6",		"Choose_5",		COMMAND_ID_CHOOSE_5 },
+	{ "##keyboard",	"##7",		"Choose_6",		COMMAND_ID_CHOOSE_6 },
+};
+
+static bool IsMouseLookBound()
+{
+	DeviceBinding *pBindings = g_pLTClient->GetDeviceBindings(DEVICETYPE_MOUSE);
+	bool bBound = false;
+	for (DeviceBinding *pBinding = pBindings; pBinding && !bBound; pBinding = pBinding->pNext)
+	{
+		for (GameAction *pAction = pBinding->pActionHead; pAction && !bBound; pAction = pAction->pNext)
+			bBound = (pAction->nActionCode == s_aFixedBindings[0].nCode);
+	}
+	if (pBindings)
+		g_pLTClient->FreeDeviceBindings(pBindings);
+	return bBound;
+}
+
+// Without the AddAction lines of autoexec.cfg no action exists and no key can be bound.
+// Some installs keep those lines in a file of their own, which the engine does not read.
+static void AddMissingActions()
+{
+	// The config files bound the controls
+	if (IsMouseLookBound())
+		return;
+
+	const int kNumFixed = sizeof(s_aFixedBindings) / sizeof(s_aFixedBindings[0]);
+	char szCommand[128];
+
+	for (int c = 0; c < g_kNumCommands; c++)
+	{
+		char szAction[64] = "";
+		LoadString(g_CommandArray[c].nActionStringID, szAction, sizeof(szAction));
+		sprintf(szCommand, "AddAction %s %d", szAction, g_CommandArray[c].nCommandID);
+		g_pLTClient->RunConsoleString(szCommand);
+	}
+	for (int i = 0; i < kNumFixed; i++)
+	{
+		sprintf(szCommand, "AddAction %s %d", s_aFixedBindings[i].pAction, s_aFixedBindings[i].nCode);
+		g_pLTClient->RunConsoleString(szCommand);
+	}
+
+	// A disabled device takes no bindings
+	g_pLTClient->RunConsoleString("EnableDevice \"##keyboard\"");
+	g_pLTClient->RunConsoleString("EnableDevice \"##mouse\"");
+
+	for (int i = 0; i < kNumFixed; i++)
+	{
+		g_pLTClient->AddBinding(s_aFixedBindings[i].pDevice, s_aFixedBindings[i].pTrigger, s_aFixedBindings[i].pAction, 0.0f, 0.0f);
+	}
+}
+
 //Called to write out the display.cfg file which holds data for restoring the video
 //mode the next time the game is run
 void SaveDisplaySettings()
@@ -423,6 +500,42 @@ void CUserProfile::Load()
 	LoadSound(true);
 }
 
+// A profile with no key or mouse button bound was saved while the actions were missing, so its bindings come from Default.prf.
+void CUserProfile::RestoreLostBindings()
+{
+	for (int n = 0; n < m_nNumBindings; n++)
+	{
+		for (int d = 0; d < 2; d++)
+		{
+			if (m_bindings[n].strRealName[d][0] && m_bindings[n].strRealName[d][0] != ' ')
+				return;
+		}
+	}
+
+	std::string dfn = PROFILE_DIR;
+	dfn += "Default.prf";
+
+	CButeMgr defaults;
+	if (!(m_pCryptKey ? defaults.Parse(dfn.c_str(), m_pCryptKey) : defaults.Parse(dfn.c_str())))
+		return;
+
+	for (int c = 0; c < g_kNumCommands; c++)
+	{
+		CBindingData *pData = FindBinding(c);
+		if (!pData)
+			continue;
+
+		char szKeys[256] = "";
+		LoadString(pData->nAction, s_aAttName, sizeof(s_aAttName));
+		defaults.GetString("Bindings", s_aAttName, szKeys, sizeof(szKeys));
+
+		char *pTok = strtok(szKeys, "@");
+		for (int d = 0; d < 2 && pTok; d++, pTok = strtok(LTNULL, "@"))
+			SAFE_STRCPY(pData->strRealName[d], pTok);
+	}
+	defaults.Term();
+}
+
 void CUserProfile::LoadControls()
 {
 
@@ -471,6 +584,8 @@ void CUserProfile::LoadControls()
 		}
 
 	}
+
+	RestoreLostBindings();
 
 	strcpy(s_aTagName,"Controls");
     m_bInvertY = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"InvertMouse",0);
@@ -1617,6 +1732,7 @@ LTBOOL CProfileMgr::Init()
 
 	g_pProfileMgr = this;
 
+	AddMissingActions();
 	SetDeviceData();
 
 	std::string currentProfile;

@@ -281,6 +281,7 @@ public:
 private:
 	//load parts of profile to file (file must already have been parsed by m_buteMgr)
 	void		LoadControls();
+	void		RestoreLostBindings();
 	void		LoadMultiplayer();
 	void		LoadGameOptions();
 	void		LoadSound(bool bApply); //optionlly defer applying these settings

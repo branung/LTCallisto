@@ -100,6 +100,9 @@ bool CD3D_Device::CreateDevice(D3DAdapterInfo* pAdapter,D3DDeviceInfo* pDevice,D
 
 void CD3D_Device::TryFallingBack_OnFailedDevCreate(D3DPRESENT_PARAMETERS* pPresentationParam)
 {
+	// D3D9 allows no antialiasing on a back buffer that can be locked, and the console needs that
+	pPresentationParam->MultiSampleType = D3DMULTISAMPLE_NONE;
+
 	// Try forcing the ZBitDepth to be the same as the screen bitdepth...
 	uint32 iBitCount, iAlphaMask, iRedMask, iGreenMask, iBlueMask;
 	d3d_GetColorMasks(pPresentationParam->BackBufferFormat,iBitCount,iAlphaMask,iRedMask,iGreenMask,iBlueMask);

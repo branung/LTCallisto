@@ -901,6 +901,8 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 
 	// Initialize global console variables...
 
+	// Retail has no console lines over the game. The tilde console still opens, and Shift with tilde shows the lines.
+	g_pLTClient->RunConsoleString("NumConsoleLines 0");
 
 
     g_vtShowTimingTrack.Init(g_pLTClient, "ShowTiming", NULL, 0.0f);
