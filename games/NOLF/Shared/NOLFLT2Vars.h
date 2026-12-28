@@ -80,6 +80,10 @@ static const LT2Var g_aNOLFLT2Vars[] =
     { "LT1SetupBoxCheck",          "1", LT2_BOTH },
     // LT1ZeroMoveSkip: a move under 0.0001 on every axis skips the world walk
     { "LT1ZeroMoveSkip",           "1", LT2_BOTH },
+    // LT2CollideWithWorld: LT 2.2's own collision with walls, stairs and slopes, in place of Jupiter's
+    { "LT2CollideWithWorld",       "1", LT2_BOTH },
+    // LT2FilePlanes: polygon planes come from the world file, as LT 2.2 reads them. Read when the level loads.
+    { "LT2FilePlanes",             "1", LT2_BOTH },
     // LT1RaySolidOnly: only solid polys stop a ray.
     // Both sides, because the client casts its own weapon rays and the server casts the AIs' sight.
     { "LT1RaySolidOnly",           "1", LT2_BOTH },

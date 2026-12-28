@@ -288,7 +288,8 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen)
 	LTRESULT nResult = bV56
 		? world_v56_BuildV85Image(pRaw, nLen, &pImage, &nImageSize, pOpen ? V56TexDims : LTNULL, (void *)pOpen, V56Warn, LTNULL)
 		: world_v66_BuildV85Image(pRaw, nLen, &pImage, &nImageSize, pOpen ? V56TexDims : LTNULL, (void *)pOpen, V56Warn, LTNULL,
-			kWorldV56MaxBlockVerts, g_bLT2_5ObjectLights != 0, g_bLT2AutoDeactivate != 0, g_bLT2_5NoLightGrid != 0);
+			kWorldV56MaxBlockVerts, g_bLT2_5ObjectLights != 0, g_bLT2AutoDeactivate != 0, g_bLT2_5NoLightGrid != 0,
+			g_bLT2FilePlanes != 0);
 	delete[] pRaw;
 
 	if (nResult != LT_OK || !pImage)
@@ -299,9 +300,9 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen)
 
 	// The knob is read only here, so the log says whether it was set before the world loaded
 	if (bV66)
-		dsi_ConsolePrint("world_v56: converted a v%u world (%u -> %u bytes, LT2_5ObjectLights %d, LT2AutoDeactivate %d, LT2_5NoLightGrid %d)",
+		dsi_ConsolePrint("world_v56: converted a v%u world (%u -> %u bytes, LT2_5ObjectLights %d, LT2AutoDeactivate %d, LT2_5NoLightGrid %d, LT2FilePlanes %d)",
 			(unsigned)nVersion, (unsigned)nLen, (unsigned)nImageSize, (int)(g_bLT2_5ObjectLights != 0), (int)(g_bLT2AutoDeactivate != 0),
-			(int)(g_bLT2_5NoLightGrid != 0));
+			(int)(g_bLT2_5NoLightGrid != 0), (int)(g_bLT2FilePlanes != 0));
 	else
 		dsi_ConsolePrint("world_v56: converted a v%u world (%u -> %u bytes)", (unsigned)nVersion, (unsigned)nLen, (unsigned)nImageSize);
 

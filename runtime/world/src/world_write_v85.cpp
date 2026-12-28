@@ -1950,6 +1950,16 @@ void WriteWorldModel(Writer &w, const WorldModel &m, const std::string &sName, b
 	{
 		std::vector<const float *> pts;
 		const Poly &p = m.m_Polies[i];
+		// LT2FilePlanes: the file's own plane, when the surface names a valid one
+		if (!m.m_FilePlanes.empty() && p.m_nSurface < m.m_Surfaces.size())
+		{
+			const size_t nPlane = m.m_Surfaces[p.m_nSurface].m_nPlane;
+			if (nPlane * 4 + 4 <= m.m_FilePlanes.size())
+			{
+				memcpy(&planes[i * 4], &m.m_FilePlanes[nPlane * 4], 4 * sizeof(float));
+				continue;
+			}
+		}
 		for (size_t k = 0; k < p.m_Verts.size(); ++k)
 		{
 			uint32 nPoint = p.m_Verts[k].m_nVert;

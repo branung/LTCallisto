@@ -94,6 +94,7 @@ static bool SplitV70Surfaces(WorldModel &m, const std::vector<float> &PlaneNorma
 			{
 				s.m_bLMBasisMissing = true;
 			}
+			s.m_nPlane = nPlane;
 			it = Index.insert(std::make_pair(sKey, (uint32)New.size())).first;
 			New.push_back(s);
 		}
@@ -194,11 +195,13 @@ static bool ReadWorldModelV66(Reader &r, WorldModel &m, bool bV70)
 
 	// Normal and distance. The normals are kept for the lightmap basis.
 	std::vector<float> PlaneNormals;
+	m.m_FilePlanes.clear();
 	for (uint32 i = 0; i < m.m_nPlanes && !r.Bad(); ++i)
 	{
 		float n[3];
 		r.V3(n);
-		r.F32();
+		m.m_FilePlanes.insert(m.m_FilePlanes.end(), n, n + 3);
+		m.m_FilePlanes.push_back(r.F32());
 		PlaneNormals.push_back(n[0]);
 		PlaneNormals.push_back(n[1]);
 		PlaneNormals.push_back(n[2]);
@@ -217,6 +220,7 @@ static bool ReadWorldModelV66(Reader &r, WorldModel &m, bool bV70)
 		s.m_nVisPrune = 0;
 		s.m_nTexture = r.U16();
 		uint32 nPlane = bV70 ? 0xFFFFFFFFu : r.U32(); // v70's polygons carry the plane instead
+		s.m_nPlane = nPlane;
 		s.m_nFlags = r.U32();
 		r.U8(); r.U8(); r.U8(); r.U8();
 		if (r.U8() == 1) // The fifth byte gates the effect strings
@@ -1051,7 +1055,7 @@ bool world_v56_LT2DecodePosition(LTVector &vOut, const uint16 nIn[3])
 }
 
 
-LTRESULT world_v66_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims, void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts, bool bLT25Lights, bool bLT25Vis, bool bNoGridLights)
+LTRESULT world_v66_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims, void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts, bool bLT25Lights, bool bLT25Vis, bool bNoGridLights, bool bFilePlanes)
 {
 	if (!pSrc || !ppImage || !pImageSize) return LT_INVALIDPARAMS;
 
@@ -1072,6 +1076,10 @@ LTRESULT world_v66_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppI
 	// LT2's PVS rides on the one VisBSP model
 	for (size_t i = 0; i < src.m_Models.size(); ++i)
 		src.m_Models[i].m_bLT25Vis = bLT25Vis && (src.m_Models[i].m_nSrcWorldInfoFlags & kWifVisBsp) != 0;
+
+	// The writer derives a plane where a model has none
+	for (size_t i = 0; i < src.m_Models.size() && !bFilePlanes; ++i)
+		src.m_Models[i].m_FilePlanes.clear();
 
 	// LT2 sorts a world model as LT1 does, from polygon 0, and never reads SURF_TRANSPARENT on the main world
 	StampWholeModelTranslucency(src);
