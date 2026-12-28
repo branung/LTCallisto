@@ -954,7 +954,8 @@ bool CD3D_RenderBlock::BuildChromaKeyLightmapped()
 }
 
 // LT2's chroma-key world flush: the texture on stage 0 gives the alpha, the lightmap modulates on stage 1
-// at 1X, and the pass's SRCALPHA / INVSRCALPHA blend leaves a near-zero texel's background undarkened
+// at 1X, and the pass's SRCALPHA / INVSRCALPHA blend leaves a near-zero texel's background undarkened.
+// LT 2.2's pass (d3d_ChromaKeyOpaque) modulates at 2X under Saturate.
 bool CD3D_RenderBlock::DrawChromaKeyLightmapped()
 {
 	if (m_aShaderIndices[eShader_Lightmap] == k_InvalidShaderIndex)
@@ -975,7 +976,8 @@ bool CD3D_RenderBlock::DrawChromaKeyLightmapped()
 	StageStateSet ssAlphaOp0(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
 	StageStateSet ssColorArg11(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
 	StageStateSet ssColorArg21(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-	StageStateSet ssColorOp1(1, D3DTSS_COLOROP, D3DTOP_MODULATE);
+	const bool bDoubled = d3d_ChromaKeyOpaque() && g_CV_Saturate;
+	StageStateSet ssColorOp1(1, D3DTSS_COLOROP, bDoubled ? D3DTOP_MODULATE2X : D3DTOP_MODULATE);
 	StageStateSet ssAlphaArg21(1, D3DTSS_ALPHAARG2, D3DTA_CURRENT);
 	StageStateSet ssAlphaOp1(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
 	StageStateSet ssColorOp2(2, D3DTSS_COLOROP, D3DTOP_DISABLE);

@@ -323,7 +323,8 @@ int32	g_bLT2ModelChromaKey = 0;
 int32	g_bLT2_5ModelChromaKeyBlend = 0;
 
 // An opaque WorldModel carrying FLAG2_LT2CHROMAKEY is drawn after the chroma-key models, alpha-tested and
-// blended, a lightmapped face as texture times lightmap.
+// blended, a lightmapped face as texture times lightmap. 2 is LT 2.2's pass, which only alpha tests and doubles
+// the lightmap under Saturate, as on any other wall.
 int32	g_bLT2WorldModelChromaKey = 0;
 
 // A model with an object alpha below 1 blends, FLAG2_ADDITIVE or FLAG2_MULTIPLY choosing the factors and the
@@ -364,6 +365,12 @@ float	g_fLT2StairGap = 0.01f;
 // A compressed world position uses LT2's encoding: 16 bits an axis, truncated, over the v66 world's header extents.
 // Only for a converted v66 world. Set on both client and server.
 int32	g_bLT2CompPos16 = 0;
+// The server doesn't send its own copy of an LT2 terrain section, because the client makes one too and would walk the
+// terrain twice. Server only
+int32	g_bLT2TerrainNotSent = 0;
+// A tracked sound is done when its timer is, at its duration plus half of it or 0.5 s, whichever is less. Jupiter adds more
+// to a long sound and also waits for every client to finish it. Server only
+int32	g_bLT2SoundTimer = 0;
 
 // LT 2.x's server SetCurAnim answers LT_OK, and setting the playing animation again sends CF_FORCEMODELINFO,
 // so the client restarts it too
@@ -806,6 +813,8 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2CylinderSide2", &g_bLT2CylinderSide2),
 	EV_FLOAT("LT2StairGap", &g_fLT2StairGap),
 	EV_LONG("LT2CompPos16", &g_bLT2CompPos16),
+	EV_LONG("LT2TerrainNotSent", &g_bLT2TerrainNotSent),
+	EV_LONG("LT2SoundTimer", &g_bLT2SoundTimer),
 	EV_LONG("LT2CurAnim", &g_bLT2CurAnim),
 	EV_LONG("LT2CurAnimTime", &g_bLT2CurAnimTime),
 	EV_LONG("LT2AutoDeactivate", &g_bLT2AutoDeactivate),

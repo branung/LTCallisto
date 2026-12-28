@@ -954,6 +954,14 @@ inline bool ShouldSendToClient(const Client *pClient, LTObject *pObject)
 
 	if (!(pObject->m_Flags & FLAG_FORCECLIENTUPDATE)) 
 	{
+		// LT2TerrainNotSent: the client makes its own terrain sections
+		if (g_bLT2TerrainNotSent && pObject->m_ObjectType == OT_WORLDMODEL && !(pObject->m_Flags & FLAG_VISIBLE))
+		{
+			const WorldBsp *pBsp = pObject->ToWorldModel()->m_pOriginalBsp;
+			if (pBsp && (pBsp->m_WorldInfoFlags & WIF_TERRAIN) && strncmp(pBsp->m_WorldName, "#$#", 3) == 0)
+				return false;
+		}
+
 		//if it is a normal object type, only inform the client about it if it has a special
 		//effect message
 		if((pObject->m_ObjectType == OT_NORMAL) && (pObject->sd->m_cSpecialEffectMsg.Size() == 0))

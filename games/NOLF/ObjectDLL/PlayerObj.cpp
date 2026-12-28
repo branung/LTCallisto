@@ -37,6 +37,27 @@
 #include "CharacterHitBox.h"
 
 #include <stdio.h>
+#include "iltlt1server.h"
+
+// The engine's copy of each client's commands (LT1ServerCommands)
+static ILTLT1Server *s_pLT1Server = LTNULL;
+define_holder(ILTLT1Server, s_pLT1Server);
+
+void NOLF_RegisterCommandCallback()
+{
+	if (s_pLT1Server)
+		s_pLT1Server->SetCommandCallback(CGameServerShell::EngineCommandChange);
+}
+
+LTBOOL CPlayerObj::IsCommandOn(int nCmd) const
+{
+	bool bOn = false;
+	if (s_pLT1Server && s_pLT1Server->IsCommandOn(m_hClient, nCmd, &bOn))
+		return bOn ? LTTRUE : LTFALSE;
+	if (nCmd < PLAYER_CMD_FIRST || nCmd > PLAYER_CMD_LAST)
+		return LTFALSE;
+	return (m_dwClientCommands & PLAYER_CMD_BIT(nCmd)) ? LTTRUE : LTFALSE;
+}
 
 extern CGameServerShell* g_pGameServerShell;
 extern CServerButeMgr* g_pServerButeMgr;

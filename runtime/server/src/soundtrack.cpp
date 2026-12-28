@@ -20,6 +20,7 @@
 #include "s_object.h"
 #include "packetdefs.h"
 #include "s_client.h"
+#include "era_vars.h"
 
 
 
@@ -114,7 +115,10 @@ LTBOOL CSoundTrack::Init(PlaySoundInfo *pPlaySoundInfo, float fStartTime,
 		// MAG : this is a hack to try and give enough time for
 		// the client to decompress file and finish first
 		// so dialog isn't cut off
-		if ( m_fDuration < 1.0f )
+		// LT2SoundTimer: LT2's extra time is never over 0.5 s
+		if ( g_bLT2SoundTimer )
+			fExtraTime = (m_fDuration * 0.5f < 0.5f) ? m_fDuration * 0.5f : 0.5f;
+		else if ( m_fDuration < 1.0f )
 			fExtraTime = m_fDuration * 0.5f;
 		else
 			fExtraTime = 0.5f + m_fDuration * 0.03f;
@@ -289,7 +293,8 @@ LTBOOL CSoundTrack::IsDone()
 
     // Not done until timer says we're done and no
 	// clients are still playing the sound.
-    if( m_fTimeLeft > 0.0f || m_nClientRefs != 0 )
+	// LT2SoundTimer: LT2 reads the timer alone
+    if( m_fTimeLeft > 0.0f || (m_nClientRefs != 0 && !g_bLT2SoundTimer) )
         return LTFALSE;
 
     return LTTRUE;

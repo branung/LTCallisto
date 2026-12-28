@@ -147,6 +147,9 @@ class CGameServerShell : public LT2ServerShell
 
 		GameStartPoint* FindStartPoint(CPlayerObj* pPlayer);
 
+		// LT2's engine called OnCommandOn itself. Jupiter's reports each changed command here under LT1ServerCommands.
+		static void	EngineCommandChange(HCLIENT hClient, int nCommand, bool bOn);
+
 	protected :
 
 		void		OnAddClient(HCLIENT hClient);

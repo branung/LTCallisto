@@ -178,6 +178,12 @@ inline D3DBLEND d3d_FullbriteDestBlend()
 	return g_bLT1FullbriteAdd ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA;
 }
 
+// LT 2.2's chroma-key WorldModel pass (LT2WorldModelChromaKey 2) draws the texels it keeps opaque, where LT 2.5's blends them
+inline bool d3d_ChromaKeyOpaque()
+{
+	return g_bLT2WorldModelChromaKey >= 2;
+}
+
 // A world section's alpha test: its texture's, or on throughout the chroma-key pass
 inline uint32 d3d_WorldAlphaTest(uint32 nSectionAlphaTest)
 {

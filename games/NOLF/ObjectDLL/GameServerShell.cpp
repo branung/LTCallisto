@@ -41,6 +41,9 @@ using std::ends;
 #include "lt2_lt2defaults.h"
 #include "NOLFLT2Vars.h"
 
+// PlayerObj.cpp
+void NOLF_RegisterCommandCallback();
+
 #define MAX_CLIENT_NAME_LENGTH		100
 #define CLIENT_PING_UPDATE_RATE		3.0f
 #define UPDATENAME_INTERVAL			10.0f
@@ -150,6 +153,7 @@ LTRESULT CGameServerShell::OnServerInitialized()
 	LT2Compat_ApplyLT2ServerDefaults(g_pLTServer);
 	// NOLF's engine vars (NOLFLT2Vars.h)
 	LT2Compat_ApplyLT2ServerVars(g_pLTServer, NOLF_LT2_VARS);
+	NOLF_RegisterCommandCallback();
 
 	// The part of LT2's constructor that uses g_pLTServer
 	SetupGameInfo();
@@ -1477,6 +1481,13 @@ void CGameServerShell::HandleCheatCode(CPlayerObj* pPlayer, CheatCode nCheatCode
 	}
 
 
+}
+
+// The engine's report of a changed command, which only the Run Lock key uses
+void CGameServerShell::EngineCommandChange(HCLIENT hClient, int nCommand, bool bOn)
+{
+	if (bOn && g_pGameServerShell)
+		g_pGameServerShell->OnCommandOn(hClient, nCommand);
 }
 
 // ----------------------------------------------------------------------- //

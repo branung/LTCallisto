@@ -76,14 +76,10 @@ class CPlayerObj : public CCharacter
 		void SetClient(HCLIENT hClient) {m_hClient = hClient;}
 		HCLIENT GetClient() const		{ return m_hClient; }
 
-		//! Whether this command was down at the client's last update, because Jupiter's server has no IsCommandOn.
-		//! A command outside the packed range answers LTFALSE.
-		LTBOOL IsCommandOn(int nCmd) const
-		{
-			if (nCmd < PLAYER_CMD_FIRST || nCmd > PLAYER_CMD_LAST)
-				return LTFALSE;
-			return (m_dwClientCommands & PLAYER_CMD_BIT(nCmd)) ? LTTRUE : LTFALSE;
-		}
+		//! Whether this command is down on the client. Under LT1ServerCommands the engine answers, from the commands
+		//! sent at the start of the frame. Otherwise it's the client's last update, which is a frame later, and
+		//! a command outside the packed range answers LTFALSE.
+		LTBOOL IsCommandOn(int nCmd) const;
 
 		void SetClientSaveData(HMESSAGEREAD hClientData) { m_hClientSaveData = hClientData; }
 		void BuildKeepAlives(ObjectList* pList);

@@ -21,13 +21,15 @@
 // real fog color, and the lightmap is multiplied over it afterwards
 static inline D3DBLEND d3d_LMTextureSrcBlend()
 {
-	return g_bLT2ChromaKeyWorldPass ? D3DBLEND_SRCALPHA : D3DBLEND_DESTCOLOR;
+	if (g_bLT2ChromaKeyWorldPass)
+		return d3d_ChromaKeyOpaque() ? D3DBLEND_ONE : D3DBLEND_SRCALPHA;
+	return D3DBLEND_DESTCOLOR;
 }
 
 static inline D3DBLEND d3d_LMTextureDestBlend()
 {
 	if (g_bLT2ChromaKeyWorldPass)
-		return D3DBLEND_INVSRCALPHA;
+		return d3d_ChromaKeyOpaque() ? D3DBLEND_ZERO : D3DBLEND_INVSRCALPHA;
 	return g_CV_Saturate ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO;
 }
 

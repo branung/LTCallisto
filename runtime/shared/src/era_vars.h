@@ -130,6 +130,8 @@ extern int32 g_LT1DeactivateTrace;
 extern int32 g_bLT2AnimInfoByOrder;
 extern int32 g_bLT2AnimInfoTwice;
 extern int32 g_bLT2CompPos16;
+extern int32 g_bLT2TerrainNotSent;
+extern int32 g_bLT2SoundTimer;
 
 // Movement and collision
 extern int32 g_bLT2CylinderSide2;

@@ -157,7 +157,7 @@ static void d3d_DrawTranslucentWorldModel(const ViewParams& Params, LTObject *pO
 
 
 // LT2 draws an opaque WorldModel carrying FLAG2_LT2CHROMAKEY after the chroma-key models, alpha-tested
-// GREATER and blended SRCALPHA / INVSRCALPHA, a lightmapped face as texture times lightmap
+// GREATER and blended SRCALPHA / INVSRCALPHA, a lightmapped face as texture times lightmap. LT 2.2 doesn't blend.
 bool g_bLT2ChromaKeyWorldPass = false;
 uint32 g_nLT2ChromaKeyFogColor = 0;
 
@@ -201,8 +201,8 @@ void d3d_DrawChromaKeyWorldModels(const ViewParams& Params)
 			PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
 			PD3DDEVICE->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
 			PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-			PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-			PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+			PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, d3d_ChromaKeyOpaque() ? D3DBLEND_ONE : D3DBLEND_SRCALPHA);
+			PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_ChromaKeyOpaque() ? D3DBLEND_ZERO : D3DBLEND_INVSRCALPHA);
 			DWORD nFogColor = 0;
 			PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, &nFogColor);
 			g_nLT2ChromaKeyFogColor = nFogColor;

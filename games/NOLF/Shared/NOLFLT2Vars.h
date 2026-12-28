@@ -30,6 +30,9 @@ static const LT2Var g_aNOLFLT2Vars[] =
     // The server half lets the flag through the flags packet.
     { "LT2ModelEnvMap",            "1", LT2_BOTH },
 
+    // A door or fence whose Chromakey property is set is cut out by its texture. 2 is NOLF's own pass, which doesn't blend.
+    { "LT2WorldModelChromaKey",    "2", LT2_CLIENT },
+
     // Every optimized 2D blend mode NOLF's text uses needs surface tiles, which the renderer builds only with this
     { "OptimizeSurfaces",          "1", LT2_CLIENT },
 
@@ -84,6 +87,10 @@ static const LT2Var g_aNOLFLT2Vars[] =
     { "LT2_5IntersectLine",        "1", LT2_BOTH },
     // LT2CompPos16: positions are sent in 16 bits an axis
     { "LT2CompPos16",              "1", LT2_BOTH },
+    // LT2TerrainNotSent: the client walks its own terrain sections and not the server's as well
+    { "LT2TerrainNotSent",         "1", LT2_SERVER },
+    // LT1ServerCommands: the server gets each frame's keys before its tick, and hears of the Run Lock key
+    { "LT1ServerCommands",         "1", LT2_BOTH },
     // UpdateElapsedTime: above 100 fps an object that updates every 0.01 s moves by the time since its last update,
     // so characters keep their speed
     { "UpdateElapsedTime",         "1", LT2_SERVER },
@@ -94,6 +101,8 @@ static const LT2Var g_aNOLFLT2Vars[] =
     { "LT1ModelAnimNoRestart",     "1", LT2_SERVER },
     // LT1SoundStep: the server updates sounds by the game step
     { "LT1SoundStep",              "1", LT2_SERVER },
+    // LT2SoundTimer: a sound is over when its own timer is, so the lines of a conversation follow each other on time
+    { "LT2SoundTimer",             "1", LT2_SERVER },
     // LT1ClientIDFromOne: client ids start at 1, and 0 is no player
     { "LT1ClientIDFromOne",        "1", LT2_SERVER },
 
