@@ -19,10 +19,12 @@ public:
 	void	ClearAll();
 	void	Save();
 	void	Restore();
+	void	ForgetSaved();
 
 	LTVector	m_avSlots[DH_NUM_LIGHTADD_SLOTS];
 	LTVector	m_avSaved[DH_NUM_LIGHTADD_SLOTS];
 	LTBOOL		m_bDirty;
+	LTBOOL		m_bSaved;	// Set from Save until Restore
 };
 
 #endif // __CAMERALIGHTADD_DH_H__
