@@ -190,6 +190,25 @@ namespace
 }
 
 
+#ifdef NOLF2_DEBUG_KEYS
+// The game's debug key table names keys by virtual-key code, and OnKeyDown gets SDL key codes
+static int DebugKeyCode(int nVKey)
+{
+	return (nVKey >= VK_F1 && nVKey <= VK_F12) ? (int)SDLK_F1 + (nVKey - VK_F1) : nVKey;
+}
+
+static bool IsDebugModifierDown(int nVKey)
+{
+	const SDL_Keymod mods = SDL_GetModState();
+	switch (nVKey)
+	{
+	case VK_SHIFT:		return (mods & KMOD_SHIFT) != 0;
+	case VK_CONTROL:	return (mods & KMOD_CTRL) != 0;
+	case VK_MENU:		return (mods & KMOD_ALT) != 0;
+	}
+	return false;
+}
+
 static LTBOOL HandleDebugKey(int key )
 {
 #ifdef _FINAL
@@ -211,9 +230,9 @@ static LTBOOL HandleDebugKey(int key )
 
 	for( int i = 0; i < g_pClientButeMgr->GetNumDebugKeys(); ++i )
 	{
-		if( g_pClientButeMgr->GetDebugKeyId(i) == key )
+		if( DebugKeyCode( g_pClientButeMgr->GetDebugKeyId(i) ) == key )
 		{
-			if( IsKeyDown( g_pClientButeMgr->GetDebugModifierId(i) ) )
+			if( IsDebugModifierDown( g_pClientButeMgr->GetDebugModifierId(i) ) )
 			{
 				iID = i;	
 			}
@@ -296,6 +315,7 @@ static LTBOOL HandleDebugKey(int key )
 
 	return LTFALSE;
 }
+#endif // NOLF2_DEBUG_KEYS
 
 
 // ----------------------------------------------------------------------- //
@@ -2855,10 +2875,12 @@ LTBOOL CInterfaceMgr::OnKeyDown(int key, int rep)
 
 		case GS_PAUSED :
 		{
+#ifdef NOLF2_DEBUG_KEYS
 			if( HandleDebugKey(key) )
 			{
 				return LTTRUE;
 			}
+#endif
 
 			// They pressed a key - unpause the game
 
@@ -2981,10 +3003,12 @@ LTBOOL CInterfaceMgr::OnKeyDown(int key, int rep)
 				return LTTRUE;
 			}
 
+#ifdef NOLF2_DEBUG_KEYS
 			if ( HandleDebugKey(key) )
 			{
 				return LTTRUE;
 			}
+#endif
 
 		}
 		break;

@@ -62,6 +62,8 @@ option(ENABLE_OPENAL "Use OpenAL as audio backend" ON)
 option(ENABLE_DIRECTMUSIC OFF)
 endif(WIN32)
 option(FINAL_BUILD "Strip the developer console, counters and diagnostics" OFF)
+option(NOLF2_DEBUG_KEYS "NOLF2's developer keys, such as spectator mode on F2. For testing only." OFF)
+option(NOLF_DEBUG_KEYS "NOLF's developer keys, edit mode on F2 and screenshot mode on F3. For testing only." OFF)
 option(BUILD_TESTS "Build the offline loader checks (testDtxLT1, testModelABC, testWorldV56)" OFF)
 option(USE_INTERNAL_ZLIB "Use bundled zlib" ON)			# eventually want default to be OFF
 option(USE_INTERNAL_FREETYPE "Use bundled freetype" ON)	# eventually want default to be OFF

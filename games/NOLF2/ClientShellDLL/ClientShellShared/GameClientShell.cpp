@@ -2103,6 +2103,8 @@ void CGameClientShell::OnKeyDown(int key, int rep)
 		return;
 	}
 
+	// Developer keys, for testing only
+#ifdef NOLF2_DEBUG_KEYS
 	if (key == VK_TOGGLE_SCREENSHOTMODE)
 	{
 #ifndef _FINAL
@@ -2144,7 +2146,7 @@ void CGameClientShell::OnKeyDown(int key, int rep)
 #ifndef _DEMO
 #ifndef _TRON_E3_DEMO
 #ifndef _FINAL
-	if (key == VK_MULTIPLY)
+	if (key == SDLK_KP_MULTIPLY)
 	{
 		static bool g_bCycleOn = false;
 		g_bCycleOn = !g_bCycleOn;
@@ -2176,6 +2178,7 @@ void CGameClientShell::OnKeyDown(int key, int rep)
 #endif
 		return;
 	}
+#endif // NOLF2_DEBUG_KEYS
 
 	// Allow quickload from anywhere, anytime.
 	// jrg - 8/31/02 - well, almost anywhere and almost anytime, except...

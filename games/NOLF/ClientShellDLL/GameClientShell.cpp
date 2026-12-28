@@ -4396,13 +4396,16 @@ void CGameClientShell::OnKeyDown(int key, int rep)
 #define __ALLOW_EDIT_MODE__
 #ifdef __ALLOW_EDIT_MODE__
 
+	// Developer keys, for testing only. Otherwise they do nothing, as in the original release.
 	if (key == VK_TOGGLE_SCREENSHOTMODE)
 	{
 #ifndef _DEMO
 #ifndef _FINAL
+#ifdef NOLF_DEBUG_KEYS
 		g_bScreenShotMode = !g_bScreenShotMode;
 		m_InterfaceMgr.DrawPlayerStats((!g_bScreenShotMode && !m_editMgr.IsEditMode()));
         g_pLTClient->CPrint("Screen shot mode: %s", g_bScreenShotMode ? "ON" : "OFF");
+#endif // NOLF_DEBUG_KEYS
 #endif
 #endif
 		return;
@@ -4412,7 +4415,9 @@ void CGameClientShell::OnKeyDown(int key, int rep)
 	{
 #ifndef _DEMO
 #ifndef _FINAL
+#ifdef NOLF_DEBUG_KEYS
 		m_editMgr.ToggleEditMode();
+#endif // NOLF_DEBUG_KEYS
 #endif
 #endif
 		return;

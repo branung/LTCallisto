@@ -232,6 +232,9 @@ set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME CShell)
 
 # _REZFILE, as Object.dsp defines it, reads the attribute files from the mounted archives, where retail ships them
 target_compile_definitions(${PROJECT_NAME} PRIVATE _CLIENTBUILD _REZFILE)
+if(NOLF_DEBUG_KEYS)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE NOLF_DEBUG_KEYS)
+endif(NOLF_DEBUG_KEYS)
 
 include_directories(./
 	../Shared
