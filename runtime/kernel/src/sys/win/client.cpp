@@ -1010,6 +1010,11 @@ bool SetupArgs(const char* pszCommandLine)
 
 
 
+// Asks NVIDIA and AMD drivers for the faster card on a PC with two
+extern "C" __declspec(dllexport) DWORD NvOptimusEnablement = 1;
+extern "C" __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+
+
 extern "C" int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpszCmdParam, int nCmdShow) 
 {
 	LTMemInit();

@@ -43,6 +43,7 @@ add_custom_target(LTCallisto_Stamp
 function(lt_launcher_target target)
 	add_executable(${target}
 		${LT_LAUNCHER_DIR}/launcher_core.cpp
+		${LT_LAUNCHER_DIR}/launcher_gpu.cpp
 		${LT_LAUNCHER_DIR}/launcher_sdl2.cpp
 		${LT_LAUNCHER_DIR}/launcher_splash.cpp
 		${LT_LAUNCHER_STAMP_CPP})
@@ -103,6 +104,17 @@ function(lt_launcher_target target)
 	if(WIN32)
 		set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE TRUE)
 		target_link_libraries(${target} ole32 uuid) # The folder dialog
+		target_link_libraries(${target} dxgi advapi32) # The GPU list and its setting
+	elseif(NOT APPLE)
+		# The GPU list asks Vulkan, loaded at run time. Building it needs Vulkan's headers (libvulkan-dev), not its library.
+		find_path(LT_VULKAN_INCLUDE_DIR vulkan/vulkan.h)
+		if(LT_VULKAN_INCLUDE_DIR)
+			target_compile_definitions(${target} PRIVATE LTLAUNCH_VULKAN=1)
+			target_include_directories(${target} PRIVATE ${LT_VULKAN_INCLUDE_DIR})
+			target_link_libraries(${target} ${CMAKE_DL_LIBS})
+		else()
+			message(STATUS "vulkan/vulkan.h not found, so ${target} lists no GPUs")
+		endif()
 	endif()
 endfunction()
 

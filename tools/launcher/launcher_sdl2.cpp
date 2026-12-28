@@ -1,4 +1,5 @@
 #include "launcher_core.h"
+#include "launcher_gpu.h"
 #include "launcher_splash.h"
 
 #ifdef _WIN32
@@ -156,7 +157,15 @@ struct Dialog
 
 // The dialogs, narrow enough for the window with the games list hidden
 Dialog kDisplayDlg;
-Rect kSizeList, kBorderlessBox;
+Rect kGpuBox, kSizeBox, kBorderlessBox;
+const int kDropLabelW = 88; // The labels left of the dropdowns
+
+// The GPU row's height. A Mac has one GPU, so its dialog has no row.
+#ifdef __APPLE__
+const int kGpuRowH = 0;
+#else
+const int kGpuRowH = 30;
+#endif
 
 Dialog kCustomizeDlg;
 Rect kAvailableList, kChosenList, kAddButton, kRemoveButton, kAlwaysRezBox;
@@ -190,10 +199,11 @@ void Layout(bool bGameList)
     kDataDirBox = Rect(nDirX, 12, kBrowseButton.x - 6 - nDirX, 22);
     kGamesHeading = Rect(12, 12, kGameListW - 24, 26);
 
-    kDisplayDlg = Dialog(440, 320);
+    kDisplayDlg = Dialog(440, 146 + kGpuRowH);
     const Rect &d = kDisplayDlg.frame;
-    kSizeList = Rect(d.x + 14, d.y + 48, d.w - 28, 172);
-    kBorderlessBox = Rect(d.x + 14, d.y + 228, d.w - 28, 18);
+    kSizeBox = Rect(d.x + 14 + kDropLabelW, d.y + kCaptionH + 16 + kGpuRowH, d.w - 28 - kDropLabelW, 22);
+    if (kGpuRowH > 0) kGpuBox = Rect(kSizeBox.x, kSizeBox.y - kGpuRowH, kSizeBox.w, kSizeBox.h);
+    kBorderlessBox = Rect(d.x + 14, kSizeBox.y + 32, d.w - 28, 18);
 
     kCustomizeDlg = Dialog(470, 290);
     const Rect &c = kCustomizeDlg.frame;
@@ -390,6 +400,17 @@ void CheckBox(const Rect &hit, const std::string &sLabel, bool bOn, bool bPresse
         for (int i = 0; i < 4; ++i) Fill(Rect(box.x + 6 + i, box.y + 7 - i, 1, 3), kText);
     }
     Text(box.x + kCheckSize + 6, hit.y + (hit.h - g_nLineH) / 2, sLabel, kText);
+}
+
+// A closed dropdown with its label. The caller draws its list.
+void DropDown(const Rect &r, const std::string &sLabel, const std::string &sText, bool bPressed)
+{
+    Text(r.x - kDropLabelW, r.y + (r.h - g_nLineH) / 2, sLabel, kText);
+    Fill(r, bPressed ? kButtonDown : kWindow);
+    Frame(r, bPressed ? kBorderDown : kBorder);
+    Text(r.x + kListPad + 4, r.y + (r.h - g_nLineH) / 2, sText, kText, r.w - kListPad - 8 - kScrollBarW);
+    for (int i = 0; i < 4; ++i)
+        Fill(Rect(r.x + r.w - kScrollBarW + i, r.y + r.h / 2 - 2 + i, 7 - 2 * i, 1), kText);
 }
 
 int VisibleRows(const Rect &r)
@@ -607,10 +628,10 @@ typedef pid_t ProcessRef;
 #endif
 
 // Starts the engine with the game directory as its working directory.
-// pProcess keeps the process when it's given
+// pProcess keeps the process when it's given. sGpu is the card DXVK draws on, for Linux.
 #ifdef _WIN32
 bool Spawn(const std::vector<std::string> &args, const std::string &sCwd,
-           std::string &sError, ProcessRef *pProcess = 0)
+           std::string &sError, ProcessRef *pProcess = 0, const std::string & = std::string())
 {
     std::string sCmd = ltlaunch::QuoteArgs(args);
     STARTUPINFOA si; PROCESS_INFORMATION pi;
@@ -627,13 +648,14 @@ bool Spawn(const std::vector<std::string> &args, const std::string &sCwd,
 }
 #else
 bool Spawn(const std::vector<std::string> &args, const std::string &sCwd,
-           std::string &sError, ProcessRef *pProcess = 0)
+           std::string &sError, ProcessRef *pProcess = 0, const std::string &sGpu = std::string())
 {
     const pid_t pid = fork();
     if (pid < 0) { sError = "Could not start " + args[0]; return false; }
     if (pid == 0)
     {
         if (chdir(sCwd.c_str()) != 0) _exit(127);
+        if (!sGpu.empty()) setenv("DXVK_FILTER_DEVICE_UUID", sGpu.c_str(), 1);
         std::vector<const char *> cargv;
         for (size_t i = 0; i < args.size(); ++i) cargv.push_back(args[i].c_str());
         cargv.push_back(0);
@@ -740,7 +762,17 @@ struct App
     std::vector<ltlaunch::WindowSize> sizes;
     int  iSize = -1, iSizeOpen = -1;
     bool bBorderless = false, bBorderlessOpen = false;
-    int  nSizeScroll = 0;
+
+    // Display's GPU choices. Row 0 is Automatic and the cards follow it.
+    std::vector<ltlaunch::Gpu> gpus;
+    std::vector<std::string> gpuRows;
+    int  iGpuRow = 0, iGpuRowOpen = 0;
+
+    // Display's open dropdown, and its list below it
+    const Rect *pDrop = 0;
+    Rect rDropList;
+    int  nDropScroll = 0;
+    bool bDropDrag = false; // The list's scroll bar is held
 
     // Extra archives loaded after the game's own
     // The 'OnOpen' copy is what Cancel puts back
@@ -924,14 +956,15 @@ struct App
             args.push_back(FromAddOn("display.cfg"));
         }
 
+        const std::string sGpu = ltlaunch::GpuFilter(GpuIniPath());
         std::string sError;
 #ifdef LTLAUNCH_UPDATES
         ProcessRef process = 0;
-        if (!Spawn(args, sCwd, sError, &process))
+        if (!Spawn(args, sCwd, sError, &process, sGpu))
         { sStatus = sError; return; }
         gameProcesses.push_back(process);
 #else
-        if (!Spawn(args, sCwd, sError))
+        if (!Spawn(args, sCwd, sError, 0, sGpu))
         { sStatus = sError; return; }
 #endif
         sStatus.clear();
@@ -946,7 +979,8 @@ struct App
             { &kPlayButton, &kDisplayButton, &kCustomizeButton, &kQuitButton, &kAddOnBox, &kBrowseButton,
               &kGameListToggle };
         static const std::vector<const Rect *> kDisplay =
-            { &kDisplayDlg.ok, &kDisplayDlg.cancel, &kDisplayDlg.close, &kBorderlessBox };
+            { &kDisplayDlg.ok, &kDisplayDlg.cancel, &kDisplayDlg.close, &kGpuBox, &kSizeBox,
+              &kBorderlessBox };
         static const std::vector<const Rect *> kCustomize =
             { &kCustomizeDlg.ok, &kCustomizeDlg.cancel, &kCustomizeDlg.close, &kAddButton, &kRemoveButton,
               &kAlwaysRezBox };
@@ -1011,6 +1045,7 @@ struct App
         else if (p == &kGameListToggle) ToggleGameList();
         // Display dialog
         else if (p == &kBorderlessBox) bBorderless = !bBorderless;
+        else if (p == &kGpuBox || p == &kSizeBox) OpenDropList(p);
         // Customize dialog
         else if (p == &kAddButton) AddRez();
         else if (p == &kRemoveButton) RemoveRez();
@@ -1272,6 +1307,7 @@ struct App
 
     void CloseDialog(bool bAccept)
     {
+        if (pDrop) { CloseDropList(); return; }
         if (eOpenDialog == DialogId::Display) CloseDisplay(bAccept);
         else if (eOpenDialog == DialogId::Customize) CloseCustomize(bAccept);
         eOpenDialog = DialogId::None;
@@ -1289,8 +1325,8 @@ struct App
     // The open dialog's lists
     std::vector<ListRef> OpenLists()
     {
-        if (eOpenDialog == DialogId::Display)
-            return { { kSizeList, (int)sizes.size(), nSizeScroll, iSize } };
+        if (pDrop == &kGpuBox) return { { rDropList, (int)gpuRows.size(), nDropScroll, iGpuRow } };
+        if (pDrop == &kSizeBox) return { { rDropList, (int)sizes.size(), nDropScroll, iSize } };
         if (eOpenDialog == DialogId::Customize)
             return { { kAvailableList, (int)availableRez.size(), nAvailableScroll, iAvailableSel },
                      { kChosenList, (int)chosenRez.size(), nChosenScroll, iChosenSel } };
@@ -1306,11 +1342,26 @@ struct App
         return true;
     }
 
+    // An open dropdown takes every click, and one outside its list only closes it
     bool ClickList(int x, int y)
     {
+        if (pDrop && In(rDropList, x, y) && x >= rDropList.x + rDropList.w - kScrollBarW &&
+            DropRows() > VisibleRows(rDropList))
+        {
+            bDropDrag = true;
+            ScrollDropTo(y);
+            SDL_CaptureMouse(SDL_TRUE); // Keeps the drag when the pointer leaves the window
+            return true;
+        }
         for (ListRef &list : OpenLists())
-            if (SelectRowAt(list, x, y)) return true;
-        return false;
+            if (SelectRowAt(list, x, y))
+            {
+                CloseDropList();
+                return true;
+            }
+        if (!pDrop) return false;
+        CloseDropList();
+        return true;
     }
 
     // Scrolls the list under the mouse
@@ -1366,16 +1417,63 @@ struct App
                       std::atoi(sBorderless.c_str()) != 0;
     }
 
+    std::string EnginePath() const { return ltlaunch::BuildCommandLine(spec)[0]; }
+
+    // Every game shares the engine, so the combined launcher keeps the GPU in its own launcher.ini
+    std::string GpuIniPath() const { return sSelectedPath.empty() ? sSettingsPath : sSelectedPath; }
+
+    void ReadGpu()
+    {
+        if (kGpuRowH == 0) return;
+        gpus = ltlaunch::ListGpus();
+        gpuRows = { "Automatic" };
+        for (const ltlaunch::Gpu &gpu : gpus) gpuRows.push_back(gpu.m_sName);
+        iGpuRow = iGpuRowOpen = 1 + ltlaunch::ChosenGpu(gpus, EnginePath(), GpuIniPath());
+    }
+
+    int DropRows() const { return pDrop == &kGpuBox ? (int)gpuRows.size() : (int)sizes.size(); }
+
+    // Opens a dropdown's list under it, as long as the window has room for
+    void OpenDropList(const Rect *p)
+    {
+        pDrop = p;
+        const int nY = p->y + p->h - 1;
+        int nRows = (kWinH - nY - 2 * kListPad) / kRowH;
+        if (nRows > DropRows()) nRows = DropRows();
+        rDropList = Rect(p->x, nY, p->w, nRows * kRowH + 2 * kListPad);
+        nDropScroll = ClampScroll(rDropList, DropRows(), p == &kGpuBox ? iGpuRow : iSize);
+    }
+
+    void CloseDropList()
+    {
+        pDrop = 0;
+        if (bDropDrag) EndDropDrag();
+    }
+
+    // Centers the scroll bar's handle on the pointer
+    void ScrollDropTo(int y)
+    {
+        const int nRows = DropRows(), nVis = VisibleRows(rDropList);
+        const int nTop = (y - rDropList.y - kListPad) * nRows / (rDropList.h - 2 * kListPad) - nVis / 2;
+        nDropScroll = ClampScroll(rDropList, nRows, nTop);
+    }
+
+    void EndDropDrag()
+    {
+        bDropDrag = false;
+        SDL_CaptureMouse(SDL_FALSE);
+    }
+
     void OpenDisplay()
     {
         ReadDisplayCfg();
         iSizeOpen = iSize;
         bBorderlessOpen = bBorderless;
-        nSizeScroll = ClampScroll(kSizeList, (int)sizes.size(), iSize);
+        ReadGpu();
         eOpenDialog = DialogId::Display;
     }
 
-    // OK writes what changed into display.cfg
+    // OK writes what changed into display.cfg, and saves a new GPU for every game
     void CloseDisplay(bool bAccept)
     {
         if (!bAccept) { iSize = iSizeOpen; bBorderless = bBorderlessOpen; return; }
@@ -1388,11 +1486,15 @@ struct App
         }
         if (bBorderless != bBorderlessOpen)
             values.push_back({ "BorderlessWindow", bBorderless ? "1" : "0" });
-        if (values.empty()) return;
+        if (!values.empty())
+        {
+            const std::string sCfg = ltlaunch::SetConfigValues(ltlaunch::ReadTextFile(DisplayCfgPath()), values);
+            if (ltlaunch::WriteTextFile(DisplayCfgPath(), sCfg)) sStatus.clear();
+            else sStatus = "Could not write " + DisplayCfgPath();
+        }
 
-        const std::string sCfg = ltlaunch::SetConfigValues(ltlaunch::ReadTextFile(DisplayCfgPath()), values);
-        if (ltlaunch::WriteTextFile(DisplayCfgPath(), sCfg)) sStatus.clear();
-        else sStatus = "Could not write " + DisplayCfgPath();
+        if (iGpuRow != iGpuRowOpen && !ltlaunch::ChooseGpu(gpus, iGpuRow - 1, EnginePath(), GpuIniPath()))
+            sStatus = "Could not save the GPU";
     }
 
     void OpenCustomize()
@@ -1426,7 +1528,9 @@ struct App
         settings.m_bAddOn = bAddOn;
         if (bDataChosen)
             settings.m_sDataDir = spec.m_sDataDir.empty() && kAskForDataDir ? kGameFolderDataDir : spec.m_sDataDir;
+        const std::string sGpu = sSelectedPath.empty() ? ltlaunch::GetIniValue(sSettingsPath, "gpu") : std::string();
         if (!ltlaunch::SaveSettings(sSettingsPath, settings)) sStatus = "Could not write " + sSettingsPath;
+        else if (!sGpu.empty()) ltlaunch::SetIniValue(sSettingsPath, "gpu", sGpu); // A single game's launcher keeps it here
     }
 
     // A ticked checkbox from an earlier run brings its archives back
@@ -1909,9 +2013,14 @@ struct App
     void DrawDisplayDialog()
     {
         DrawDialog(kDisplayDlg, "Display Settings");
-        Text(kSizeList.x, kSizeList.y - 18, "Window size:", kText);
-        ListBox(kSizeList, SizeRows(), iSize, nSizeScroll);
+        if (kGpuRowH > 0) DropDown(kGpuBox, "GPU:", gpuRows[(size_t)iGpuRow], pDrop == &kGpuBox || Down(kGpuBox));
+        DropDown(kSizeBox, "Window size:", iSize >= 0 ? ltlaunch::SizeText(sizes[(size_t)iSize]) : "Default",
+                 pDrop == &kSizeBox || Down(kSizeBox));
         CheckBox(kBorderlessBox, "Borderless window", bBorderless, Down(kBorderlessBox));
+
+        // Last, over what's below it
+        if (pDrop == &kGpuBox) ListBox(rDropList, gpuRows, iGpuRow, nDropScroll);
+        if (pDrop == &kSizeBox) ListBox(rDropList, SizeRows(), iSize, nDropScroll);
     }
 
     void DrawCustomizeDialog()
@@ -2127,7 +2236,7 @@ int LauncherMain()
                 app.EndNotesDrag();
                 bRedraw = true;
             }
-            else if (e.type == SDL_MOUSEMOTION && !app.pPressed)
+            else if (e.type == SDL_MOUSEMOTION && !app.pPressed && !app.bDropDrag)
                 app.UpdateCursor(e.motion.x, e.motion.y, pHand, pArrow);
 #endif
             else if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_EXPOSED ||
@@ -2159,6 +2268,13 @@ int LauncherMain()
                     if (app.pPressed) bRedraw = true;
                 }
             }
+            else if (e.type == SDL_MOUSEMOTION && app.bDropDrag)
+            {
+                app.ScrollDropTo(e.motion.y);
+                bRedraw = true;
+            }
+            else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && app.bDropDrag)
+                app.EndDropDrag();
             else if (e.type == SDL_MOUSEMOTION && app.pPressed)
             {
                 const bool bOver = In(*app.pPressed, e.motion.x, e.motion.y);
