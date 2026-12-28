@@ -186,7 +186,7 @@ static const LT2Var g_aDieHardLT2Vars[] =
     { "LT2_5IntersectLine",        "1", LT2_SERVER },
 
     // The stair pass keeps its hit's velocity impulse, which each floor contact adds to the velocity
-    { "LT2TalonStairImpulse",      "1", LT2_BOTH },
+    { "LT2StairImpulse",           "1", LT2_BOTH },
 
     // A player cylinder backing out of a wall reflects at twice the depth. Server side movers only.
     { "LT2CylinderSide2",          "1", LT2_BOTH },
@@ -195,8 +195,8 @@ static const LT2Var g_aDieHardLT2Vars[] =
     { "LT2CompPos16",              "1", LT2_BOTH },
 
     // SetCurAnimTime resets the tracker and clamps to the last key, and SetCurAnim answers LT_OK
-    { "LT2TalonCurAnimTime",       "1", LT2_SERVER },
-    { "LT2TalonCurAnim",           "1", LT2_SERVER },
+    { "LT2CurAnimTime",            "1", LT2_SERVER },
+    { "LT2CurAnim",                "1", LT2_SERVER },
 
     // A sky WorldModel blends by its polygon 0's SURF_TRANSPARENT or SURF_ADDITIVE, with the object's alpha
     { "LT2SkyObjectAlpha",         "1", LT2_CLIENT },

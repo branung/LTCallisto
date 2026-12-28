@@ -68,6 +68,8 @@ extern int32 g_bLT1PointCollide;
 extern int32 g_bLT1WorldTouchPos;
 extern int32 g_bLT1CarryNoNudge;
 extern int32 g_bLT1MinMove;
+extern int32 g_bLT1MinMoveNaN;
+extern int32 g_bLT2MinMoveFirst;
 extern int32 g_bLT1RotateNoMovingFlag;
 extern int32 g_bLT1MoveAxisMin;
 extern int32 g_bLT1PointBoxTouch;
@@ -133,7 +135,7 @@ extern int32 g_bLT2CompPos16;
 extern int32 g_bLT2CylinderSide2;
 extern int32 g_bLT2MoveInPlace;
 extern int32 g_bLT2ObjectDims;
-extern int32 g_bLT2TalonStairImpulse;
+extern int32 g_bLT2StairImpulse;
 extern float g_fLT2StairGap;
 
 // Rendering
@@ -154,8 +156,8 @@ extern int32 g_bLT2WorldModelChromaKey;
 extern int32 g_bLT2AnimTransition;
 extern int32 g_bLT2AnimTransitionBit7;
 extern int32 g_bLT2SameModelKeepsAnim;
-extern int32 g_bLT2TalonCurAnim;
-extern int32 g_bLT2TalonCurAnimTime;
+extern int32 g_bLT2CurAnim;
+extern int32 g_bLT2CurAnimTime;
 
 // World loading
 extern int32 g_bLT2SurfaceSprite;

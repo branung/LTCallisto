@@ -1358,6 +1358,15 @@ void Door::SetOpening()
 	PlayDoorKnobAni("Open");
 }
 
+// Whether the door has reached its target. A door with no MoveDir has a NaN target, which the original's x87 compare
+// takes as equal, so it opens on its first update and sends its OpenedCommand.
+static bool DoorAtTarget(const LTVector &vPos, const LTVector &vTarget)
+{
+	return !(vPos.x < vTarget.x || vPos.x > vTarget.x ||
+			 vPos.y < vTarget.y || vPos.y > vTarget.y ||
+			 vPos.z < vTarget.z || vPos.z > vTarget.z);
+}
+
 // --------------------------------------------------------------------------- //
 //
 //	ROUTINE:	Door::Opening()
@@ -1381,7 +1390,7 @@ void Door::Opening()
 
     g_pLTServer->MoveObject(m_hObject, &vNewPos);
 
-	if (vNewPos == m_vOpenPos)
+	if (DoorAtTarget(vNewPos, m_vOpenPos))
 	{
 		SetOpen();
 	}
@@ -1435,6 +1444,9 @@ void Door::SetLightAnimPos(LTBOOL bForce, LTBOOL bOnOff)
 
     g_pLTServer->GetObjectPos(m_hObject, &vPos);
 	percent = m_vMoveDir.Dot(vPos - m_vClosedPos) / m_fMoveDist;
+	// NaN for a door with no MoveDir, which the original's clamp turns into 0
+	if (percent != percent)
+		percent = 0.0f;
     percent = LTCLAMP(percent, 0.0f, 1.0f);
 
 	if(bForce)
@@ -1633,7 +1645,7 @@ void Door::Closing()
 
     g_pLTServer->MoveObject(m_hObject, &vNewPos);
 
-	if (vNewPos == m_vClosedPos)
+	if (DoorAtTarget(vNewPos, m_vClosedPos))
 	{
 		SetClosed();
 	}

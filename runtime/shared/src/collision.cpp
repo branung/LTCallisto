@@ -2378,8 +2378,8 @@ static bool StairStep_Segment
 									//NOTE:  this function overwrites the plane
 									DoObjectCollisionResponse(	request, pInfo, pRoot );
 
-									// LT2TalonStairImpulse keeps it, as LT 2.x's stair pass does
-									if (!g_bLT2TalonStairImpulse)
+									// LT2StairImpulse keeps it, as LT 2.x's stair pass does
+									if (!g_bLT2StairImpulse)
 										pInfo->m_VelOffset = vSaveVel;
 								}
 

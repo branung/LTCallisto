@@ -1,5 +1,7 @@
 #include "bdefs.h"
 
+#include <cmath>
+
 #include "geometry.h"
 #include "moveobject.h"
 #include "collision.h"
@@ -1743,8 +1745,17 @@ void MoveObject
 		return;
     }
 
+	// LT1MinMoveNaN: a NaN length passes LT1MinMove's test below, and the object would be set to the NaN
+	if (g_bLT1MinMoveNaN && std::isnan((P1 - pState->m_pObj->GetPos()).MagSqr()))
+		return;
+
+	// LT2MinMoveFirst: LT2 makes both early returns before it breaks the container links
+	if (g_bLT2MinMoveFirst && (P1 - pState->m_pObj->GetPos()).MagSqr() < 0.0001f)
+		return;
+
 	// Break its links to containers / contained objects.
-	pState->m_pAbstract->BreakContainerLinks(pState->m_pObj);
+	if (!g_bLT2MinMoveFirst || !pState->m_pAbstract->CanOptimizeObject(pState->m_pObj))
+		pState->m_pAbstract->BreakContainerLinks(pState->m_pObj);
 
 	// Save some work if we can.
 	if( pState->m_pAbstract->CanOptimizeObject( pState->m_pObj ) )

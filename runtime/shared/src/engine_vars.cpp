@@ -141,6 +141,8 @@ int32	g_bLT1TunnelNonsolid = 0; // A move bigger than the mover's dims takes the
 int32	g_bLT1GrowDim = 0; // A resize grows Y, then X, then Z, measuring the room with up to three test moves. Set on both client and server
 int32	g_bLT1CarryNoNudge = 0; // A platform carries its riders without pushing them 0.1 down into it, as LT1 does. Set on both client and server
 int32	g_bLT1MinMove = 0; // A move shorter than 0.01 units does nothing. Set on both client and server
+int32	g_bLT1MinMoveNaN = 0; // A move to a NaN position does nothing, as LT1's x87 compare refuses it. Set on both client and server
+int32	g_bLT2MinMoveFirst = 0; // A move LT1MinMove would drop returns before the object leaves its containers, so a player pressed against a ladder keeps it. Set on both client and server
 int32	g_bLT1RotateNoMovingFlag = 0; // A rotating world model doesn't set IFLAG_MOVING, so its riders' own moves don't refuse it. Set on both client and server
 int32	g_bLT1CompPos = 0; // Positions in game messages use LT1's 16 bit encoding over the v56 world's own box. Set on both client and server
 int32	g_bLT1RemoveUnlinks = 0; // A removed object leaves the world tree at once, so later queries in the same frame don't find it. Server only
@@ -354,7 +356,7 @@ int32	g_bLT2ObjectDims = 0;
 
 // LT 2.x's stair pass keeps the velocity impulse of each plane it steps onto, so a walking player's gravity is cancelled along
 // the slope. Jupiter discards it
-int32	g_bLT2TalonStairImpulse = 0;
+int32	g_bLT2StairImpulse = 0;
 // A player cylinder backing out of a wall reflects along it at twice the depth, as LT 2.x's does. Jupiter uses once
 int32	g_bLT2CylinderSide2 = 0;
 // The clearance a stair lift adds above the floor. LT 2.x adds none
@@ -365,9 +367,9 @@ int32	g_bLT2CompPos16 = 0;
 
 // LT 2.x's server SetCurAnim answers LT_OK, and setting the playing animation again sends CF_FORCEMODELINFO,
 // so the client restarts it too
-int32	g_bLT2TalonCurAnim = 0;
+int32	g_bLT2CurAnim = 0;
 // LT 2.x's server SetCurAnimTime stores the time and resets the tracker at it, so no blend is left running
-int32	g_bLT2TalonCurAnimTime = 0;
+int32	g_bLT2CurAnimTime = 0;
 
 // LT2's object auto deactivation, under the server's AutoDeactivate console variable. A countdown marks an object, and at the
 // end of the frame the client's PVS walk wakes what it reaches and the rest sleep. The converter reads it too, so the VisBSP
@@ -695,6 +697,8 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT1GrowDim", &g_bLT1GrowDim),
 	EV_LONG("LT1CarryNoNudge", &g_bLT1CarryNoNudge),
 	EV_LONG("LT1MinMove", &g_bLT1MinMove),
+	EV_LONG("LT1MinMoveNaN", &g_bLT1MinMoveNaN),
+	EV_LONG("LT2MinMoveFirst", &g_bLT2MinMoveFirst),
 	EV_LONG("LT1RotateNoMovingFlag", &g_bLT1RotateNoMovingFlag),
 	EV_LONG("LT1CompPos", &g_bLT1CompPos),
 	EV_LONG("LT1RemoveUnlinks", &g_bLT1RemoveUnlinks),
@@ -798,12 +802,12 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2ModelEnvMap", &g_bLT2ModelEnvMap),
 	EV_LONG("LT2ModelLights", &g_bLT2ModelLights),
 	EV_LONG("LT2ObjectDims", &g_bLT2ObjectDims),
-	EV_LONG("LT2TalonStairImpulse", &g_bLT2TalonStairImpulse),
+	EV_LONG("LT2StairImpulse", &g_bLT2StairImpulse),
 	EV_LONG("LT2CylinderSide2", &g_bLT2CylinderSide2),
 	EV_FLOAT("LT2StairGap", &g_fLT2StairGap),
 	EV_LONG("LT2CompPos16", &g_bLT2CompPos16),
-	EV_LONG("LT2TalonCurAnim", &g_bLT2TalonCurAnim),
-	EV_LONG("LT2TalonCurAnimTime", &g_bLT2TalonCurAnimTime),
+	EV_LONG("LT2CurAnim", &g_bLT2CurAnim),
+	EV_LONG("LT2CurAnimTime", &g_bLT2CurAnimTime),
 	EV_LONG("LT2AutoDeactivate", &g_bLT2AutoDeactivate),
 	EV_LONG("LT2AnimTransition", &g_bLT2AnimTransition),
 	EV_LONG("LT2AnimTransitionBit7", &g_bLT2AnimTransitionBit7),

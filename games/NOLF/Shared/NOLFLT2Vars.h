@@ -57,6 +57,15 @@ static const LT2Var g_aNOLFLT2Vars[] =
     { "LT1CarryNoNudge",           "1", LT2_BOTH },
     // LT1MinMove: a move under MagSqr 0.0001 returns at once
     { "LT1MinMove",                "1", LT2_BOTH },
+    // LT2MinMoveFirst: that return comes before the object leaves its containers, so a player can climb a ladder
+    { "LT2MinMoveFirst",           "1", LT2_BOTH },
+    // LT1MinMoveNaN: a move to a NaN position does nothing. A Switch with no MoveDir asks for one when it is used.
+    { "LT1MinMoveNaN",             "1", LT2_BOTH },
+    // LT1DimsDetach: a resize takes the object off what it stands on, so the player stands up from a crouch as in LT 2.2
+    { "LT1DimsDetach",             "1", LT2_BOTH },
+    // NewPlayerPhysics: the player moves as every other object does, because LT 2.2 has no separate player mover.
+    // Jupiter's pushes the player out from walls, which misses lifts.
+    { "NewPlayerPhysics",          "0", LT2_BOTH },
     // LT1MoveAxisMin: an axis under 0.001 is dropped for a SOLID, TOUCH_NOTIFY or CONTAINER mover
     { "LT1MoveAxisMin",            "1", LT2_BOTH },
     // LT1RotateNoMovingFlag: wm_RotateWorldModel never sets the mover's moving bit
@@ -71,6 +80,15 @@ static const LT2Var g_aNOLFLT2Vars[] =
     // LT1RaySolidOnly: only solid polys stop a ray.
     // Both sides, because the client casts its own weapon rays and the server casts the AIs' sight.
     { "LT1RaySolidOnly",           "1", LT2_BOTH },
+    // LT2_5IntersectLine: a ray that starts on a surface doesn't hit it
+    { "LT2_5IntersectLine",        "1", LT2_BOTH },
+    // LT2CompPos16: positions are sent in 16 bits an axis
+    { "LT2CompPos16",              "1", LT2_BOTH },
+    // UpdateElapsedTime: above 100 fps an object that updates every 0.01 s moves by the time since its last update,
+    // so characters keep their speed
+    { "UpdateElapsedTime",         "1", LT2_SERVER },
+    // LT1ServerStepFloor: during demo playback the server's step is at least 0.01 s
+    { "LT1ServerStepFloor",        "1", LT2_SERVER },
     // LT1ModelAnimNoRestart: the server ignores a request for the animation already playing.
     // Server only, because LT 2.2's client restarts it.
     { "LT1ModelAnimNoRestart",     "1", LT2_SERVER },

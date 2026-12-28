@@ -11,6 +11,14 @@
   
 static char s_szTrigger[1024];
 
+// The killer of the body a death sense is about. The stimulus is the Body itself. The original cast it to CDeathScene,
+// which found the body only because both classes keep their object at the same offset in 32 bits.
+static HOBJECT GetDeathStimulusDamager(CAISense* pAISense)
+{
+	Body* pBody = (Body*)g_pLTServer->HandleToObject(pAISense->GetStimulus());
+	return pBody ? pBody->GetLastDamager() : LTNULL;
+}
+
 HOBJECT GetEnemyTargetObject(CAISense* pAISense)
 {
 	HOBJECT hTarget = LTNULL;
@@ -33,12 +41,7 @@ HOBJECT GetEnemyTargetObject(CAISense* pAISense)
 		case stSeeAllyDeath:
 		case stHearAllyDeath:
 		{
-			CDeathScene* pDeathScene = (CDeathScene*)g_pLTServer->HandleToObject(pAISense->GetStimulus());
-			if ( pDeathScene->GetObject() )
-			{
-				Body* pBody = (Body*)g_pLTServer->HandleToObject(pDeathScene->GetObject());
-				hTarget = pBody->GetLastDamager();
-			}
+			hTarget = GetDeathStimulusDamager(pAISense);
 		}
 		break;
 
@@ -91,12 +94,7 @@ const char* GetEnemyTargetName(CAISense* pAISense)
 		case stSeeAllyDeath:
 		case stHearAllyDeath:
 		{
-			CDeathScene* pDeathScene = (CDeathScene*)g_pLTServer->HandleToObject(pAISense->GetStimulus());
-			if ( pDeathScene->GetObject() )
-			{
-				Body* pBody = (Body*)g_pLTServer->HandleToObject(pDeathScene->GetObject());
-				hTarget = pBody->GetLastDamager();
-			}
+			hTarget = GetDeathStimulusDamager(pAISense);
 		}
 		break;
 

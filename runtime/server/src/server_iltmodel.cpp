@@ -243,8 +243,8 @@ LTRESULT CLTModelServer::SetCurAnimTime(HOBJECT hModel, ANIMTRACKERID TrackerID,
     pInst = hModel->ToModel();
     CHECK_PARAMS2(pInst && pInst->GetTracker(TrackerID));
 
-    // LT2TalonCurAnimTime: store the time and locate the tracker with trk_SetAtKeyFrame, which resets it and clamps to the last key
-    if (g_bLT2TalonCurAnimTime)
+    // LT2CurAnimTime: store the time and locate the tracker with trk_SetAtKeyFrame, which resets it and clamps to the last key
+    if (g_bLT2CurAnimTime)
     {
         LTAnimTracker *pTracker = pInst->GetTracker(TrackerID);
         pTracker->m_TimeRef.m_Cur.m_Time = curTime;
@@ -302,11 +302,11 @@ LTRESULT CLTModelServer::SetCurAnim(HOBJECT hModel, ANIMTRACKERID TrackerID, HMO
     pInst = hModel->ToModel();
     CHECK_PARAMS2(pInst && pInst->GetTracker(TrackerID));
 
-    // LT2TalonCurAnim: answer LT_OK whether or not the animation was set, and setting the playing animation again restarts it on the client
+    // LT2CurAnim: answer LT_OK whether or not the animation was set, and setting the playing animation again restarts it on the client
     HMODELANIM hOld = (HMODELANIM)trk_GetCurAnimIndex(pInst->GetTracker(TrackerID));
 
     dResult = ILTModel::SetCurAnim(hModel, TrackerID, hAnim);
-    if (g_bLT2TalonCurAnim)
+    if (g_bLT2CurAnim)
     {
         SetObjectChangeFlags(pInst, hOld == hAnim ? (CF_MODELINFO | CF_FORCEMODELINFO) : CF_MODELINFO);
         return LT_OK;

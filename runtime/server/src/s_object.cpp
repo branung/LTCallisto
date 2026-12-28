@@ -823,6 +823,13 @@ void AddObjectToChangeList(LTObject *pObj)
     dl_AddHead( &g_pServerMgr->m_ChangedObjectHead, &pObj->sd->m_ChangedNode, pObj );
 }
 
+// An object's class name for the error lines below, or "?" once it is destroyed and has no server data.
+// Game code can still hold a handle to one, as NOLF's Controller does while it fades glass a bomb broke.
+static const char* ChangeFlagsClassName(const LTObject *pObj)
+{
+    return (pObj->sd && pObj->sd->m_pClass) ? pObj->sd->m_pClass->m_ClassName : "?";
+}
+
 LTRESULT SetObjectChangeFlags(LTObject *pObj, uint32 flags)
 {
  
@@ -830,7 +837,7 @@ LTRESULT SetObjectChangeFlags(LTObject *pObj, uint32 flags)
     if (!(pObj->m_InternalFlags & IFLAG_INWORLD))
     {
         RETURN_ERROR_PARAM(1, SetObjectChangeFlags, LT_OBJECTNOTINWORLD, 
-            pObj->sd->m_pClass->m_ClassName);
+            ChangeFlagsClassName(pObj));
     }
 
 
@@ -838,7 +845,7 @@ LTRESULT SetObjectChangeFlags(LTObject *pObj, uint32 flags)
     if (g_pServerMgr->m_ObjectMap[pObj->m_ObjectID].m_nRecordType != RECORDTYPE_LTOBJECT || !g_pServerMgr->m_ObjectMap[pObj->m_ObjectID].m_pRecordData)
     {
         RETURN_ERROR_PARAM(1, SetObjectChangeFlags, LT_ERROR, 
-            pObj->sd->m_pClass->m_ClassName);
+            ChangeFlagsClassName(pObj));
     }
 
 

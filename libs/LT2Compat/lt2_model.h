@@ -282,8 +282,17 @@ public:
     LTRESULT RemoveTracker(HOBJECT hObj, LTAnimTracker *pTracker)
     {
         if (!hObj || !pTracker) return LT_ERROR;
-        AddedTrackers().erase(std::make_pair(hObj, TrackerID(pTracker)));
-        return static_cast<ILTModel*>(this)->RemoveTracker(hObj, TrackerID(pTracker));
+
+        // LT2 answers LT_NOTFOUND for a tracker the model doesn't have. One not yet added holds whatever its memory
+        // held, so removing by its ID could take another tracker away. NOLF removes the player's recoil tracker
+        // before adding it, and losing the upper body tracker that way kept the player from crouching.
+        HOBJECT hBound;
+        ANIMTRACKERID nBound;
+        if (!BoundTracker(pTracker, hBound, nBound) || hBound != hObj)
+            return LT_NOTFOUND;
+
+        AddedTrackers().erase(std::make_pair(hObj, nBound));
+        return static_cast<ILTModel*>(this)->RemoveTracker(hObj, nBound);
     }
 
     /*!
