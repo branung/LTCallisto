@@ -823,6 +823,7 @@ void CGameClientShell::DH_FillMissionData()
 void CGameClientShell::ClearScreenTint()
 {
 	m_2f9b8.ClearAll();
+	m_2f9b8.ForgetSaved();
 	m_2f990.Term();
 	m_2f990.Init();
 	m_2afbc.m_n04 = 0;

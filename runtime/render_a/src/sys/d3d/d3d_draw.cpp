@@ -194,6 +194,9 @@ static void d3d_DrawLightAddPoly(const LTVector& vAdd, const LTRect& Rect)
 	verts[3].m_Vec.z = 0.0f;
 	verts[3].color = theColor.color;
 
+	// Some drivers draw nothing when rhw is 0
+	verts[0].rhw = verts[1].rhw = verts[2].rhw = verts[3].rhw = 1.0f;
+
 	d3d_DisableTexture(0);
 
 	// Set all the states the way we want.
@@ -247,6 +250,9 @@ static void d3d_DrawLightScalePoly(const LTVector& vScale, const LTRect& Rect)
 	verts[3].m_Vec.y = (float)Rect.bottom;
 	verts[3].m_Vec.z = 0.0f;
 	verts[3].color = theColor.color;
+
+	// Some drivers draw nothing when rhw is 0
+	verts[0].rhw = verts[1].rhw = verts[2].rhw = verts[3].rhw = 1.0f;
 
 	d3d_DisableTexture(0);
 

@@ -20,9 +20,11 @@ CDHCameraLightAdd::CDHCameraLightAdd()
 	for (int i = 0; i < DH_NUM_LIGHTADD_SLOTS; i++)
 	{
 		m_avSlots[i].Init(0.0f, 0.0f, 0.0f);
+		m_avSaved[i].Init(0.0f, 0.0f, 0.0f);
 	}
 
 	m_bDirty = LTFALSE;
+	m_bSaved = LTFALSE;
 }
 
 void CDHCameraLightAdd::Update()
@@ -100,16 +102,28 @@ void CDHCameraLightAdd::Save()
 	{
 		m_avSaved[i] = m_avSlots[i];
 	}
+
+	m_bSaved = LTTRUE;
 }
 
 void CDHCameraLightAdd::Restore()
 {
+	// Some menus close without having called Save
+	if (!m_bSaved) return;
+	m_bSaved = LTFALSE;
+
 	for (int i = 0; i < DH_NUM_LIGHTADD_SLOTS; i++)
 	{
 		m_avSlots[i] = m_avSaved[i];
 	}
 
 	m_bDirty = LTTRUE;
+}
+
+// Drops the colors an open menu saved, for a load or a level change
+void CDHCameraLightAdd::ForgetSaved()
+{
+	m_bSaved = LTFALSE;
 }
 
 // The empty destructor the shell's destructor calls
