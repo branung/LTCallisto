@@ -140,6 +140,7 @@ protected:
 
     void        DrawPlayerStats(HSURFACE hScreen, int nLeft, int nTop, int nRight, int nBottom, LTBOOL bShowStats);
 	void		DrawScope(HSURFACE hScreen, int nLeft, int nTop, int nRight, int nBottom);
+	void		DrawScopeSides(HSURFACE hScreen, int nLeft, int nTop, int nRight, int nBottom);
 	void		DrawScuba(HSURFACE hScreen, int nLeft, int nTop, int nRight, int nBottom);
 	void		DrawSunglass(HSURFACE hScreen, int nLeft, int nTop, int nRight, int nBottom);
     void        DrawObjectives(HSURFACE hScreen);

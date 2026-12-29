@@ -71,19 +71,10 @@ LTBOOL		g_bDistantImpactPos	= LTFALSE;
 // WidescreenFOV shows more at the sides, so the view cone weapon effects are created in widens with it
 static LTFLOAT WideMinDot(LTFLOAT fMinDot)
 {
-	const LTFLOAT fBase = 4.0f / 3.0f;
+	LTFLOAT fWide = g_pInterfaceResMgr->GetWideRatio();
+	if (fWide <= 1.0f || fMinDot <= 0.0f || fMinDot >= 1.0f) return fMinDot;
 
-	HCONSOLEVAR hWide = g_pLTClient->GetConsoleVar("WidescreenFOV");
-	if (!hWide || g_pLTClient->GetVarValueFloat(hWide) == 0.0f) return fMinDot;
-
-	uint32 nWidth = 0, nHeight = 0;
-	g_pLTClient->GetSurfaceDims(g_pLTClient->GetScreenSurface(), &nWidth, &nHeight);
-	if (!nHeight) return fMinDot;
-
-	LTFLOAT fAspect = (LTFLOAT)nWidth / (LTFLOAT)nHeight;
-	if (fAspect <= fBase + 0.001f || fMinDot <= 0.0f || fMinDot >= 1.0f) return fMinDot;
-
-	LTFLOAT fTan = (LTFLOAT)sqrt(1.0f - fMinDot * fMinDot) / fMinDot * (fAspect / fBase);
+	LTFLOAT fTan = (LTFLOAT)sqrt(1.0f - fMinDot * fMinDot) / fMinDot * fWide;
 	return 1.0f / (LTFLOAT)sqrt(1.0f + fTan * fTan);
 }
 

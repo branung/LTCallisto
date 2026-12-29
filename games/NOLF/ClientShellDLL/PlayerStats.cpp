@@ -1403,6 +1403,8 @@ void CPlayerStats::DrawPlayerStats(HSURFACE hScreen, int nLeft, int nTop, int nR
 	{
 	case OVM_SCOPE:
 		{
+			DrawScopeSides(hScreen,nLeft,nTop,nRight,nBottom);
+
 			if (g_pInterfaceMgr->GetSunglassMode() == SUN_NONE)
 				DrawScope(hScreen,nLeft,nTop,nRight,nBottom);
 		} break;
@@ -2905,6 +2907,28 @@ void CPlayerStats::DrawScope(HSURFACE hScreen, int nLeft, int nTop, int nRight, 
 	}
 
 
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CPlayerStats::DrawScopeSides()
+//
+//	PURPOSE:	Black out what a wide view shows beside the scope's mask
+//
+// ----------------------------------------------------------------------- //
+
+void CPlayerStats::DrawScopeSides(HSURFACE hScreen, int nLeft, int nTop, int nRight, int nBottom)
+{
+	if (g_pInterfaceResMgr->GetWideRatio() <= 1.0f) return;
+
+	// The mask is black to the edges of a 4:3 view and a little past them
+	int cx = (nLeft + nRight) / 2;
+	int nHalfWidth = ((nBottom - nTop) * 2) / 3;
+
+	LTRect rcLeft(nLeft, nTop, cx - nHalfWidth, nBottom);
+	LTRect rcRight(cx + nHalfWidth, nTop, nRight, nBottom);
+	g_pLTClient->FillRect(hScreen, &rcLeft, kBlack);
+	g_pLTClient->FillRect(hScreen, &rcRight, kBlack);
 }
 
 // ----------------------------------------------------------------------- //

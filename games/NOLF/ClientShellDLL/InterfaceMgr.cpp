@@ -4324,6 +4324,14 @@ void CInterfaceMgr::UpdateOverlays()
 				}
 				VEC_MULSCALAR(vTemp, vTemp, m_fOverlayScaleMult[i]);
 				vTemp.x *= ratioX;
+
+				// The visor and the zoom flash fill a 4:3 view, so they widen to fill a wider one.
+				// The scope stays round, and CPlayerStats::DrawScopeSides covers what is beside it
+				if (i == OVM_SPACE || i == OVM_ZOOM_IN || i == OVM_ZOOM_OUT)
+				{
+					vTemp.x *= g_pInterfaceResMgr->GetWideRatio();
+				}
+
 				vTemp.y *= ratioY;
 
 				g_pLTClient->SetObjectScale(m_hOverlays[i], &vTemp);

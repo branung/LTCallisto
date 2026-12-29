@@ -57,6 +57,7 @@ CInterfaceResMgr::CInterfaceResMgr()
 
 	m_fXRatio = 1.0f;
 	m_fZRatio = 1.0f;
+	m_fWideRatio = 1.0f;
 	m_bUpscaled = LTFALSE;
 	m_rcIsland.left = m_rcIsland.top = 0; m_rcIsland.right = 640; m_rcIsland.bottom = 480;
 	m_fIslandScaleX = m_fIslandScaleY = 1.0f;
@@ -587,6 +588,7 @@ void CInterfaceResMgr::ScreenDimsChanged()
 	// 3D interface objects recede by a resolution ratio to keep their pixel size.
 	// Under Hor+ widescreen that is the Y ratio, because the horizontal FOV widens with the aspect.
 	m_fZRatio = m_fXRatio;
+	m_fWideRatio = 1.0f;
 	{
 		HCONSOLEVAR hWide = g_pLTClient->GetConsoleVar("WidescreenFOV");
 		const float fAspect = (currentMode.m_Height > 0)
@@ -595,6 +597,7 @@ void CInterfaceResMgr::ScreenDimsChanged()
 		    fAspect > (4.0f / 3.0f) + 0.001f)
 		{
 			m_fZRatio = m_fYRatio;
+			m_fWideRatio = fAspect / (4.0f / 3.0f);
 		}
 	}
 

@@ -42,6 +42,12 @@ static const LT2Var g_aNOLFLT2Vars[] =
     // A screen wider than 4:3 shows more at the sides instead of stretching the picture
     { "WidescreenFOV",             "1", LT2_CLIENT },
 
+    // Really close objects draw through the scene's own FOV and planes, as in LT 2.2.
+    // The scope and helmet masks stand 10 units out, past Jupiter's far plane of 7.
+    { "PVModelSceneFOV",           "1", LT2_CLIENT },
+    { "reallyclose_near",          "0.01", LT2_CLIENT },
+    { "reallyclose_far",           "1000.0", LT2_CLIENT },
+
     // A vertex animated model's stream is dynamic, because rewriting a static one every frame stalls on the GPU
     { "VAMeshDynamicVB",           "1", LT2_CLIENT },
 

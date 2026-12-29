@@ -82,6 +82,8 @@ public:
     LTFLOAT              GetYRatio()                         {return m_fYRatio;}
     // Scales a 3D interface object's distance so it keeps a constant pixel size at any resolution
     LTFLOAT              GetInterfaceZRatio()                {return m_fZRatio;}
+    // How much wider than 4:3 the view is under WidescreenFOV, or 1 when it is not widened
+    LTFLOAT              GetWideRatio()                      {return m_fWideRatio;}
 
     // While a folder is up the interface draws at 640x480, and the engine scales it onto the island rectangle.
     // Mouse coordinates arrive in screen space and go through ScreenToInterface first.
@@ -141,6 +143,7 @@ protected:
     LTFLOAT              m_fXRatio;
     LTFLOAT              m_fYRatio;
     LTFLOAT              m_fZRatio;
+    LTFLOAT              m_fWideRatio;
     LTBOOL               m_bUpscaled;
     LTRect               m_rcIsland;
     LTFLOAT              m_fIslandScaleX;
