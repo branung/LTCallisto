@@ -33,6 +33,9 @@ static const LT2Var g_aNOLFLT2Vars[] =
     // A door or fence whose Chromakey property is set is cut out by its texture. 2 is NOLF's own pass, which doesn't blend.
     { "LT2WorldModelChromaKey",    "2", LT2_CLIENT },
 
+    // Glass, light beams and slides take their object's alpha, so one at 0 is hidden
+    { "LT2WorldModelColor",        "1", LT2_CLIENT },
+
     // Every optimized 2D blend mode NOLF's text uses needs surface tiles, which the renderer builds only with this
     { "OptimizeSurfaces",          "1", LT2_CLIENT },
 

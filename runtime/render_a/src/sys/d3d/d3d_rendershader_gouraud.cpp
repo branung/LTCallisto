@@ -414,6 +414,8 @@ void CRenderShader_Gouraud_Texture::GetMemStats(CMemStats_World &cMemStats) cons
 //////////////////////////////////////////////////////////////////////////////
 // CRenderShader_Gouraud_Texture_Translucent implementation
 
+extern uint32 g_nLT2WorldModelColor; // drawworldmodel.cpp
+
 void CRenderShader_Gouraud_Texture_Translucent::PreFlush()
 {
 	// The parent modulates texture by diffuse for color and alpha, so vertex alpha scales texture alpha
@@ -429,10 +431,31 @@ void CRenderShader_Gouraud_Texture_Translucent::PreFlush()
 	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
 
 	PD3DDEVICE->SetRenderState(D3DRS_ZWRITEENABLE, 0);
+
+	// The object's color and alpha multiply the texture's
+	if (g_nLT2WorldModelColor != 0xFFFFFFFF)
+	{
+		PD3DDEVICE->SetRenderState(D3DRS_TEXTUREFACTOR, g_nLT2WorldModelColor);
+		PD3DDEVICE->SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_CURRENT);
+		PD3DDEVICE->SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+		PD3DDEVICE->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATE);
+		PD3DDEVICE->SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_CURRENT);
+		PD3DDEVICE->SetTextureStageState(1, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
+		PD3DDEVICE->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+		PD3DDEVICE->SetTextureStageState(2, D3DTSS_COLOROP, D3DTOP_DISABLE);
+		PD3DDEVICE->SetTextureStageState(2, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+	}
 }
 
 void CRenderShader_Gouraud_Texture_Translucent::PostFlush()
 {
+	if (g_nLT2WorldModelColor != 0xFFFFFFFF)
+	{
+		PD3DDEVICE->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+		PD3DDEVICE->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+		PD3DDEVICE->SetRenderState(D3DRS_TEXTUREFACTOR, 0xFFFFFFFF);
+	}
+
 	PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, m_nOldAlphaBlend);
 	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, m_nOldSrcBlend);
 	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, m_nOldDestBlend);

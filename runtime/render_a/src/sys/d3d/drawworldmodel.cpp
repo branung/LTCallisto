@@ -119,9 +119,19 @@ static bool d3d_IsLT2AdditiveWorldModel(const LTObject *pObj)
 	return pSurface && ((pSurface->GetFlags() & SURF_ADDITIVE) != 0);
 }
 
+// The object color and alpha of the WorldModel being drawn under LT2WorldModelColor, white otherwise.
+// CRenderShader_Gouraud_Texture_Translucent multiplies its pixels by it.
+uint32 g_nLT2WorldModelColor = 0xFFFFFFFF;
+
 static void d3d_DrawTranslucentWorldModel(const ViewParams& Params, LTObject *pObj)
 {
 	CountAdder cTicks_WorldModel(g_pSceneDesc->m_pTicks_Render_WorldModels);
+
+	// LT2 blends the object's alpha only for a transparent polygon 0 that isn't additive. At alpha 0 nothing shows.
+	const bool bObjectColor = g_bLT2WorldModelColor && d3d_IsLT1TranslucentWorldModel(pObj) &&
+		!d3d_IsLT2AdditiveWorldModel(pObj);
+	if (bObjectColor && pObj->m_ColorA == 0)
+		return;
 
 	if (g_bLT2WorldModelAdditive && d3d_IsLT2AdditiveWorldModel(pObj))
 	{
@@ -146,7 +156,10 @@ static void d3d_DrawTranslucentWorldModel(const ViewParams& Params, LTObject *pO
 	{
 		//just draw the solid world model, nothing special we need to do here
 		//as of now since the translucent states are already set
+		if (bObjectColor)
+			g_nLT2WorldModelColor = RGBA_MAKE(pObj->m_ColorR, pObj->m_ColorG, pObj->m_ColorB, pObj->m_ColorA);
 		d3d_DrawSolidWorldModel(Params, pObj);
+		g_nLT2WorldModelColor = 0xFFFFFFFF;
 	}
 
 	//we need to restore the texture pipeline to its original state since the world

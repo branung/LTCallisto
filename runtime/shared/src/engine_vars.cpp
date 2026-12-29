@@ -334,6 +334,10 @@ int32	g_bLT2ModelBlend = 0;
 // A translucent WorldModel whose polygon 0 is SURF_ADDITIVE is drawn ONE/ONE with the fog color 0, as LT2 draws it
 int32	g_bLT2WorldModelAdditive = 0;
 
+// A translucent WorldModel whose polygon 0 is SURF_TRANSPARENT takes its object's color and alpha, as LT2's does,
+// and isn't drawn at alpha 0
+int32	g_bLT2WorldModelColor = 0;
+
 // A sky WorldModel blends by its polygon 0's surface flags, as LT2's does, and a transparent dome at alpha 0 isn't drawn
 int32	g_bLT2SkyObjectAlpha = 0;
 
@@ -812,6 +816,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2WorldModelAdditive", &g_bLT2WorldModelAdditive),
 	EV_LONG("LT2SpriteBias", &g_bLT2SpriteBias),
 	EV_LONG("LT2SkyObjectAlpha", &g_bLT2SkyObjectAlpha),
+	EV_LONG("LT2WorldModelColor", &g_bLT2WorldModelColor),
 	EV_LONG("LT2ModelEnvMap", &g_bLT2ModelEnvMap),
 	EV_LONG("LT2ModelLights", &g_bLT2ModelLights),
 	EV_LONG("LT2ObjectDims", &g_bLT2ObjectDims),

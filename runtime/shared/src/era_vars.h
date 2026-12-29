@@ -155,6 +155,7 @@ extern int32 g_bLT2SkyObjectAlpha;
 extern int32 g_bLT2SpriteBias;
 extern int32 g_bLT2WorldModelAdditive;
 extern int32 g_bLT2WorldModelChromaKey;
+extern int32 g_bLT2WorldModelColor;
 
 // Models and animation
 extern int32 g_bLT2AnimTransition;

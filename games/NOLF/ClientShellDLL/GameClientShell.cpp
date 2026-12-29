@@ -8483,30 +8483,8 @@ BOOL HookWindow()
 		return FALSE;
 	}
 
-	// Clip the cursor if we're NOT in a window
-    HCONSOLEVAR hVar = g_pLTClient->GetConsoleVar("Windowed");
-	BOOL bClip = TRUE;
-	if(hVar)
-	{
-        float fVal = g_pLTClient->GetVarValueFloat(hVar);
-		if(fVal == 1.0f)
-			bClip = FALSE;
-	}
-	hVar = g_pLTClient->GetConsoleVar("WindowMode");
-	if(hVar && g_pLTClient->GetVarValueFloat(hVar) >= 2.0f)
-		bClip = FALSE; // The engine makes the window fullscreen
-
-	if(bClip)
-	{
-        uint32 dwScreenWidth = g_pGameClientShell->GetScreenWidth();
-        uint32 dwScreenHeight = g_pGameClientShell->GetScreenHeight();
-
-		SetWindowLong(g_hMainWnd,GWL_STYLE,WS_VISIBLE);
-		SetWindowPos(g_hMainWnd,HWND_TOPMOST,0,0,dwScreenWidth,dwScreenHeight,SWP_FRAMECHANGED);
-		RECT wndRect;
-		GetWindowRect(g_hMainWnd, &wndRect);
-		ClipCursor(&wndRect);
-	}
+	// The engine sizes and places the window for each WindowMode, so it isn't resized or kept on top here.
+	// LTEVENT_RENDERINIT clips the cursor.
 #endif // _WIN32
 
 	return TRUE;
