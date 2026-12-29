@@ -98,7 +98,47 @@ CHANGES = [
     ("src/d3d9/meson.build",
      "if platform != 'windows'\n  d3d9_ld_args      += [ '-Wl,--version-script'",
      "if platform != 'windows' and platform != 'darwin'\n  d3d9_ld_args      += [ '-Wl,--version-script'"),
+    # The pipeline cache kept on disk, so a pipeline is compiled once and not once per session.
+    # NEW_FILES adds the class, and these hand its cache to each pipeline DXVK creates on a Mac.
+    ("src/dxvk/meson.build",
+     "  'dxvk_pipelayout.cpp',\n",
+     "  'dxvk_pipelayout.cpp',\n  'dxvk_pipeline_cache_file.cpp',\n"),
+    ("src/dxvk/dxvk_device.h",
+     "#include \"dxvk_pipemanager.h\"\n",
+     "#include \"dxvk_pipeline_cache_file.h\"\n#include \"dxvk_pipemanager.h\"\n"),
+    ("src/dxvk/dxvk_device.h",
+     "    DxvkObjects                 m_objects;\n",
+     "    DxvkPipelineCacheFile       m_pipelineCache;\n    DxvkObjects                 m_objects;\n"),
+    ("src/dxvk/dxvk_device.h",
+     "    void waitForIdle();\n    \n  private:\n",
+     "    void waitForIdle();\n\n"
+     "    // The pipeline cache kept on disk between sessions\n"
+     "    DxvkPipelineCacheFile& pipelineCache() {\n"
+     "      return m_pipelineCache;\n"
+     "    }\n    \n  private:\n"),
+    ("src/dxvk/dxvk_device.cpp",
+     "    m_objects           (this),\n",
+     "    m_pipelineCache     (vkd),\n    m_objects           (this),\n"),
+    ("src/dxvk/dxvk_device.cpp",
+     "vkCreateComputePipelines(m_vkd->device(),\n      VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline);\n",
+     "vkCreateComputePipelines(m_vkd->device(),\n      m_pipelineCache.handle(), 1, &pipelineInfo, nullptr, &pipeline);\n"
+     "    m_pipelineCache.notifyPipelineCreated();\n"),
+    ("src/dxvk/dxvk_device.cpp",
+     "vkCreateGraphicsPipelines(m_vkd->device(),\n      VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline);\n",
+     "vkCreateGraphicsPipelines(m_vkd->device(),\n      m_pipelineCache.handle(), 1, &pipelineInfo, nullptr, &pipeline);\n"
+     "    m_pipelineCache.notifyPipelineCreated();\n"),
+    ("src/dxvk/dxvk_compute.cpp",
+     "vkCreateComputePipelines(vk->device(),\n          VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);\n",
+     "vkCreateComputePipelines(vk->device(),\n          m_device->pipelineCache().handle(), 1, &info, nullptr, &pipeline);\n"
+     "    m_device->pipelineCache().notifyPipelineCreated();\n"),
+    ("src/dxvk/dxvk_graphics.cpp",
+     "vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);\n\n    if (vr != VK_SUCCESS) {\n",
+     "vkCreateGraphicsPipelines(vk->device(),\n      m_device->pipelineCache().handle(), 1, &info, nullptr, &pipeline);\n"
+     "    m_device->pipelineCache().notifyPipelineCreated();\n\n    if (vr != VK_SUCCESS) {\n"),
 ]
+
+# Files of our own, kept beside this script and copied into the checkout
+NEW_FILES = ["src/dxvk/dxvk_pipeline_cache_file.h", "src/dxvk/dxvk_pipeline_cache_file.cpp"]
 
 
 def main():
@@ -120,6 +160,11 @@ def main():
         with open(p, 'w', encoding='utf-8', newline='') as f:
             f.write(text)
         applied += 1
+    for rel in NEW_FILES:
+        p = root / rel
+        data = (pathlib.Path(__file__).parent / p.name).read_bytes()
+        if not p.exists() or p.read_bytes() != data:
+            p.write_bytes(data)
     print("mac.patch.py: %d applied, %d already present, of %d" % (applied, already, len(CHANGES)))
 
 
