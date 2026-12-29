@@ -6995,7 +6995,8 @@ void CGameClientShell::RenderCamera(LTBOOL bDrawInterface)
 
         HSURFACE hScreen = g_pLTClient->GetScreenSurface();
         uint32 nScreenWidth, nScreenHeight;
-        g_pLTClient->GetSurfaceDims(hScreen, &nScreenWidth, &nScreenHeight);
+        nScreenWidth = g_pInterfaceResMgr->GetScreenWidth();
+        nScreenHeight = g_pInterfaceResMgr->GetScreenHeight();
 
 		int x = nScreenWidth  - (m_rcDebugInfo.right - m_rcDebugInfo.left);
 		int y = nScreenHeight - (m_rcDebugInfo.bottom - m_rcDebugInfo.top);

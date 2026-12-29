@@ -22,6 +22,9 @@ public:
     static void SetScale(float fScaleX, float fScaleY, int nOffsetX, int nOffsetY);
     static bool IsOn() { return s_fScaleX > 0.0f && s_fScaleY > 0.0f; }
 
+    //! The opacity of the draws that follow, for text that fades. 1 is solid.
+    static void SetAlpha(float fAlpha);
+
     //! Draws one line at an interface position. False means nothing was drawn and the caller should blit instead.
     //! LTNULL draws black, as LT2's blend did. pClip is in interface units.
     bool        Draw(ILTClient *pClient, HSURFACE hSheet, const uint32 *pOffsets, const uint32 *pWidths,
@@ -50,6 +53,7 @@ protected:
 
     static float s_fScaleX, s_fScaleY;
     static int   s_nOffsetX, s_nOffsetY;
+    static float s_fAlpha;
 };
 
 #endif // __LT2_SMOOTHFONT_H__

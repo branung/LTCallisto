@@ -197,7 +197,7 @@ void CMessageBoxCtrl::SetPos(int xPos, int yPos, HSURFACE hDestSurf)
 		m_pClientDE->GetSurfaceDims (hDestSurf, &dwScreenWidth, &dwScreenHeight);
 
 		// The scaled menus are laid out at 640x480, so the box is centered in that and not in the real screen
-		if (g_pInterfaceResMgr->IsUpscaled())
+		if (hDestSurf == g_pLTClient->GetScreenSurface())
 		{
 			dwScreenWidth = g_pInterfaceResMgr->GetScreenWidth();
 			dwScreenHeight = g_pInterfaceResMgr->GetScreenHeight();

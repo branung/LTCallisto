@@ -220,12 +220,9 @@ void CWeaponChooser::Draw()
 
 
     HSURFACE hScreen = g_pLTClient->GetScreenSurface();
-    uint32 nScreenHeight, nScreenWidth;
-    g_pLTClient->GetSurfaceDims (hScreen, &nScreenWidth, &nScreenHeight);
-	float yRatio = (float)nScreenHeight / 480.0f;
 
-	int x = (int)nScreenWidth / 2;
-	int y = (int) (yRatio * kfIconY);
+	int x = (int)g_pInterfaceResMgr->GetScreenWidth() / 2;
+	int y = g_pInterfaceResMgr->LayoutY((int)kfIconY);
 
 	CLTGUIFont* pFont = g_pInterfaceResMgr->GetChooserFont();
 	if (pFont)
@@ -415,12 +412,9 @@ void CAmmoChooser::Draw()
 	CPlayerStats *pStats = g_pInterfaceMgr->GetPlayerStats();
 
     HSURFACE hScreen = g_pLTClient->GetScreenSurface();
-    uint32 nScreenHeight, nScreenWidth;
-    g_pLTClient->GetSurfaceDims (hScreen, &nScreenWidth, &nScreenHeight);
-	float yRatio = (float)nScreenHeight / 480.0f;
 
-	int x = (int)nScreenWidth / 2;
-	int y = (int) (yRatio * kfIconY);
+	int x = (int)g_pInterfaceResMgr->GetScreenWidth() / 2;
+	int y = g_pInterfaceResMgr->LayoutY((int)kfIconY);
 
 	CLTGUIFont *pFont = g_pInterfaceResMgr->GetChooserFont();
 	pFont->Draw(m_hAmmoStr,hScreen,x,y+(kIconWidth + kIconSpacing),LTF_JUSTIFY_CENTER,kWhite);

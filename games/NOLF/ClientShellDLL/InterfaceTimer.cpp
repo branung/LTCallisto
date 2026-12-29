@@ -34,9 +34,7 @@ void CInterfaceTimer::Draw(HSURFACE hScreen)
 
 	// Get the screen size
 
-    uint32 nWidth = 0;
-    uint32 nHeight = 0;
-    g_pLTClient->GetSurfaceDims(hScreen, &nWidth, &nHeight);
+    uint32 nWidth = g_pInterfaceResMgr->GetScreenWidth();
 
 	// Update/Draw the timer if there is anytime left...
 

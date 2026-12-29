@@ -180,7 +180,7 @@ BOOL CLTDecisionWnd::Update(float fTimeDelta)
 	if(m_bOpening)
 	{
 		// Move us towards the center
-		int xDest = (g_pGameClientShell->GetScreenWidth()-m_nWidth)/2;
+		int xDest = ((int)g_pInterfaceResMgr->GetScreenWidth()-m_nWidth)/2;
 		int xPos = (int)(xDest + ((m_fStartPos - xDest)*m_tmrClose.GetCountdownTime()/m_tmrClose.GetDuration()));
 		if(m_tmrClose.Stopped() || (xPos <= xDest))
 		{
@@ -328,7 +328,7 @@ BOOL CLTDecisionWnd::DisplayText(CStringArray *pcollDecisions, CLTWnd* pWnd, BOO
 	}
 
 	// Put us at the edge of the screen
-	MoveWindow(g_pGameClientShell->GetScreenWidth()-1,yPos,nWidth,nHeight);
+	MoveWindow((int)g_pInterfaceResMgr->GetScreenWidth()-1,yPos,nWidth,nHeight);
 	m_fStartPos = (float)m_xPos;
 
 	// Show us

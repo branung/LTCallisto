@@ -111,6 +111,14 @@ public:
     //! Clips smooth glyphs as a surface of that size would. LTNULL ends it.
     void    SetSmoothClip(const LTRect *pClip) { m_pSmoothClip = pClip; }
 
+    //! The opacity of smooth glyphs, for text that fades.
+    static void SetSmoothAlpha(float fAlpha);
+
+    //! Smooth text over a black shadow one unit down and right. The text wraps at nWidth, unless that is 0.
+    //! Only for a font that DrawsSmooth to the screen.
+    void    DrawSmoothShadowed(HSTRING hString, int x, int y, int nWidth, HLTCOLOR color,
+                               float fAlpha = 1.0f, const LTRect *pClip = LTNULL);
+
 protected:
 
     //! Loads this font's glyph metrics from FontData.fnt, whose format lt2_ltguifont.cpp describes.
@@ -157,7 +165,9 @@ protected:
     //! Tinted copies of the glyph sheet, one per color drawn. A scaled blit in a solid color takes the
     //! slow software path, so the sheet is tinted once at scale 1 and each glyph is a transparent blit.
     enum { kMaxTints = 8 };
+    //! Each is keyed on a color next to its tint, so a filtered edge doesn't pick up the font's own key color.
     struct TintEntry { HLTCOLOR hColor; HSURFACE hSurf; };
+    static HLTCOLOR TintKey(HLTCOLOR color) { return (color & 0xFFFFFF) ^ 8; }
     TintEntry  m_aTints[kMaxTints];
     int        m_nTints;
     int        m_nTintNext;

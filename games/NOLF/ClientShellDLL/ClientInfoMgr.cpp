@@ -704,7 +704,13 @@ void CClientInfoMgr::Draw (LTBOOL bDrawSingleFragCount, LTBOOL bDrawAllFragCount
 
     uint32 nScreenWidth = 0;
     uint32 nScreenHeight = 0;
-	g_pLTClient->GetSurfaceDims (hScreen, &nScreenWidth, &nScreenHeight);
+	if (hScreen == g_pLTClient->GetScreenSurface())
+	{
+		nScreenWidth = g_pInterfaceResMgr->GetScreenWidth();
+		nScreenHeight = g_pInterfaceResMgr->GetScreenHeight();
+	}
+	else
+		g_pLTClient->GetSurfaceDims (hScreen, &nScreenWidth, &nScreenHeight);
 
 	CLTGUIFont *pFont = g_pInterfaceResMgr->GetMsgForeFont();
 

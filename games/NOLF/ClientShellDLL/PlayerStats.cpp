@@ -648,7 +648,8 @@ void CPlayerStats::Draw(LTBOOL bShowStats)
     uint32 nWidth = 0;
     uint32 nHeight = 0;
     HSURFACE hScreen = g_pLTClient->GetScreenSurface();
-    g_pLTClient->GetSurfaceDims(hScreen, &nWidth, &nHeight);
+	nWidth = g_pInterfaceResMgr->GetScreenWidth();
+	nHeight = g_pInterfaceResMgr->GetScreenHeight();
 
 
 	DrawPlayerStats(hScreen, 0, 0, nWidth, nHeight, bShowStats);
@@ -1377,7 +1378,6 @@ void CPlayerStats::DrawPlayerStats(HSURFACE hScreen, int nLeft, int nTop, int nR
 	int nScreenWidth		= nRight - nLeft;
 	int nScreenHeight		= nBottom - nTop;
 
-	float xRatio = g_pInterfaceResMgr->GetXRatio();
 	float yRatio = g_pInterfaceResMgr->GetYRatio();
 
 	if (g_pGameClientShell->GetGameType() == COOPERATIVE_ASSAULT)
@@ -1440,8 +1440,8 @@ void CPlayerStats::DrawPlayerStats(HSURFACE hScreen, int nLeft, int nTop, int nR
 	CDamageFXMgr *pDFX = g_pGameClientShell->GetDamageFXMgr();
 	if (pDFX)
 	{
-		int nDamageX = (int) ((float)m_DamageBasePos.x * xRatio);
-		int nDamageY = (int) ((float)m_DamageBasePos.y * yRatio);
+		int nDamageX = g_pInterfaceResMgr->LayoutX(m_DamageBasePos.x);
+		int nDamageY = g_pInterfaceResMgr->LayoutY(m_DamageBasePos.y);
 		if (pDFX->IsBleeding())
 		{
 			g_pLTClient->DrawSurfaceToSurfaceTransparent(hScreen, m_hBleeding, LTNULL, nDamageX, nDamageY, hTransColor);
@@ -1485,8 +1485,8 @@ void CPlayerStats::DrawPlayerStats(HSURFACE hScreen, int nLeft, int nTop, int nR
 
 	if (m_fAirPercent < 1.0f)
 	{
-		int nAirX = (int) ((float)m_AirBasePos.x * xRatio);
-		int nAirY = (int) ((float)m_AirBasePos.y * yRatio);
+		int nAirX = g_pInterfaceResMgr->LayoutX(m_AirBasePos.x);
+		int nAirY = g_pInterfaceResMgr->LayoutY(m_AirBasePos.y);
 		if (m_bUseAirBar)
 		{
 			int nBarX = nAirX + m_AirBarOffset.x;
@@ -1515,8 +1515,8 @@ void CPlayerStats::DrawPlayerStats(HSURFACE hScreen, int nLeft, int nTop, int nR
 	// draw the HUD
 	if (bShowStats)
 	{
-		int nHealthX = (int) ((float)m_HealthBasePos.x * xRatio);
-		int nHealthY = (int) ((float)m_HealthBasePos.y * yRatio);
+		int nHealthX = g_pInterfaceResMgr->LayoutX(m_HealthBasePos.x);
+		int nHealthY = g_pInterfaceResMgr->LayoutY(m_HealthBasePos.y);
 		if (m_bUseHealthBar)
 		{
 			int nBarX = nHealthX + m_HealthBarOffset.x;
@@ -1577,8 +1577,8 @@ void CPlayerStats::DrawPlayerStats(HSURFACE hScreen, int nLeft, int nTop, int nR
 			WEAPON* pW = g_pWeaponMgr->GetWeapon(m_nCurrentWeapon);
 			if (!pW) return;
 
-			int nAmmoX = (int) ((float)m_AmmoBasePos.x * xRatio);
-			int nAmmoY = (int) ((float)m_AmmoBasePos.y * yRatio);
+			int nAmmoX = g_pInterfaceResMgr->LayoutX(m_AmmoBasePos.x);
+			int nAmmoY = g_pInterfaceResMgr->LayoutY(m_AmmoBasePos.y);
 			if (m_bUseAmmoBar && !pW->bInfiniteAmmo)
 			{
                 g_pLTClient->DrawSurfaceToSurfaceTransparent(hScreen, m_hHUDAmmo, NULL, (nAmmoX + m_AmmoBarOffset.x) - m_rcAmmoHUD.right, nAmmoY + m_AmmoBarOffset.y, hTransColor);
@@ -4105,6 +4105,17 @@ void CPlayerStats::DrawBoundWeapons(HSURFACE hScreen)
 			if (GetConsoleInt("BindingNumbers",1) > 0)
 			{
 				
+				CLTGUIFont *pFont = m_bLargeNumbers ? g_pInterfaceResMgr->GetMediumFont() : g_pInterfaceResMgr->GetSmallFont();
+				if (pFont->DrawsSmooth(hScreen))
+				{
+					// Straight to the screen, because the surface holds 640x480 letters
+					HSTRING hNumber = g_pLTClient->CreateString(szTriggers[i]);
+					pFont->DrawSmoothShadowed(hNumber, x+nTextOffset, y, 0, kWhite, m_fWeaponAlpha);
+					g_pLTClient->FreeString(hNumber);
+					y += m_nIconSize;
+					continue;
+				}
+
 				g_pLTClient->SetOptimized2DBlend(LTSURFACEBLEND_MASK);
 				g_pLTClient->SetOptimized2DColor(hTextColor);
 				g_pLTClient->DrawSurfaceToSurface(hScreen,m_hNumberSurf[i],LTNULL,x+nTextOffset+1,y+1);
@@ -4303,10 +4314,20 @@ void CPlayerStats::DrawTargetName()
 					LTFLOAT fAlpha = GetConsoleFloat("TargetNameTransparency", 1.0f);
 					uint32 r, g, b;
 					r = GETR(hColor); g = GETG(hColor); b = GETB(hColor);
+					HLTCOLOR hSolidColor = hColor;
 					hColor = SETRGB(r*fAlpha, g*fAlpha, b*fAlpha);
 
 					HSTRING hstrName = g_pLTClient->CreateString(szName);
 					LTRect rcText = LTRect(0, 0, pFont->GetTextExtents(hstrName).x, pFont->GetTextExtents(hstrName).y);
+
+					if (pFont->DrawsSmooth(g_pLTClient->GetScreenSurface()))
+					{
+						// Straight to the screen, because the surface holds 640x480 letters
+						pFont->DrawSmoothShadowed(hstrName, ((int)g_pInterfaceResMgr->GetScreenWidth() - rcText.right)/2,
+							((int)g_pInterfaceResMgr->GetScreenHeight() - rcText.bottom)/2 - 16, 0, hSolidColor, fAlpha);
+						g_pLTClient->FreeString(hstrName);
+						return;
+					}
 
 					if ( !m_hTargetNameSurface || (rcText.right > m_nTargetNameWidth) || (rcText.bottom > m_nTargetNameHeight) )
 					{

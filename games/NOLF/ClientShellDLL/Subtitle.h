@@ -44,6 +44,7 @@ private:
 
 	int				m_nCursorPos;
 	HSURFACE		m_hForeSurf;
+	HSTRING			m_hText;				// What m_hForeSurf shows
 	CLTGUIFont		*m_pForeFont;
 	LTBOOL			m_bVisible;
 	LTBOOL			m_bOverflow;

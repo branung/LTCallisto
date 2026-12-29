@@ -19,6 +19,7 @@ VarTrack	g_vtSubtitleMaxDist;
 CSubtitle::CSubtitle()
 {
     m_hForeSurf         = LTNULL;
+    m_hText             = LTNULL;
     m_pForeFont         = LTNULL;
 	m_bVisible			= LTFALSE;
 	m_vSpeakerPos.Init();
@@ -101,13 +102,13 @@ void CSubtitle::Show(int nStringId, LTVector vSpeakerPos, LTFLOAT fRadius, LTFLO
 	if (g_pGameClientShell->IsUsingExternalCamera())
 	{
 		m_pos.x = (int)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_CinematicPos.x);
-		m_pos.y = (int)(g_pInterfaceResMgr->GetYRatio() * (LTFLOAT)m_CinematicPos.y);
+		m_pos.y = g_pInterfaceResMgr->LayoutY(m_CinematicPos.y);
 		width = (uint32)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_nCinematicWidth);
 	}
 	else
 	{
 		m_pos.x = (int)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_FullScreenPos.x);
-		m_pos.y = (int)(g_pInterfaceResMgr->GetYRatio() * (LTFLOAT)m_FullScreenPos.y);
+		m_pos.y = g_pInterfaceResMgr->LayoutY(m_FullScreenPos.y);
 		width = (uint32)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_nFullScreenWidth);
 	}
 	 
@@ -167,16 +168,21 @@ void CSubtitle::Show(int nStringId, LTVector vSpeakerPos, LTFLOAT fRadius, LTFLO
 
 	m_bVisible			= LTTRUE;
 
-	if (hText)
-	{
-        g_pLTClient->FreeString(hText);
-	}
+	// Kept for Draw
+	if (m_hText)
+        g_pLTClient->FreeString(m_hText);
+	m_hText = hText;
 
 }
 
 void CSubtitle::Clear()
 {
 	ClearSurfaces();
+	if (m_hText)
+	{
+        g_pLTClient->FreeString(m_hText);
+        m_hText = LTNULL;
+	}
 	m_bVisible			= LTFALSE;
 
 }
@@ -204,6 +210,15 @@ void CSubtitle::Draw()
 	LTVector vPos = m_vSpeakerPos - vListenerPos;
 	if (bForceDraw || vPos.Mag() <= m_fRadius)
 	{
+		if (m_hText && m_pForeFont->DrawsSmooth(g_pLTClient->GetScreenSurface()))
+		{
+			// Straight to the screen, because the surface holds 640x480 letters.
+			// The visible lines still set where a scrolling subtitle is cut off.
+			LTRect rcClip(m_pos.x, m_pos.y, m_pos.x + m_rcBaseRect.right + 1, m_pos.y + m_rcBaseRect.bottom + 1);
+			m_pForeFont->DrawSmoothShadowed(m_hText, m_pos.x, m_pos.y - (int)m_fOffset, m_rcBaseRect.right + 1, m_hSubtitleColor, 1.0f, &rcClip);
+			return;
+		}
+
 		LTSurfaceBlend  oldBlend = LTSURFACEBLEND_ALPHA;
 //		g_pLTClient->GetOptimized2DBlend(oldBlend);
 
@@ -243,13 +258,13 @@ void CSubtitle::ScreenDimsChanged()
 	if (g_pGameClientShell->IsUsingExternalCamera())
 	{
 		m_pos.x = (int)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_CinematicPos.x);
-		m_pos.y = (int)(g_pInterfaceResMgr->GetYRatio() * (LTFLOAT)m_CinematicPos.y);
+		m_pos.y = g_pInterfaceResMgr->LayoutY(m_CinematicPos.y);
 		width = (uint32)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_nCinematicWidth);
 	}
 	else
 	{
 		m_pos.x = (int)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_FullScreenPos.x);
-		m_pos.y = (int)(g_pInterfaceResMgr->GetYRatio() * (LTFLOAT)m_FullScreenPos.y);
+		m_pos.y = g_pInterfaceResMgr->LayoutY(m_FullScreenPos.y);
 		width = (uint32)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_nFullScreenWidth);
 	}
 	

@@ -88,12 +88,16 @@ struct Message
 	Message()
 	{
         hForeText = LTNULL;
+        hText = LTNULL;
+        nTextWidth = 0;
         hSurface = LTNULL;
 		eType = MMGR_DEFAULT;
 		nHeight = 0;
 	}
     LTFLOAT         fExpiration;
 	HSURFACE		hForeText;
+	HSTRING			hText;			// What hForeText shows, and the width it wraps at
+	int				nTextWidth;
 	HSURFACE		hSurface;
 	eMessageType	eType;
 	int				nHeight;
@@ -182,6 +186,11 @@ inline void CMessageMgr::DeleteMessageData(Message *pMsg)
 		{
             g_pLTClient->DeleteSurface(pMsg->hForeText);
             pMsg->hForeText = LTNULL;
+		}
+		if (pMsg->hText)
+		{
+            g_pLTClient->FreeString(pMsg->hText);
+            pMsg->hText = LTNULL;
 		}
 	}
 }

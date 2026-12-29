@@ -186,8 +186,8 @@ BOOL CLTMenuWnd::Update(float fTimeDelta)
 	if(m_bOpening)
 	{
 		// Move us towards the center
-		int xDest = (g_pGameClientShell->GetScreenWidth()-m_nWidth) / 2;
-		int yDest = (g_pGameClientShell->GetScreenHeight()-m_nHeight) / 2;
+		int xDest = ((int)g_pInterfaceResMgr->GetScreenWidth()-m_nWidth) / 2;
+		int yDest = ((int)g_pInterfaceResMgr->GetScreenHeight()-m_nHeight) / 2;
 		m_bEnabled = TRUE;
 		m_bOpening = FALSE;
 		MoveWindow(xDest,yDest);
@@ -358,7 +358,7 @@ BOOL CLTMenuWnd::Open()
 	int yPos = g_pLayoutMgr->GetMenuPosition();
 
 	// Put us at the edge of the screen
-	MoveWindow(g_pGameClientShell->GetScreenWidth()-1,yPos,nWidth,nHeight);
+	MoveWindow((int)g_pInterfaceResMgr->GetScreenWidth()-1,yPos,nWidth,nHeight);
 	m_fStartPos = (float)m_xPos;
 
 	// Show us

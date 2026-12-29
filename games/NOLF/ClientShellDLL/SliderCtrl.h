@@ -45,6 +45,9 @@ public:
 
 	void			SetNumericDisplay(LTBOOL bDisplay) { m_bNumDisplay = bDisplay; }
 
+	// Whether the bar shows its position while disabled, instead of being full
+	void			SetShowDisabledPos(LTBOOL bShow)	{ m_bShowDisabledPos = bShow; }
+
 	// Render the control
 	void			Render ( HSURFACE hDestSurf );
 
@@ -66,6 +69,7 @@ protected:
 	HSTRING			m_hText;
 	CLTGUIFont*		m_pFont;
     LTBOOL			m_bNumDisplay;
+    LTBOOL			m_bShowDisabledPos;
 	int*			m_pnValue;
 	int				m_nMinSlider;
 	int				m_nMaxSlider;

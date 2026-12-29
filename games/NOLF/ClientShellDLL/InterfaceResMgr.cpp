@@ -55,6 +55,7 @@ CInterfaceResMgr::CInterfaceResMgr()
 	m_dwScreenWidth = -1;
 	m_dwScreenHeight = -1;
 
+	m_bUpscaleAtHUDScale = LTFALSE;
 	m_fXRatio = 1.0f;
 	m_fZRatio = 1.0f;
 	m_fWideRatio = 1.0f;
@@ -289,7 +290,8 @@ void CInterfaceResMgr::DrawLoadScreen()
 	if (!hLoad || !hScreen) return;
 
 	// Get the dims of the screen and the working surface
-    g_pLTClient->GetSurfaceDims(hScreen, &dwScreenWidth, &dwScreenHeight);
+	dwScreenWidth = m_dwScreenWidth;
+	dwScreenHeight = m_dwScreenHeight;
     g_pLTClient->GetSurfaceDims(hLoad, &dwLoadWidth, &dwLoadHeight);
 
 	// Center the image and blit it to the screen
@@ -328,7 +330,8 @@ void CInterfaceResMgr::DrawMessage(CLTGUIFont* pFont, int nMessageId)
 	}
 
 	// Get the dims of the screen and the working surface
-	g_pLTClient->GetSurfaceDims(hScreen, &dwScreenWidth, &dwScreenHeight);
+	dwScreenWidth = m_dwScreenWidth;
+	dwScreenHeight = m_dwScreenHeight;
     g_pLTClient->GetSurfaceDims(hBlank, &dwWidth, &dwHeight);
 
 
@@ -572,6 +575,54 @@ LTBOOL CInterfaceResMgr::InitEngineFont(CLTGUIFont *pFont, char *lpszName, int n
 #define USABLE_HEIGHT_I 480
 #define USABLE_HEIGHT_F 480.0f
 
+// The UI scale's range and step, the same as in the other games
+static const LTFLOAT kfHUDScaleMin = 1.0f;
+static const LTFLOAT kfHUDScaleMax = 3.0f;
+static const LTFLOAT kfHUDScaleStep = 0.25f;
+
+LTBOOL CInterfaceResMgr::IsHUDScaleManual()
+{
+	return GetConsoleInt("HUDScaleManual", 0) != 0;
+}
+
+// The largest step at which a 640x480 picture fits the screen
+LTFLOAT CInterfaceResMgr::GetAutoHUDScale()
+{
+	if (!g_pLTClient) return kfHUDScaleMin;
+
+	RMode mode;
+	memset(&mode, 0, sizeof(mode));
+	g_pLTClient->GetRenderMode(&mode);
+
+	const LTFLOAT fX = (LTFLOAT)mode.m_Width / 640.0f;
+	const LTFLOAT fY = (LTFLOAT)mode.m_Height / USABLE_HEIGHT_F;
+	LTFLOAT fScale = (fX < fY) ? fX : fY;
+	fScale = (LTFLOAT)(int)(fScale / kfHUDScaleStep) * kfHUDScaleStep;
+	return LTCLAMP(fScale, kfHUDScaleMin, kfHUDScaleMax);
+}
+
+LTFLOAT CInterfaceResMgr::GetHUDScale()
+{
+	if (!IsHUDScaleManual())
+		return GetAutoHUDScale();
+	const LTFLOAT fScale = GetConsoleFloat("HUDScale", kfHUDScaleMin);
+	return LTCLAMP(fScale, kfHUDScaleMin, kfHUDScaleMax);
+}
+
+int CInterfaceResMgr::LayoutX(int nX)
+{
+	if (m_fXRatio < 1.0f && nX >= 320)
+		return nX - (640 - (int)m_dwScreenWidth);
+	return (int)((LTFLOAT)nX * m_fXRatio);
+}
+
+int CInterfaceResMgr::LayoutY(int nY)
+{
+	if (m_fYRatio < 1.0f && nY >= 320)
+		return nY - (USABLE_HEIGHT_I - (int)m_dwScreenHeight);
+	return (int)((LTFLOAT)nY * m_fYRatio);
+}
+
 void CInterfaceResMgr::ScreenDimsChanged()
 {
     if (!g_pLTClient) return;
@@ -605,7 +656,7 @@ void CInterfaceResMgr::ScreenDimsChanged()
 	m_dwScreenHeight = currentMode.m_Height;
 
 	// The upscaled interface lays out at 640x480 while a folder is up, and the engine scales its 2D onto the island.
-	// The interface camera renders into the same rectangle. The HUD keeps NOLF's own layout.
+	// The interface camera renders into the same rectangle. The HUD is laid out for the whole screen at the UI scale.
 	m_rcIsland.left = m_rcIsland.top = 0;
 	m_rcIsland.right = (int)currentMode.m_Width;
 	m_rcIsland.bottom = (int)currentMode.m_Height;
@@ -616,7 +667,9 @@ void CInterfaceResMgr::ScreenDimsChanged()
 	{
 		const float fSX = (float)currentMode.m_Width / 640.0f;
 		const float fSY = (float)currentMode.m_Height / USABLE_HEIGHT_F;
-		const float fS = (fSX < fSY) ? fSX : fSY;
+		float fS = (fSX < fSY) ? fSX : fSY;
+		if (m_bUpscaleAtHUDScale && IsHUDScaleManual() && GetHUDScale() < fS)
+			fS = GetHUDScale();
 		const int nW = (int)(640.0f * fS + 0.5f);
 		const int nH = (int)(USABLE_HEIGHT_F * fS + 0.5f);
 		m_rcIsland.left = ((int)currentMode.m_Width - nW) / 2;
@@ -641,14 +694,39 @@ void CInterfaceResMgr::ScreenDimsChanged()
 		sprintf(szCmd, "UI2DMarginColor %d", (int)(g_pLayoutMgr ? g_pLayoutMgr->GetShadeColor() : 0));
 		g_pLTClient->RunConsoleString(szCmd);
 	}
+	else if (!m_bUpscaled && GetHUDScale() > 1.0f && currentMode.m_Width > 0 && currentMode.m_Height > 0)
+	{
+		// The HUD is laid out for a smaller screen of the same shape, and the engine scales its 2D up to the real one.
+		// An even size keeps the crosshair on the center of the view.
+		const float fS = GetHUDScale();
+		const int nW = ((int)((float)currentMode.m_Width / fS + 0.5f) + 1) & ~1;
+		const int nH = ((int)((float)currentMode.m_Height / fS + 0.5f) + 1) & ~1;
+		m_fIslandScaleX = (float)currentMode.m_Width / (float)nW;
+		m_fIslandScaleY = (float)currentMode.m_Height / (float)nH;
+
+		m_Offset.x = (nW - 640) / 2;
+		m_Offset.y = (nH - USABLE_HEIGHT_I) / 2;
+		m_fXRatio = (float)nW / 640.0f;
+		m_fYRatio = (float)nH / USABLE_HEIGHT_F;
+		m_dwScreenWidth = nW;
+		m_dwScreenHeight = nH;
+
+		g_pLTClient->RunConsoleString("OptimizeSurfaces 1");
+		sprintf(szCmd, "UI2DScaleX %f", m_fIslandScaleX);   g_pLTClient->RunConsoleString(szCmd);
+		sprintf(szCmd, "UI2DScaleY %f", m_fIslandScaleY);   g_pLTClient->RunConsoleString(szCmd);
+		g_pLTClient->RunConsoleString("UI2DOffsetX 0");
+		g_pLTClient->RunConsoleString("UI2DOffsetY 0");
+		// The world is behind the HUD, so nothing is painted around it
+		g_pLTClient->RunConsoleString("UI2DMarginColor -1");
+	}
 	else
 	{
 		g_pLTClient->RunConsoleString("UI2DScaleX 0");
 		g_pLTClient->RunConsoleString("UI2DScaleY 0");
 	}
 
-	// Without the upscale the island is the whole screen at a scale of 1, which suits the unscaled menus
-	if (m_bUpscaled && g_vtUISmoothFonts.GetFloat() > 0.0f)
+	// Without a scale the island is the whole screen at a scale of 1, which suits the unscaled 2D
+	if (g_vtUISmoothFonts.GetFloat() > 0.0f)
 		CLTGUIFont::SetSmoothScale(m_fIslandScaleX, m_fIslandScaleY, m_rcIsland.left, m_rcIsland.top);
 	else
 		CLTGUIFont::SetSmoothScale(0.0f, 0.0f, 0, 0);
@@ -657,7 +735,7 @@ void CInterfaceResMgr::ScreenDimsChanged()
 // Maps a screen mouse position into interface space while the interface is upscaled
 void CInterfaceResMgr::ScreenToInterface(int &x, int &y)
 {
-	if (!m_bUpscaled || m_fIslandScaleX <= 0.0f || m_fIslandScaleY <= 0.0f)
+	if (m_fIslandScaleX <= 0.0f || m_fIslandScaleY <= 0.0f)
 		return;
 	x = (int)((float)(x - m_rcIsland.left) / m_fIslandScaleX);
 	y = (int)((float)(y - m_rcIsland.top) / m_fIslandScaleY);

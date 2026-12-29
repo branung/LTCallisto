@@ -26,6 +26,7 @@ CSliderCtrl::CSliderCtrl()
 	m_hText = LTNULL;
 	m_pFont = LTNULL;
     m_bNumDisplay = LTFALSE;
+    m_bShowDisabledPos = LTFALSE;
 	m_pnValue = LTNULL;
 	m_nMinSlider = 0;
 	m_nMaxSlider = 100;
@@ -260,7 +261,7 @@ void CSliderCtrl::Render ( HSURFACE hDestSurf )
 
 	// Calculate the position for the tab
 	float fPercentage = 1.0f;
-	if (m_bEnabled)
+	if (m_bEnabled || m_bShowDisabledPos)
 		fPercentage=(float)(m_nSliderPos-m_nMinSlider)/(float)(m_nMaxSlider-m_nMinSlider);
 	int pos = (int)(fPercentage * (float)m_nBarWidth);
 

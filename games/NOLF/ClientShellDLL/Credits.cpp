@@ -317,6 +317,23 @@ void CCredit::Draw()
 	}
 
 
+	CLTGUIFont *pFont = m_bBig ? g_pInterfaceResMgr->GetTitleFont() : g_pInterfaceResMgr->GetMsgForeFont();
+	if (pFont->DrawsSmooth(g_pLTClient->GetScreenSurface()))
+	{
+		// Straight to the screen, because the surface holds 640x480 letters
+		for (int i = 0; i < m_cStrings; i++)
+		{
+			int nX = x;
+			const int nSpare = m_SurfaceSz.x - pFont->GetTextExtents(m_aStrings[i]).x;
+			if (m_ePosition == CP_CENTER)
+				nX += nSpare/2;
+			else if (m_ePosition == CP_UR || m_ePosition == CP_LR)
+				nX += nSpare;
+			pFont->DrawSmoothShadowed(m_aStrings[i], nX, y + i*pFont->GetHeight(), 0, kWhite, m_fAlpha);
+		}
+		return;
+	}
+
 //	if (m_bBig)
 //		g_pLTClient->DrawSurfaceToSurfaceTransparent(g_pLTClient->GetScreenSurface(), m_hSurface, NULL, x, y, g_hTransColor);
 //	else

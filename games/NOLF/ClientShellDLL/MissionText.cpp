@@ -131,7 +131,27 @@ void	CMissionText::Draw()
 	if (!m_hText) return;
 
 	int x = (int) ((float)m_pos.x * g_pInterfaceResMgr->GetXRatio());
-	int y = (int) ((float)m_pos.y * g_pInterfaceResMgr->GetYRatio());
+	int y = g_pInterfaceResMgr->LayoutY(m_pos.y);
+
+	CLTGUIFont *pFont = g_pInterfaceResMgr->GetMsgForeFont();
+	HSURFACE hScreen = g_pLTClient->GetScreenSurface();
+	if (pFont->DrawsSmooth(hScreen))
+	{
+		// Straight to the screen, because the surface holds 640x480 letters.
+		// It still sets where the text is cut off.
+		LTRect rcClip(x, y, x + (int)m_dwWidth, y + (int)m_dwHeight);
+		LITHFONTDRAWDATA dd = m_lfDrawData;
+		dd.dwFlags |= LTF_DRAW_SOLID;
+		pFont->SetSmoothClip(&rcClip);
+		CLTGUIFont::SetSmoothAlpha(m_fAlpha);
+		dd.hColor = kBlack;
+		pFont->Draw(m_hText, hScreen, &dd, x+2, y+m_nCursorPos+1, LTNULL);
+		dd.hColor = kWhite;
+		pFont->Draw(m_hText, hScreen, &dd, x+1, y+m_nCursorPos, LTNULL);
+		CLTGUIFont::SetSmoothAlpha(1.0f);
+		pFont->SetSmoothClip(LTNULL);
+		return;
+	}
 
 	uint8 nFade = (uint8)(255.0f * m_fAlpha);
 	HLTCOLOR hColor = SETRGB(nFade,nFade,nFade);

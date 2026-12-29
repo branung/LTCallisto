@@ -67,6 +67,8 @@ CPopupText::CPopupText()
 	m_bVisible			= LTFALSE;
 
     m_hForeSurf         = LTNULL;
+    m_hText             = LTNULL;
+    m_nTextWidth        = 0;
     m_pForeFont         = LTNULL;
 }
 
@@ -106,6 +108,12 @@ void CPopupText::Term()
 	{
         g_pLTClient->DeleteSurface(m_hForeSurf);
         m_hForeSurf = LTNULL;
+	}
+
+	if (m_hText)
+	{
+        g_pLTClient->FreeString(m_hText);
+        m_hText = LTNULL;
 	}
 }
 
@@ -162,7 +170,12 @@ void CPopupText::ShowText(int nStringId)
 	m_pForeFont->DrawFormat(hText,m_hForeSurf,0,0,(uint32)width,kWhite);
 
 	m_bVisible = LTTRUE;
-	g_pLTClient->FreeString(hText);
+
+	// Kept for Draw
+	if (m_hText)
+		g_pLTClient->FreeString(m_hText);
+	m_hText = hText;
+	m_nTextWidth = width;
 
 	if (g_pInterfaceMgr)
 	{
@@ -196,6 +209,15 @@ void CPopupText::Clear()
 void CPopupText::Draw()
 {
 	if (!m_bVisible) return;
+
+	if (m_hText && m_pForeFont->DrawsSmooth(g_pLTClient->GetScreenSurface()))
+	{
+		// Straight to the screen, because the surface holds 640x480 letters.
+		// It still sets where the text is cut off.
+		LTRect rcClip(m_pos.x, m_pos.y, m_pos.x + (int)m_dwWidth, m_pos.y + (int)m_dwHeight);
+		m_pForeFont->DrawSmoothShadowed(m_hText, m_pos.x, m_pos.y, m_nTextWidth, hTextColor, 1.0f, &rcClip);
+		return;
+	}
 
 	LTSurfaceBlend oldBlend = LTSURFACEBLEND_ALPHA;
 

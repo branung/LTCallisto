@@ -14,6 +14,12 @@ float CLT2SmoothFont::s_fScaleX = 0.0f;
 float CLT2SmoothFont::s_fScaleY = 0.0f;
 int   CLT2SmoothFont::s_nOffsetX = 0;
 int   CLT2SmoothFont::s_nOffsetY = 0;
+float CLT2SmoothFont::s_fAlpha = 1.0f;
+
+void CLT2SmoothFont::SetAlpha(float fAlpha)
+{
+    s_fAlpha = (fAlpha < 0.0f) ? 0.0f : (fAlpha > 1.0f) ? 1.0f : fAlpha;
+}
 
 //////////////////////////////////////////////////////////////////////
 // Scaling one glyph
@@ -322,7 +328,7 @@ bool CLT2SmoothFont::Draw(ILTClient *pClient, HSURFACE hSheet, const uint32 *pOf
             q.verts[k].rgba.r = (uint8)(color >> 16);
             q.verts[k].rgba.g = (uint8)(color >> 8);
             q.verts[k].rgba.b = (uint8)color;
-            q.verts[k].rgba.a = 255;
+            q.verts[k].rgba.a = (uint8)(s_fAlpha * 255.0f + 0.5f);
         }
         quads.push_back(q);
     }

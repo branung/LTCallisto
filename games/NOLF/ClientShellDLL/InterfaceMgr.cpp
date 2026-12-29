@@ -1153,7 +1153,8 @@ void CInterfaceMgr::UpdateSplashScreenState()
     uint32 nWidth = 0;
     uint32 nHeight = 0;
 
-    g_pLTClient->GetSurfaceDims(hScreen, &nWidth, &nHeight);
+	nWidth = m_InterfaceResMgr.GetScreenWidth();
+	nHeight = m_InterfaceResMgr.GetScreenHeight();
 
     LTRect rcDst;
 	rcDst.Init(0, 0, nWidth, nHeight);
@@ -1244,7 +1245,8 @@ void CInterfaceMgr::UpdateDemoScreenState()
     uint32 nWidth = 0;
     uint32 nHeight = 0;
 
-    g_pLTClient->GetSurfaceDims(hScreen, &nWidth, &nHeight);
+	nWidth = m_InterfaceResMgr.GetScreenWidth();
+	nHeight = m_InterfaceResMgr.GetScreenHeight();
 
     LTRect rcDst;
 	rcDst.Init(0, 0, nWidth, nHeight);
@@ -2982,7 +2984,12 @@ LTBOOL CInterfaceMgr::PrePauseState(GameState eCurState)
 {
     if (eCurState == GS_PAUSED) return LTFALSE;
 
+	// The pause screen is a 640x480 picture, drawn at the UI scale
+	m_InterfaceResMgr.SetUpscaleState(LTTRUE, LTTRUE);
+	m_InterfaceResMgr.ScreenDimsChanged();
+
 	CreateInterfaceBackground();
+	ScreenDimsChanged();
 
 	// Create the "paused" surface...
 	m_hGamePausedSurface = g_pInterfaceResMgr->GetSharedSurface("interface\\pause.pcx");
@@ -3003,6 +3010,9 @@ LTBOOL CInterfaceMgr::PrePauseState(GameState eCurState)
 LTBOOL CInterfaceMgr::PostPauseState(GameState eNewState)
 {
     if (eNewState == GS_PAUSED) return LTFALSE;
+
+	m_InterfaceResMgr.SetUpscaleState(LTFALSE);
+	ScreenDimsChanged();
 
 	RemoveAllInterfaceSFX();
 
@@ -3429,6 +3439,10 @@ LTBOOL CInterfaceMgr::PreFailureState(GameState eCurState)
 
 	m_InterfaceResMgr.Setup();
 
+	// The failure screen is a 640x480 picture, drawn at the UI scale
+	m_InterfaceResMgr.SetUpscaleState(LTTRUE, LTTRUE);
+	ScreenDimsChanged();
+
     g_pLTClient->ClearInput();
 	m_bUseInterfaceCamera = LTTRUE;
 
@@ -3446,6 +3460,10 @@ LTBOOL CInterfaceMgr::PreFailureState(GameState eCurState)
 LTBOOL CInterfaceMgr::PostFailureState(GameState eNewState)
 {
     if (eNewState == GS_FAILURE) return LTFALSE;
+
+	m_InterfaceResMgr.SetUpscaleState(LTFALSE);
+	ScreenDimsChanged();
+
     g_pLTClient->DeleteSurface(m_hFailBack);
     m_hFailBack = LTNULL;
 
@@ -4770,7 +4788,8 @@ void CInterfaceMgr::UpdateLetterBox()
 	}
     HSURFACE hScreen = g_pLTClient->GetScreenSurface();
     uint32 dwWidth = 640, dwHeight = 480;
-    g_pLTClient->GetSurfaceDims(hScreen, &dwWidth, &dwHeight);
+	dwWidth = m_InterfaceResMgr.GetScreenWidth();
+	dwHeight = m_InterfaceResMgr.GetScreenHeight();
 
 	g_pLTClient->SetSurfaceAlpha(m_hLetterBoxSurface, m_fLetterBoxAlpha);
 

@@ -82,7 +82,7 @@ BOOL CLTDialogueWnd::Init(DIALOGUEWNDCREATESTRUCT* pcs)
 	Reset();
 
 	// Center us
-	MoveWindow((g_pGameClientShell->GetScreenWidth()-m_nWidth)/2,m_yPos);
+	MoveWindow(((int)g_pInterfaceResMgr->GetScreenWidth()-m_nWidth)/2,m_yPos);
 
 	// All done!
 	return TRUE;
@@ -217,7 +217,7 @@ BOOL CLTDialogueWnd::SetPic(char *szBitmap)
 BOOL CLTDialogueWnd::ShowWindow(BOOL bShow, BOOL bPlaySound, BOOL bAnimate)
 {
 		// Center us
-	MoveWindow((g_pGameClientShell->GetScreenWidth()-m_nWidth)/2,m_yPos);
+	MoveWindow(((int)g_pInterfaceResMgr->GetScreenWidth()-m_nWidth)/2,m_yPos);
 	m_pFont = g_pInterfaceResMgr->GetMediumFont();
 
 	if(!bAnimate)

@@ -88,12 +88,24 @@ public:
     // While a folder is up the interface draws at 640x480, and the engine scales it onto the island rectangle.
     // Mouse coordinates arrive in screen space and go through ScreenToInterface first.
     LTBOOL               IsUpscaled()                        {return m_bUpscaled;}
-    void                 SetUpscaleState(LTBOOL bOn)         {m_bUpscaled = bOn;}
+    // bHUDScale keeps the interface at the player's own UI scale, where it fits, instead of filling the screen
+    void                 SetUpscaleState(LTBOOL bOn, LTBOOL bHUDScale = LTFALSE) {m_bUpscaled = bOn; m_bUpscaleAtHUDScale = bHUDScale;}
     const LTRect&        GetIslandRect()                     {return m_rcIsland;}
     void                 ScreenToInterface(int &x, int &y);
 
+    // The size of the screen the 2D is laid out for. The engine scales it up to the real one.
     uint32              GetScreenWidth();
     uint32              GetScreenHeight();
+
+    // The UI scale. Auto picks a size from the resolution, and Manual uses the saved HUDScale.
+    static LTBOOL        IsHUDScaleManual();
+    static LTFLOAT       GetAutoHUDScale();
+    static LTFLOAT       GetHUDScale();
+
+    // Places a HUD element from its position in a 640x480 layout.
+    // On a layout screen smaller than that, elements by the right and bottom edges keep their distance from them.
+    int                  LayoutX(int nX);
+    int                  LayoutY(int nY);
 
 	void				DrawMessage(CLTGUIFont* pFont, int nMessageId);
 
@@ -145,6 +157,7 @@ protected:
     LTFLOAT              m_fZRatio;
     LTFLOAT              m_fWideRatio;
     LTBOOL               m_bUpscaled;
+    LTBOOL               m_bUpscaleAtHUDScale;
     LTRect               m_rcIsland;
     LTFLOAT              m_fIslandScaleX;
     LTFLOAT              m_fIslandScaleY;

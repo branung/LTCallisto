@@ -90,18 +90,28 @@ protected:
 	// next highest resolution is selected.
 	void	SetCurrentCtrlResolution(FolderDisplayResolution resolution);
 
+	// The UI scale rows. A change is saved at once and applies when the menus close.
+	void	LoadHUDScale();
+	void	SaveHUDScale();
+	void	ApplyHUDMode();
+	void	OnRowChanged(CLTGUICtrl *pCtrl);
+
 
 private:
     LTBOOL                          m_bBitDepth32;
     LTBOOL                          m_bTexture32;
 	LTBOOL							m_bEscape;
 	LTBOOL							m_bHardwareCursor;
+	LTBOOL							m_bHUDManual;
+	int								m_nHUDScale;			// Percent
 
 	CLTGUITextItemCtrl				*m_pRendererLabel;		// The renderer label control
 	CLTGUITextItemCtrl				*m_pResolutionLabel;	// The resolution label control
 	CCycleCtrl						*m_pRendererCtrl;		// The renderer control
 	CCycleCtrl						*m_pResolutionCtrl;		// The resolution control
 	CToggleCtrl						*m_pHardwareCursor;
+	CToggleCtrl						*m_pHUDMode;
+	CSliderCtrl						*m_pHUDScaleCtrl;
 
 	CMoArray<FolderDisplayRenderer>	m_rendererArray;		// The array of renderers
 

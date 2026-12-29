@@ -45,6 +45,8 @@ private:
 	int				m_nKey;
 
 	HSURFACE		m_hForeSurf;
+	HSTRING			m_hText;				// What m_hForeSurf shows, and the width it wraps at
+	int				m_nTextWidth;
 	CLTGUIFont		*m_pForeFont;
 	LTBOOL			m_bVisible;
 

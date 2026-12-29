@@ -295,6 +295,8 @@ void CMessageMgr::AddLine( HSTRING hMsg, eMessageType eType, HSURFACE hSurf )
 		pMsg->textOffset.y = ((int)surfHt - txtSize.y) /2;
 
 	pMsg->hForeText = g_pInterfaceResMgr->CreateSurfaceFromString(m_pForeFont,hMsg,kTransBlack,0,0,nWidth);
+	pMsg->hText = g_pLTClient->CopyString(hMsg);
+	pMsg->nTextWidth = nWidth;
 	pMsg->nHeight = Max((int)surfHt,txtSize.y);
 
     g_pLTClient->OptimizeSurface(pMsg->hSurface,kTransBlack);
@@ -326,7 +328,8 @@ void CMessageMgr::Draw( void )
 
     HSURFACE hScreen = g_pLTClient->GetScreenSurface();
     uint32 nScreenHeight, nScreenWidth;
-    g_pLTClient->GetSurfaceDims (hScreen, &nScreenWidth, &nScreenHeight);
+	nScreenWidth = g_pInterfaceResMgr->GetScreenWidth();
+	nScreenHeight = g_pInterfaceResMgr->GetScreenHeight();
 
 	float xRatio			= (float)nScreenWidth / 640.0f;
 	float yRatio			= (float)nScreenHeight / 480.0f;
@@ -362,7 +365,14 @@ void CMessageMgr::Draw( void )
 		}
 
 
-		if (pMsg->hForeText)
+		if (pMsg->hText && m_pForeFont->DrawsSmooth(hScreen))
+		{
+			// Straight to the screen, because the surface holds 640x480 letters
+			const LTVector &vColor = vMsgColor[pMsg->eType];
+			HLTCOLOR hColor = SETRGB((uint8)(255.0f*vColor.x),(uint8)(255.0f*vColor.y),(uint8)(255.0f*vColor.z));
+			m_pForeFont->DrawSmoothShadowed(pMsg->hText,x+pMsg->textOffset.x,y+pMsg->textOffset.y,pMsg->nTextWidth,hColor,fAlpha);
+		}
+		else if (pMsg->hForeText)
 		{
 			HLTCOLOR hForeColor = kWhite;
 			HLTCOLOR hBackColor = kWhite;

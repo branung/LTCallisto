@@ -68,7 +68,7 @@ void CLoadingScreen::CreateScaleFX(char *szFXName)
 		{
 			LTVector vNewPos;
 			g_pLTClient->GetObjectPos(hSFX, &vNewPos);
-			vNewPos.z *= g_pInterfaceResMgr->GetXRatio();
+			vNewPos.z *= g_pInterfaceResMgr->GetInterfaceZRatio();
 			g_pLTClient->SetObjectPos(hSFX, &vNewPos);
 		}
 	}
@@ -105,7 +105,7 @@ void CLoadingScreen::CreateCharFX(INT_CHAR *pChar)
 	    g_pLTClient->RotateAroundAxis(&rRot, &m_vU, fRot);
 
 		VEC_MULSCALAR(vTemp, m_vF, vModPos.z);
-		VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetXRatio());
+		VEC_MULSCALAR(vTemp, vTemp, g_pInterfaceResMgr->GetInterfaceZRatio());
 		VEC_ADD(vPos, vPos, vTemp);
 
 		VEC_MULSCALAR(vTemp, m_vR, vModPos.x);
@@ -509,6 +509,10 @@ LTBOOL CLoadingScreen::Show(LTBOOL bRun)
 	// Make sure we're in the correct state
 	if (m_eCurState == STATE_NONE)
 	{
+		// The screen is a 640x480 picture, drawn at the UI scale until Hide
+		g_pInterfaceResMgr->SetUpscaleState(LTTRUE, LTTRUE);
+		g_pInterfaceMgr->ScreenDimsChanged();
+
 		if (!Init())
 			return LTFALSE;
 	}
@@ -614,6 +618,10 @@ LTBOOL CLoadingScreen::Hide()
 
 	// Clean up
 	Term();
+
+	// Back to the HUD's layout
+	g_pInterfaceResMgr->SetUpscaleState(LTFALSE);
+	g_pInterfaceMgr->ScreenDimsChanged();
 
 	// Re-set the console...
 	g_pGameClientShell->SetFarZ(m_nOldFarZ);

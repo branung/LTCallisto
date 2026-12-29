@@ -81,6 +81,10 @@ CFolderDisplay::CFolderDisplay()
     m_pRendererCtrl     = LTNULL;
     m_pResolutionCtrl   = LTNULL;
 	m_pHardwareCursor	= LTNULL;
+	m_pHUDMode			= LTNULL;
+	m_pHUDScaleCtrl		= LTNULL;
+	m_bHUDManual		= LTFALSE;
+	m_nHUDScale			= 100;
 
 	m_nFocusRenderer	= 0;
 	m_nFocusResolution	= 0;
@@ -129,6 +133,16 @@ LTBOOL CFolderDisplay::Build()
 
 	// Setup the resolution control based on the currently selected renderer
 	SetupResolutionCtrl();
+
+	m_pHUDMode = AddToggle(IDS_UI_SCALE,IDS_HELP_UI_SCALE,175,&m_bHUDManual);
+	m_pHUDMode->SetOnString(IDS_UI_SCALE_MANUAL);
+	m_pHUDMode->SetOffString(IDS_UI_SCALE_AUTO);
+
+	m_pHUDScaleCtrl = AddSlider(IDS_UI_SCALING_SIZE,IDS_HELP_UI_SCALING_SIZE,175,200,&m_nHUDScale);
+	m_pHUDScaleCtrl->SetSliderRange(100,300);
+	m_pHUDScaleCtrl->SetSliderIncrement(25);
+	m_pHUDScaleCtrl->SetNumericDisplay(LTTRUE);
+	m_pHUDScaleCtrl->SetShowDisabledPos(LTTRUE);
 
 	CToggleCtrl *pToggle = AddToggle(IDS_DISPLAY_TEXTURE,IDS_HELP_TEXTUREDEPTH,175,&m_bTexture32);
 	pToggle->SetOnString(IDS_DISPLAY_32BIT);
@@ -525,6 +539,7 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 
 		m_bTexture32 = pSettings->GetBoolVar("32BitTextures");
 	
+		LoadHUDScale();
 
         UpdateData(LTFALSE);
 		SetSelection(1);
@@ -695,7 +710,9 @@ LTBOOL CFolderDisplay::OnLButtonUp(int x, int y)
 				else
 				{
 					SetSelection(nControlIndex);
-					return CBaseFolder::OnLButtonUp(x,y);
+					LTBOOL bHandled = CBaseFolder::OnLButtonUp(x,y);
+					OnRowChanged(pCtrl);
+					return bHandled;
 				}
 			}
 
@@ -747,7 +764,9 @@ LTBOOL CFolderDisplay::OnRButtonUp(int x, int y)
 				else
 				{
 					SetSelection(nControlIndex);
-					return CBaseFolder::OnRButtonUp(x,y);
+					LTBOOL bHandled = CBaseFolder::OnRButtonUp(x,y);
+					OnRowChanged(pCtrl);
+					return bHandled;
 				}
 			}
 		}
@@ -763,6 +782,7 @@ LTBOOL CFolderDisplay::OnRButtonUp(int x, int y)
 LTBOOL CFolderDisplay::OnLeft()
 {
 	if (!CBaseFolder::OnLeft()) return LTFALSE;
+	OnRowChanged(GetSelectedControl());
 	if (GetSelectedControl() == m_pHardwareCursor)
 	{
 		m_pHardwareCursor->UpdateData(LTTRUE);
@@ -783,6 +803,7 @@ LTBOOL CFolderDisplay::OnLeft()
 LTBOOL CFolderDisplay::OnRight()
 {
 	if (!CBaseFolder::OnRight()) return LTFALSE;
+	OnRowChanged(GetSelectedControl());
 	if (GetSelectedControl() == m_pHardwareCursor)
 	{
 		m_pHardwareCursor->UpdateData(LTTRUE);
@@ -800,6 +821,46 @@ LTBOOL CFolderDisplay::OnRight()
 	}
 	return LTTRUE;
 }
+
+void CFolderDisplay::OnRowChanged(CLTGUICtrl *pCtrl)
+{
+	if (pCtrl == m_pHUDMode)
+		ApplyHUDMode();
+	else if (pCtrl == m_pHUDScaleCtrl)
+		SaveHUDScale();
+}
+
+// Reads the saved scale into the rows. In Auto the slider is grayed and shows Auto's size.
+void CFolderDisplay::LoadHUDScale()
+{
+	m_bHUDManual = CInterfaceResMgr::IsHUDScaleManual();
+
+	// Snapped to a step, because autoexec.cfg can hold any value
+	m_nHUDScale = (int)(CInterfaceResMgr::GetHUDScale() * 4.0f + 0.5f) * 25;
+
+	m_pHUDMode->UpdateData(LTFALSE);
+	m_pHUDScaleCtrl->UpdateData(LTFALSE);
+	m_pHUDScaleCtrl->Enable(m_bHUDManual);
+}
+
+void CFolderDisplay::SaveHUDScale()
+{
+	m_pHUDScaleCtrl->UpdateData(LTTRUE);
+	WriteConsoleFloat("HUDScale", (LTFLOAT)m_nHUDScale / 100.0f);
+}
+
+void CFolderDisplay::ApplyHUDMode()
+{
+	m_pHUDMode->UpdateData(LTTRUE);
+
+	// The first switch to Manual starts at the size Auto was using
+	if (m_bHUDManual && !g_pLTClient->GetConsoleVar("HUDScale"))
+		WriteConsoleFloat("HUDScale", CInterfaceResMgr::GetAutoHUDScale());
+
+	WriteConsoleInt("HUDScaleManual", m_bHUDManual ? 1 : 0);
+	LoadHUDScale();
+}
+
 LTBOOL CFolderDisplay::OnEnter()
 {
 	return CBaseFolder::OnEnter();

@@ -726,6 +726,12 @@
 #define IDS_DISCON_BADHANDSHAKE         685
 #define IDS_DISCON_BADWEAPONS           686
 #define IDS_DISCON_BADCSHELL            687
+#define IDS_UI_SCALE                    688
+#define IDS_HELP_UI_SCALE               689
+#define IDS_UI_SCALE_AUTO               690
+#define IDS_UI_SCALE_MANUAL             691
+#define IDS_UI_SCALING_SIZE             692
+#define IDS_HELP_UI_SCALING_SIZE        693
 #define IDS_NET_GAME_END                700
 #define IDS_NET_GAME_END_HELP           701
 #define IDS_NGE_FRAGS                   702

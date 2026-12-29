@@ -97,13 +97,13 @@ HSURFACE CLTGUIFont::TintedSheet(HLTCOLOR color)
     HSURFACE hSurf = m_pClientDE->CreateSurface(nW, nH);
     if (!hSurf)
         return LTNULL;
-    m_pClientDE->FillRect(hSurf, LTNULL, m_hTransColor);
+    m_pClientDE->FillRect(hSurf, LTNULL, TintKey(color));
     m_pClientDE->DrawSurfaceSolidColor(hSurf, m_hFontSurface, LTNULL, 0, 0, m_hTransColor, color);
 
     // OptimizeSurface keys on the transparency flag, not the color, and NOLF builds its key with SETRGB,
     // which doesn't set it. Without the flag every glyph cell arrives opaque, drawing a black box behind each word.
     // Draw's own transparent blits take the color unflagged, so the flag is added only here.
-    m_pClientDE->OptimizeSurface(hSurf, m_hTransColor | COLOR_TRANSPARENCY_MASK);
+    m_pClientDE->OptimizeSurface(hSurf, TintKey(color) | COLOR_TRANSPARENCY_MASK);
 
     int slot;
     if (m_nTints < kMaxTints)
@@ -128,6 +128,25 @@ CLTGUIFont::~CLTGUIFont()
 void CLTGUIFont::SetSmoothScale(float fScaleX, float fScaleY, int nOffsetX, int nOffsetY)
 {
     CLT2SmoothFont::SetScale(fScaleX, fScaleY, nOffsetX, nOffsetY);
+}
+
+void CLTGUIFont::SetSmoothAlpha(float fAlpha)
+{
+    CLT2SmoothFont::SetAlpha(fAlpha);
+}
+
+void CLTGUIFont::DrawSmoothShadowed(HSTRING hString, int x, int y, int nWidth, HLTCOLOR color,
+                                    float fAlpha, const LTRect *pClip)
+{
+    if (!m_pClientDE)
+        return;
+    HSURFACE hScreen = m_pClientDE->GetScreenSurface();
+    SetSmoothClip(pClip);
+    SetSmoothAlpha(fAlpha);
+    DrawFormat(hString, hScreen, x + 1, y + 1, nWidth, SETRGB(0, 0, 0));
+    DrawFormat(hString, hScreen, x, y, nWidth, color);
+    SetSmoothAlpha(1.0f);
+    SetSmoothClip(LTNULL);
 }
 
 LTBOOL CLTGUIFont::DrawsSmooth(HSURFACE hDest)
@@ -624,7 +643,7 @@ void CLTGUIFont::Draw(HSTRING hString, HSURFACE hDest, int x, int y,
 				HSURFACE hSheet = TintedSheet(color);
 				if (hSheet)
 					m_pClientDE->DrawSurfaceToSurfaceTransparent(
-						hDest, hSheet, &rcSrc, nX, y, m_hTransColor);
+						hDest, hSheet, &rcSrc, nX, y, TintKey(color));
 				else
 					m_pClientDE->DrawSurfaceSolidColor(
 						hDest, m_hFontSurface, &rcSrc, nX, y, m_hTransColor, color);
