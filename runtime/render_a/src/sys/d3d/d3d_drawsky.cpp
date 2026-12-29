@@ -128,6 +128,11 @@ void d3d_DrawSkyObjects(const ViewParams& SkyParams)
 						if (bAdditive)
 							d3d_BeginLT2AdditiveWorldModel(pSkyObject);
 
+						// LT2SkyNoSaturate: the sky isn't doubled. Draw flushes its shaders, so nothing else is affected
+						const int nSaturate = g_CV_Saturate.m_Val;
+						if (g_bLT2SkyNoSaturate)
+							g_CV_Saturate.m_Val = 0;
+
 						// LT1 transforms each sky polygon by the object's own matrix before drawing it.
 						// A sky WorldModel with a Rotation property draws unrotated without this
 						if (g_bLT1SkyObjectTransform)
@@ -148,6 +153,7 @@ void d3d_DrawSkyObjects(const ViewParams& SkyParams)
 						{
 							pWorldModel->Draw(SkyParams, true);
 						}
+						g_CV_Saturate.m_Val = nSaturate;
 						if (bAdditive)
 							d3d_EndLT2AdditiveWorldModel();
 					}

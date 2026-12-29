@@ -133,6 +133,9 @@ static const LT2Var g_aNOLFLT2Vars[] =
 
     // LT2LocalPreLoadServerName: the client is told the level's name without ".dat". NOLF saves it and finds the mission by it
     { "LT2LocalPreLoadServerName", "1", LT2_CLIENT },
+
+    // LT2SkyNoSaturate: Saturate doubles the world but not the sky, whose pale blue would clip to white
+    { "LT2SkyNoSaturate",          "1", LT2_CLIENT },
 };
 
 // The walkers' last three arguments: the set's name, the table and its length

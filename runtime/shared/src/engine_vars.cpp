@@ -341,6 +341,9 @@ int32	g_bLT2WorldModelColor = 0;
 // A sky WorldModel blends by its polygon 0's surface flags, as LT2's does, and a transparent dome at alpha 0 isn't drawn
 int32	g_bLT2SkyObjectAlpha = 0;
 
+// Saturate doesn't brighten a sky WorldModel, as in LT2. Doubled, a pale sky clips to white
+int32	g_bLT2SkyNoSaturate = 0;
+
 // FLAG_SPRITEBIAS biases a FLAG_REALLYCLOSE sprite too, as LT2's does, and is sent to clients. Set on both client and server.
 int32	g_bLT2SpriteBias = 0;
 
@@ -825,6 +828,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2WorldModelAdditive", &g_bLT2WorldModelAdditive),
 	EV_LONG("LT2SpriteBias", &g_bLT2SpriteBias),
 	EV_LONG("LT2SkyObjectAlpha", &g_bLT2SkyObjectAlpha),
+	EV_LONG("LT2SkyNoSaturate", &g_bLT2SkyNoSaturate),
 	EV_LONG("LT2WorldModelColor", &g_bLT2WorldModelColor),
 	EV_LONG("LT2ModelEnvMap", &g_bLT2ModelEnvMap),
 	EV_LONG("LT2ModelLights", &g_bLT2ModelLights),

@@ -154,6 +154,7 @@ extern int32 g_bLT2ModelEnvMap;
 extern int32 g_bLT2ModelGlobalRadius;
 extern int32 g_bLT2ModelLights;
 extern int32 g_bLT2SkyObjectAlpha;
+extern int32 g_bLT2SkyNoSaturate;
 extern int32 g_bLT2SpriteBias;
 extern int32 g_bLT2WorldModelAdditive;
 extern int32 g_bLT2WorldModelChromaKey;
