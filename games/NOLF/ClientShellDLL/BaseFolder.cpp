@@ -27,6 +27,7 @@ char		CBaseFolder::m_sArrowNext[128];
 LTIntPt		CBaseFolder::m_ArrowBackPos;
 LTIntPt     CBaseFolder::m_ArrowNextPos;
 HSURFACE	CBaseFolder::m_hHelpSurf = LTNULL;
+HSTRING		CBaseFolder::m_hHelpText = LTNULL;
 
 namespace
 {
@@ -216,6 +217,9 @@ void CBaseFolder::Term()
 	{
         g_pLTClient->DeleteSurface (m_hHelpSurf);
         m_hHelpSurf = LTNULL;
+		if (m_hHelpText)
+			g_pLTClient->FreeString(m_hHelpText);
+		m_hHelpText = LTNULL;
 	}
 
 	m_bInit=FALSE;
@@ -382,7 +386,15 @@ LTBOOL CBaseFolder::Render(HSURFACE hDestSurf)
 	m_nLastDrawn = i-1;
 
 
-	if (m_hHelpSurf && m_dwCurrHelpID)
+	if (m_hHelpSurf && m_dwCurrHelpID && m_hHelpText && GetHelpFont()->DrawsSmooth(hDestSurf))
+	{
+		// Straight to the screen, because the surface holds 640x480 letters. The mask blend below draws them black.
+		LTRect rcHelp(m_HelpRect.left+xo, m_HelpRect.top+yo, m_HelpRect.right+xo, m_HelpRect.bottom+yo);
+		GetHelpFont()->SetSmoothClip(&rcHelp);
+		GetHelpFont()->DrawFormat(m_hHelpText, hDestSurf, rcHelp.left, rcHelp.top, rcHelp.right-rcHelp.left, kBlack);
+		GetHelpFont()->SetSmoothClip(LTNULL);
+	}
+	else if (m_hHelpSurf && m_dwCurrHelpID)
 	{
 		g_pLTClient->SetOptimized2DBlend(LTSURFACEBLEND_MASK);
         g_pLTClient->DrawSurfaceToSurface(hDestSurf, m_hHelpSurf, LTNULL, m_HelpRect.left+xo,m_HelpRect.top+yo);
@@ -2396,6 +2408,9 @@ void CBaseFolder::UpdateHelpText()
 		int nHeight = m_HelpRect.bottom - m_HelpRect.top;
         LTRect rect(0,0,nWidth,nHeight);
         g_pLTClient->FillRect(m_hHelpSurf,&rect,kBlack);
+		if (m_hHelpText)
+			g_pLTClient->FreeString(m_hHelpText);
+		m_hHelpText = LTNULL;
 
 		if (m_dwCurrHelpID)
 		{
@@ -2403,7 +2418,7 @@ void CBaseFolder::UpdateHelpText()
 
             GetHelpFont()->DrawFormat(hHelpTxt,m_hHelpSurf,0,0,(uint32)nWidth,kWhite);
 			g_pLTClient->OptimizeSurface(m_hHelpSurf,kBlack);
-            g_pLTClient->FreeString(hHelpTxt);
+			m_hHelpText = hHelpTxt;
 		}
 	}
 }

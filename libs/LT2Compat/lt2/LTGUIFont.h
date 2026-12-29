@@ -39,6 +39,8 @@ class LithFont;
 #define LGF_MAX_LENGTH  128
 
 
+class CLT2SmoothFont;
+
 class CLTGUIFont
 {
 public:
@@ -100,6 +102,15 @@ public:
     //! LT 2.5's CLTGUIFont for every font Init'd from now on. Off unless a game turns it on.
     static void SetLT2_5LithFont(LTBOOL bOn) { s_bLT2_5LithFont = bOn; }
 
+    //! Bitmap fonts drawn to the screen use smooth glyphs at this scale. 0 blits the sheet as before.
+    static void SetSmoothScale(float fScaleX, float fScaleY, int nOffsetX, int nOffsetY);
+
+    //! True when a draw to this surface uses smooth glyphs, so text needs no surface of its own.
+    LTBOOL  DrawsSmooth(HSURFACE hDest);
+
+    //! Clips smooth glyphs as a surface of that size would. LTNULL ends it.
+    void    SetSmoothClip(const LTRect *pClip) { m_pSmoothClip = pClip; }
+
 protected:
 
     //! Loads this font's glyph metrics from FontData.fnt, whose format lt2_ltguifont.cpp describes.
@@ -152,6 +163,9 @@ protected:
     int        m_nTintNext;
     HSURFACE   TintedSheet(HLTCOLOR color);
     void       FreeTints();
+
+    CLT2SmoothFont *m_pSmooth;
+    const LTRect   *m_pSmoothClip;
 
     // A bitmap font is one surface holding a row of the 94 glyphs '!' to '~', with each glyph's start and advance.
     // m_pOffsets has 95 entries because they are cut points: glyph g spans m_pOffsets[g] to m_pOffsets[g+1].

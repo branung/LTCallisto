@@ -13,6 +13,7 @@
 #include "lt2_client.h"
 #include "LTGUIFont.h"
 #include "lt2_fontmetrics.h"
+#include "lt2_smoothfont.h"
 
 #ifdef _WIN32
 #include <mbstring.h>
@@ -59,6 +60,8 @@ CLTGUIFont::CLTGUIFont()
     memset(m_aTints, 0, sizeof(m_aTints));
     m_nTints = 0;
     m_nTintNext = 0;
+    m_pSmooth = LTNULL;
+    m_pSmoothClip = LTNULL;
 
     memset(m_pLithFonts, 0, sizeof(m_pLithFonts));
     m_bLithFont = LTFALSE;
@@ -120,6 +123,17 @@ HSURFACE CLTGUIFont::TintedSheet(HLTCOLOR color)
 CLTGUIFont::~CLTGUIFont()
 {
     Term();
+}
+
+void CLTGUIFont::SetSmoothScale(float fScaleX, float fScaleY, int nOffsetX, int nOffsetY)
+{
+    CLT2SmoothFont::SetScale(fScaleX, fScaleY, nOffsetX, nOffsetY);
+}
+
+LTBOOL CLTGUIFont::DrawsSmooth(HSURFACE hDest)
+{
+    return CLT2SmoothFont::IsOn() && !m_bLithFont && m_nType == LGFT_BITMAP && !m_bChromaKey &&
+           m_pClientDE && m_hFontSurface && hDest == m_pClientDE->GetScreenSurface();
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -524,6 +538,8 @@ void CLTGUIFont::Term()
 		if (m_hFontSurface && m_pClientDE)
 		{
 			FreeTints();
+			delete m_pSmooth;
+			m_pSmooth = LTNULL;
 			m_pClientDE->DeleteSurface(m_hFontSurface);
 			m_hFontSurface = LTNULL;
 		}
@@ -567,6 +583,15 @@ void CLTGUIFont::Draw(HSTRING hString, HSURFACE hDest, int x, int y,
 			nX = x - GetTextExtents(hString).x / 2;
 		else if (justify == LTF_JUSTIFY_RIGHT)
 			nX = x - GetTextExtents(hString).x;
+
+		if (DrawsSmooth(hDest))
+		{
+			if (!m_pSmooth)
+				m_pSmooth = new CLT2SmoothFont;
+			if (m_pSmooth->Draw(m_pClientDE, m_hFontSurface, m_pOffsets, m_pWidths,
+			                    LT2SpaceAdvance(m_nFontHeight), pStr, nX, y, color, m_pSmoothClip))
+				return;
+		}
 
 		for (int i = 0; pStr[i]; ++i)
 		{
@@ -839,7 +864,8 @@ void CLTGUIFont::DrawFormat(HSTRING hString, HSURFACE hDest, int x, int y,
 {
     if (m_bLithFont) { LT2_5DrawFormat(LT2_5StringData(hString), hDest, x, y, nWidth, color); return; }
 
-    if (color == LTNULL)
+    // A smooth draw takes LTNULL as black
+    if (color == LTNULL && !DrawsSmooth(hDest))
         color = SETRGB(255, 255, 255);
 
 	if (!m_pClientDE)	return;

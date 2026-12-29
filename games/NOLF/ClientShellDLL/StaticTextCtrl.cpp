@@ -204,7 +204,18 @@ void CStaticTextCtrl::Render ( HSURFACE hDestSurf )
 		CreateSurface();
 
 	HLTCOLOR color = GetCurrentColor();
-	if (m_hSurface)
+	if (m_hSurface && m_pFont->DrawsSmooth(hDestSurf))
+	{
+		// Straight to the screen, because the surface holds 640x480 letters. It still sets where the text is cut off.
+		LTRect rcClip(m_pos.x, m_pos.y, m_pos.x+(int)m_dwWidth, m_pos.y+(int)m_dwHeight);
+		m_pFont->SetSmoothClip(&rcClip);
+		if (m_bFixedWidth)
+			m_pFont->DrawFormat(m_hString, hDestSurf, m_pos.x, m_pos.y, m_dwWidth, color);
+		else
+			m_pFont->Draw(m_hString, hDestSurf, m_pos.x, m_pos.y, LTF_JUSTIFY_LEFT, color);
+		m_pFont->SetSmoothClip(LTNULL);
+	}
+	else if (m_hSurface)
 	{
 		if (m_pFont->IsChromaKeyed())
 			g_pLTClient->DrawSurfaceToSurfaceTransparent(hDestSurf, m_hSurface, LTNULL, m_pos.x, m_pos.y, m_hTransColor);

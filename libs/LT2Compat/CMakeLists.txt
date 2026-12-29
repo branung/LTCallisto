@@ -21,6 +21,7 @@ add_library(LIB_LT2CompatClient STATIC
 	lt2_ltguifont.cpp			# CLTGUIFont. LithFontDefs.h defines its create structs inline, with their defaults
 	lt2_lithtrack.cpp			# LT2's LithTrackMgr outside edit mode
 	lt2_lithfont.cpp			# LT 2.5's LithFont family, and its CLTGUIFont
+	lt2_smoothfont.cpp			# a bitmap font at the scale of an upscaled interface
 	lt2_ltguictrl.cpp			# the control library's bodies, under LT2's own headers in lithshared/ltguimgr
 	lt2_ltguifadecolorctrl.cpp
 	lt2_ltguitextitemctrl.cpp

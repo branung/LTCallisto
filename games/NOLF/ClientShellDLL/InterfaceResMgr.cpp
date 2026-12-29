@@ -14,6 +14,10 @@
 // 0 keeps NOLF's centered 640x480 island with the layout's shade color around it.
 static VarTrack g_vtUIUpscale;
 
+// UISmoothFonts 1 blends the menus' bitmap fonts onto the screen as LT2 did, at the screen's resolution.
+// 0 draws them color keyed: hard edges, and white where the menus ask for black.
+static VarTrack g_vtUISmoothFonts;
+
 
 CInterfaceResMgr*   g_pInterfaceResMgr = LTNULL;
 
@@ -117,6 +121,8 @@ LTBOOL CInterfaceResMgr::Init(CLTClient* pClientDE, CGameClientShell* pClientShe
 
 	if (!g_vtUIUpscale.IsInitted())
 		g_vtUIUpscale.Init(g_pLTClient, "UIUpscale", LTNULL, 1.0f);
+	if (!g_vtUISmoothFonts.IsInitted())
+		g_vtUISmoothFonts.Init(g_pLTClient, "UISmoothFonts", LTNULL, 1.0f);
 
 	// set resolution dependant variables
 	ScreenDimsChanged();
@@ -637,6 +643,12 @@ void CInterfaceResMgr::ScreenDimsChanged()
 		g_pLTClient->RunConsoleString("UI2DScaleX 0");
 		g_pLTClient->RunConsoleString("UI2DScaleY 0");
 	}
+
+	// Without the upscale the island is the whole screen at a scale of 1, which suits the unscaled menus
+	if (m_bUpscaled && g_vtUISmoothFonts.GetFloat() > 0.0f)
+		CLTGUIFont::SetSmoothScale(m_fIslandScaleX, m_fIslandScaleY, m_rcIsland.left, m_rcIsland.top);
+	else
+		CLTGUIFont::SetSmoothScale(0.0f, 0.0f, 0, 0);
 }
 
 // Maps a screen mouse position into interface space while the interface is upscaled

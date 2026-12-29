@@ -310,6 +310,7 @@ protected:
     HLTCOLOR        m_hTitleColor;       // Color to use for title
 
     uint32          m_dwCurrHelpID;
+    static HSTRING  m_hHelpText;            // The text on m_hHelpSurf
 	static HSURFACE		m_hHelpSurf;
 
 	CBitmapCtrl			*m_pUpArrow;
