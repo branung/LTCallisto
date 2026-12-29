@@ -15,6 +15,7 @@
 #include "d3d_rendershader_lightmap.h"
 #include "d3d_rendershader_skypan.h"
 #include "modelshadowshader.h"
+#include "lt2modelshadow.h"
 #include "d3d_viewparams.h"
 #include "common_draw.h"
 #include "drawsky.h"
@@ -85,6 +86,7 @@ void CD3D_RenderWorld::Release()
 	// Release the static shaders
 	CRenderShader_DynamicLight::GetSingleton()->Release();
 	CModelShadowShader::GetSingleton()->Release();
+	d3d_ReleaseLT2ShadowBlob();
 
 	m_bBlocksDirty = true;
 }

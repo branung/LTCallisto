@@ -572,6 +572,9 @@ Model::Model(LAlloc *pAlloc, LAlloc *pDefAlloc) :
 	m_fLT2GlobalRadius = -1.0f;
 
 	m_bShadowEnable = false;
+	m_fShadowSizeX = m_fShadowSizeY = 50.0f;
+	m_fShadowLightDist = 200.0f;
+	m_fShadowProjectLength = 200.0f;
 	m_bNormalRef = false;
 	m_iNormalRefNode = 0;
 	m_mNormalRef.Identity();
@@ -966,6 +969,19 @@ void Model::ParseCommandString()
 	parse.Init(m_CommandString);
 	while(parse.Parse())
 	{
+		if(parse.m_nArgs == 2)
+		{
+			float fValue = (float)atof(parse.m_Args[1]);
+			if(stricmp("ShadowSizeX", parse.m_Args[0]) == 0)
+				m_fShadowSizeX = fValue;
+			else if(stricmp("ShadowSizeY", parse.m_Args[0]) == 0)
+				m_fShadowSizeY = fValue;
+			else if(stricmp("ShadowLightDist", parse.m_Args[0]) == 0)
+				m_fShadowLightDist = fValue;
+			else if(stricmp("ShadowProjectLength", parse.m_Args[0]) == 0)
+				m_fShadowProjectLength = fValue;
+		}
+
 		if(parse.m_nArgs == 1)
 		{
 			if(stricmp("ShadowEnable", parse.m_Args[0]) == 0)

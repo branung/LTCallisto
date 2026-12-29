@@ -9,6 +9,7 @@
 #include "rendermodelinfolist.h"
 #include "screenglowmgr.h"
 #include "lt1modelshadow.h"
+#include "lt2modelshadow.h"
 #include "d3d_renderstatemgr.h"
 
 #include <algorithm>
@@ -79,6 +80,7 @@ static void d3d_DrawSolidModelSet(const ViewParams& Params, BaseObjectSet *pSet)
 
 	// LT1 draws each model's shadow right after the model
 	d3d_DrawLT1ModelShadows(Params, pSet);
+	d3d_DrawLT2ModelShadows(Params, pSet);
 }
 
 void d3d_DrawSolidModels(const ViewParams& Params)
@@ -151,6 +153,7 @@ static void d3d_DrawTranslucentModel(const ViewParams& Params, LTObject *pObject
 		ObjectSet<1> set;
 		set.Add(pObject);
 		d3d_DrawLT1ModelShadows(Params, &set);
+		d3d_DrawLT2ModelShadows(Params, &set);
 	}
 
 	//in addition, we need to disable the writing to the Z buffer again. This can be

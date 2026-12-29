@@ -136,6 +136,9 @@ static const LT2Var g_aNOLFLT2Vars[] =
 
     // LT2SkyNoSaturate: Saturate doubles the world but not the sky, whose pale blue would clip to white
     { "LT2SkyNoSaturate",          "1", LT2_CLIENT },
+
+    // LT2BlobShadows: the Shadows setting's "Circular"
+    { "LT2BlobShadows",            "1", LT2_CLIENT },
 };
 
 // The walkers' last three arguments: the set's name, the table and its length

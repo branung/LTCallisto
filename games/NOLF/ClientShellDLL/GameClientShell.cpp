@@ -168,8 +168,6 @@ LTFLOAT             s_fDeathDelay   = 0.0f;
 
 LTVector            g_vPlayerCameraOffset = g_kvPlayerCameraOffset;
 
-int					g_nCinSaveModelShadows = 0;
-
 static uint8		s_nLastCamType = CT_FULLSCREEN;
 
 extern CCheatMgr*	g_pCheatMgr;
@@ -2654,6 +2652,19 @@ LTBOOL CGameClientShell::UpdateAlternativeCamera()
 
 
 
+// The renderer's shadow switch follows the display page's setting, in and out of cinematics
+static void SetModelShadowsFromSetting()
+{
+	if (!g_pLTClient->GetConsoleVar("DrawShadows")) return;
+
+	LTBOOL bShadows = (GetConsoleInt("DrawShadows", 0) > 0);
+	if (bShadows != (GetConsoleInt("MaxModelShadows", 0) > 0))
+	{
+		WriteConsoleInt("MaxModelShadows", bShadows ? 1 : 0);
+	}
+}
+
+
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CGameClientShell::TurnOnAlternativeCamera()
@@ -2681,10 +2692,7 @@ void CGameClientShell::TurnOnAlternativeCamera(uint8 nCamType)
 
     m_bUsingExternalCamera = LTTRUE;
 
-	// Turn off model shadows in cinematics...
-
-	g_nCinSaveModelShadows = GetConsoleInt("MaxModelShadows", 0);
-	WriteConsoleInt("MaxModelShadows", 0);
+	SetModelShadowsFromSetting();
 }
 
 
@@ -2715,9 +2723,7 @@ void CGameClientShell::TurnOffAlternativeCamera(uint8 nCamType)
 
 	m_InterfaceMgr.SetLetterBox(LTFALSE);
 
-	// Set shadows back to whatever they were set to before...
-
-	WriteConsoleInt("MaxModelShadows", g_nCinSaveModelShadows);
+	SetModelShadowsFromSetting();
 }
 
 

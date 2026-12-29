@@ -1085,6 +1085,10 @@ public:
 										// overridden in the command string.
 	// Shadow stuff.
 	bool			m_bShadowEnable;
+	// LT2's circular shadow: half-sizes at the far end, the light's height and the shadow's length
+	float			m_fShadowSizeX, m_fShadowSizeY;
+	float			m_fShadowLightDist;
+	float			m_fShadowProjectLength;
 
 	// Set when the model's 'NormalRef <node> <anim>' resolves both names
 	bool			m_bNormalRef;
