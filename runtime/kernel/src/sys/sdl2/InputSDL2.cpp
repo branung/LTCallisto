@@ -1520,6 +1520,32 @@ DeviceObject* input_sdl2_GetDeviceObjects ( uint32 nDeviceFlags )
 		}
 	}
 
+	// The keyboard's keys, by the names GetDeviceBindings gives their triggers. NOLF and NOLF2 look a binding's key up here,
+	// and show it as unassigned when it is missing. The negative codes in g_Keys are the mouse's
+	if (nDeviceFlags & DEVICETYPE_KEYBOARD)
+	{
+		for (size_t i = 0; i < NUM_KEYS; ++i)
+		{
+			if (g_Keys[i].key < 0)
+				continue;
+			DeviceObject *pObj = new DeviceObject;
+			if (!pObj)
+				break;
+			memset(pObj, 0, sizeof(DeviceObject));
+			pObj->m_DeviceType = DEVICETYPE_KEYBOARD;
+			LTStrCpy(pObj->m_DeviceName, "##keyboard", sizeof(pObj->m_DeviceName));
+			pObj->m_ObjectType = CONTROLTYPE_KEY;
+			LTStrCpy(pObj->m_ObjectName, g_Keys[i].m_pName, sizeof(pObj->m_ObjectName));
+			pObj->m_nObjectId = (uint32)i;
+			pObj->m_pNext = LTNULL;
+			if (pTail)
+				pTail->m_pNext = pObj;
+			else
+				pHead = pObj;
+			pTail = pObj;
+		}
+	}
+
 	if ((nDeviceFlags & DEVICETYPE_MOUSE) == 0)
 		return pHead;
 

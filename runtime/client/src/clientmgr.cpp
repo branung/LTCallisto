@@ -1034,6 +1034,21 @@ void client_DemoScreenShot()
 	client_TakeScreenShot();
 }
 
+// A key pressed and let go between two frames stays down for one frame, or the game never sees it.
+// macOS sends Caps Lock's press and release together
+static bool s_aKeyNew[SDL_NUM_SCANCODES];		// Pressed since the last frame
+static bool s_aKeyLateUp[SDL_NUM_SCANCODES];	// And let go since then too
+
+static void client_ReleaseLateKeys()
+{
+	for (int i = 0; i < SDL_NUM_SCANCODES; ++i)
+	{
+		if (s_aKeyLateUp[i])
+			g_ClientGlob.m_SDLInputs[i] = 0;
+		s_aKeyNew[i] = s_aKeyLateUp[i] = false;
+	}
+}
+
 void client_input(SDL_Event e)
 {
 	uint32 vkey;
@@ -1058,6 +1073,9 @@ void client_input(SDL_Event e)
 		scancode = SDL_GetScancodeFromKey(e.key.keysym.sym);
 		g_ClientGlob.m_SDLDowns[scancode] = 1;
 		g_ClientGlob.m_SDLInputs[scancode] = 1;
+		if (e.key.repeat == 0)
+			s_aKeyNew[scancode] = true;
+		s_aKeyLateUp[scancode] = false;
 
 		if (g_ClientGlob.m_nKeyDowns < MAX_KEYBUFFER)
 		{
@@ -1070,7 +1088,10 @@ void client_input(SDL_Event e)
 	{
 		scancode = SDL_GetScancodeFromKey(e.key.keysym.sym);
 		g_ClientGlob.m_SDLUps[scancode] = 1;
-		g_ClientGlob.m_SDLInputs[scancode] = 0;
+		if (s_aKeyNew[scancode])
+			s_aKeyLateUp[scancode] = true;
+		else
+			g_ClientGlob.m_SDLInputs[scancode] = 0;
 
 		if (g_ClientGlob.m_nKeyUps < MAX_KEYBUFFER)
 		{
@@ -1142,6 +1163,7 @@ LTRESULT CClientMgr::Update()
 	g_ClientGlob.m_mouserel[0] = 0;
 	g_ClientGlob.m_mouserel[1] = 0;
 	g_ClientGlob.m_mousewheel = 0;
+	client_ReleaseLateKeys();
 	while( SDL_PollEvent( &e ) != 0 )
 	{
 		if( e.type == SDL_QUIT )

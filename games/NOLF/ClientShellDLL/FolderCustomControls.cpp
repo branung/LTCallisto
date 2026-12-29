@@ -851,7 +851,8 @@ void CFolderCustomControls::OnFocus(LTBOOL bFocus)
 
 uint32 CFolderCustomControls::GetControlType(uint32 deviceType, char *controlName)
 {
-    DeviceObject* pObj = g_pLTClient->GetDeviceObjects(deviceType);
+    DeviceObject* pObjects = g_pLTClient->GetDeviceObjects(deviceType);
+	DeviceObject* pObj = pObjects;
     uint32 type = CONTROLTYPE_UNKNOWN;
 	bool bFound = false;
 	while (pObj != NULL && !bFound)
@@ -864,6 +865,8 @@ uint32 CFolderCustomControls::GetControlType(uint32 deviceType, char *controlNam
 		}
 		pObj = pObj->m_pNext;
 	}
+	if (pObjects)
+		g_pLTClient->FreeDeviceObjects(pObjects);
 	return type;
 }
 
