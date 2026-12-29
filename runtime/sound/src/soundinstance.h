@@ -7,6 +7,8 @@ class CSoundBuffer;
 #include "soundmgr.h"
 #endif
 
+#include "soundfilter.h"
+
 enum SoundType
 {
 	SOUNDTYPE_LOCAL = 0,
@@ -198,12 +200,22 @@ public:
 	void			SetCollisions( uint16 nCollisions )
 	{ m_nNumCollisions = nCollisions; }
 
+	// This sound's own filter, which AcquireSample applies
+	CSoundFilter &	GetFilter( )
+	{ return m_Filter; }
+
 protected:
 
 	virtual LTRESULT StartRendering( )
 	;
 
 	LTRESULT		PreUpdatePositionalSound( LTVector const& vListenerPos );
+
+	// Where a looping sound's loop starts and ends, in bytes of its data. False when it has no points, so all of it loops
+	bool			GetLoopBlock( S32 &nStart, S32 &nEnd );
+
+	// Fill m_aFiltered and rWaveFormat. False when the sound has to play as it is
+	bool			FilterSound( uint32 nPlayBackRate, WAVEFORMATEX &rWaveFormat );
 
 protected:
 
@@ -257,6 +269,10 @@ protected:
 	// for filter support
 	LTSOUNDFILTERDATA m_FilterData;
 #endif
+
+	// The filter, and the sound as it leaves it. The driver can read that for as long as the sound plays
+	CSoundFilter			m_Filter;
+	std::vector<int16_t>	m_aFiltered;
 
 	// for sound type support
 	uint8			m_nSoundClass;

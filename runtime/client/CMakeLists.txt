@@ -164,6 +164,7 @@ set(exec_src
 	../server/src/smoveabstract.cpp
 	../sound/src/soundbuffer.cpp
 	../sound/src/sounddata.cpp
+	../sound/src/soundfilter.cpp
 	../sound/src/soundinstance.cpp
 	../server/src/soundtrack.cpp
 	src/sprite.cpp

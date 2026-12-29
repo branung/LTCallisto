@@ -527,6 +527,35 @@ Used for: Audio.
 
 #endif
 
+/*!
+\param  hSound      Handle to the sound, as OnPlaySound gives it.
+\param  pFilter     Name of the filter. \b NULL removes it.
+
+\return \b LT_INVALIDPARAMS when \b hSound isn't a playing sound, \b LT_NOTFOUND
+when an unknown filter is requested; otherwise, returns \b LT_OK.
+
+Set the filter of one sound, before it has started. A sound with a filter plays
+on an ordinary channel, panned, and without the room's reverb. A streamed sound
+isn't filtered.
+
+Used for: Audio.
+*/
+    virtual LTRESULT SetFilterOfSound(HLTSOUND hSound, const char *pFilter) { return LT_ERROR; }
+
+/*!
+\param  hSound      Handle to the sound.
+\param  pParam      Name of the parameter.
+\param  fValue      Value of the parameter.
+
+\return \b LT_INVALIDPARAMS when \b hSound isn't a playing sound, \b LT_NOTFOUND
+when its filter doesn't have the parameter; otherwise, returns \b LT_OK.
+
+Set a parameter of the filter of one sound.
+
+Used for: Audio.
+*/
+    virtual LTRESULT SetFilterParamOfSound(HLTSOUND hSound, const char *pParam, float fValue) { return LT_ERROR; }
+
 	};
 
 

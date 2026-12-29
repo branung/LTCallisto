@@ -32,6 +32,8 @@ CSliderCtrl::CSliderCtrl()
 	m_nMaxSlider = 100;
 	m_nSliderPos = 50;
 	m_nSliderIncrement = 10;
+	m_pStops = LTNULL;
+	m_nStops = 0;
 	m_bOverLeft = LTFALSE;
 	m_bOverRight = LTFALSE;
 	m_dwHeight	= 0;
@@ -171,14 +173,43 @@ void CSliderCtrl::SetSliderPos(int nPos)
 }
 
 
+int CSliderCtrl::GetNextPos(LTBOOL bRight) const
+{
+	int nPos = m_nSliderPos + (bRight ? m_nSliderIncrement : -m_nSliderIncrement);
+	if (m_pStops)
+	{
+		nPos = m_nSliderPos;
+		if (bRight)
+		{
+			for (int i = m_nStops - 1; i >= 0 && m_pStops[i] > m_nSliderPos; i--)
+				nPos = m_pStops[i];
+		}
+		else
+		{
+			for (int i = 0; i < m_nStops && m_pStops[i] < m_nSliderPos; i++)
+				nPos = m_pStops[i];
+		}
+	}
+	return LTCLAMP(nPos, m_nMinSlider, m_nMaxSlider);
+}
+
+// How much of the bar is full. Stops are evenly spaced
+float CSliderCtrl::GetPosFraction() const
+{
+	if (m_pStops && m_nStops > 1)
+	{
+		int i = 0;
+		while (i < m_nStops - 1 && m_pStops[i] < m_nSliderPos)
+			i++;
+		return (float)i / (float)(m_nStops - 1);
+	}
+	return (float)(m_nSliderPos - m_nMinSlider) / (float)(m_nMaxSlider - m_nMinSlider);
+}
+
 // Handle the left command
 LTBOOL CSliderCtrl::OnLeft()
 {
-	int nPos = m_nSliderPos-m_nSliderIncrement;
-	if ( nPos < m_nMinSlider )
-	{
-		nPos=m_nMinSlider;
-	}
+	int nPos = GetNextPos(LTFALSE);
 	if (nPos != m_nSliderPos)
 	{
 		SetSliderPos(nPos);
@@ -192,11 +223,7 @@ LTBOOL CSliderCtrl::OnLeft()
 // Handle the right command
 LTBOOL CSliderCtrl::OnRight()
 {
-	int nPos = m_nSliderPos+m_nSliderIncrement;
-	if ( nPos > m_nMaxSlider )
-	{
-		nPos = m_nMaxSlider;
-	}
+	int nPos = GetNextPos(LTTRUE);
 	if (nPos != m_nSliderPos)
 	{
 		SetSliderPos(nPos);
@@ -262,7 +289,7 @@ void CSliderCtrl::Render ( HSURFACE hDestSurf )
 	// Calculate the position for the tab
 	float fPercentage = 1.0f;
 	if (m_bEnabled || m_bShowDisabledPos)
-		fPercentage=(float)(m_nSliderPos-m_nMinSlider)/(float)(m_nMaxSlider-m_nMinSlider);
+		fPercentage=GetPosFraction();
 	int pos = (int)(fPercentage * (float)m_nBarWidth);
 
 	LTRect rcTemp = m_rcBar;

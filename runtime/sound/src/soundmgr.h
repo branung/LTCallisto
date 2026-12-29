@@ -218,6 +218,9 @@ public:
 
 	CSoundInstance *FindSoundInstance( HLTSOUND hSound, bool bClientSound );
 
+	// By the handle OnPlaySound gets, which is the instance for the server's sounds too
+	CSoundInstance *FindPlayedInstance( HLTSOUND hSound );
+
 	LTRESULT	RemoveInstance( CSoundInstance &soundInstance );
 
 	LTRESULT	StopAllSounds( );
@@ -398,6 +401,9 @@ public:
 	virtual LTRESULT	SetSoundFilterParam( const char *pParam, float fValue );
 	virtual LTRESULT	EnableSoundFilter( bool bEnable );
 #endif
+
+	virtual LTRESULT	SetFilterOfSound( HLTSOUND hSound, const char *pFilter );
+	virtual LTRESULT	SetFilterParamOfSound( HLTSOUND hSound, const char *pParam, float fValue );
 
 public:
 

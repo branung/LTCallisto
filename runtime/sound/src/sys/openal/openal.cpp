@@ -357,6 +357,7 @@ namespace
 		ALuint	m_uiEffect;
 		ALuint	m_uiSlot;
 		int32	m_nEnvironment;
+		bool	m_bRoomType;	// The environment came as "Room type"
 		float	m_fVolume;
 		float	m_fDecayTime;
 		EFXEAXREVERBPROPERTIES	m_Listener;	// EAX 2.0's listener, as last set
@@ -541,8 +542,11 @@ static void Reverb_Apply()
 		return;
 
 	const int32 nEnvironment = (g_Reverb.m_nEnvironment >= 0 && g_Reverb.m_nEnvironment < 26) ? g_Reverb.m_nEnvironment : 0;
-	const float fDecay = Reverb_Clamp(g_Reverb.m_fDecayTime, AL_EAXREVERB_MIN_DECAY_TIME, AL_EAXREVERB_MAX_DECAY_TIME);
-	const float fGain = Reverb_Clamp(g_Reverb.m_fVolume, 0.0f, 1.0f) / g_aEaxDefaultVolumes[nEnvironment];
+	// A room type plays at its preset's strength and decay, and the volume multiplies the strength
+	const float fDecay = g_Reverb.m_bRoomType ? g_aEaxEnvironments[nEnvironment].flDecayTime :
+		Reverb_Clamp(g_Reverb.m_fDecayTime, AL_EAXREVERB_MIN_DECAY_TIME, AL_EAXREVERB_MAX_DECAY_TIME);
+	const float fGain = g_Reverb.m_bRoomType ? Reverb_Clamp(g_Reverb.m_fVolume, 0.0f, 2.0f) :
+		Reverb_Clamp(g_Reverb.m_fVolume, 0.0f, 1.0f) / g_aEaxDefaultVolumes[nEnvironment];
 
 	// A slot's gain stops at 1, so the rest goes to the effect's own
 	EFXEAXREVERBPROPERTIES reverb = g_aEaxEnvironments[nEnvironment];
@@ -2219,7 +2223,16 @@ void COpenALSoundSys::Set3DProviderPreference( LHPROVIDER hLib, char* sName, voi
 		return;
 
 	if (strcmp(sName, "EAX environment selection") == 0)
+	{
 		g_Reverb.m_nEnvironment = *(int32*)pVal;
+		g_Reverb.m_bRoomType = false;
+	}
+	// LT2ReverbRoomType's, for Miles' room type call
+	else if (strcmp(sName, "Room type") == 0)
+	{
+		g_Reverb.m_nEnvironment = *(int32*)pVal;
+		g_Reverb.m_bRoomType = true;
+	}
 	else if (strcmp(sName, "EAX effect volume") == 0)
 		g_Reverb.m_fVolume = *(float*)pVal;
 	else if (strcmp(sName, "EAX decay time") == 0)

@@ -6956,12 +6956,16 @@ BEGIN
     IDS_HELP_HARDWARE_CURSOR "Toggles use of the hardware cursor."
     IDS_CONFIRM_CURSOR      "Enabling the hardware cursor provides smoother cursor movement, however some video cards do not support use of a hardware cursor. Do you wish to enable the hardware cursor?"
     IDS_WPN_ICON_SZ         "Icon size"
-    IDS_UI_SCALE            "UI Scale"
+    IDS_UI_SCALE            "UI scale"
     IDS_HELP_UI_SCALE       "Auto sizes the HUD and loading screen for your resolution. Manual uses the size below."
     IDS_UI_SCALE_AUTO       "Auto"
     IDS_UI_SCALE_MANUAL     "Manual"
-    IDS_UI_SCALING_SIZE     "UI Scaling Size"
+    IDS_UI_SCALING_SIZE     "UI scaling size"
     IDS_HELP_UI_SCALING_SIZE "Set the size of the HUD and loading screen, in percent."
+    IDS_SOUND_3D            "3D sound"
+    IDS_HELP_SOUND_3D       "Place sounds around you, with the reverb of the room you are in."
+    IDS_SOUND_REVERB        "Reverb strength"
+    IDS_HELP_SOUND_REVERB   "Set the strength of the reverb. Needs 3D sound."
 END
 
 STRINGTABLE DISCARDABLE 

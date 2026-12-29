@@ -375,6 +375,9 @@ int32	g_bLT2TerrainNotSent = 0;
 // A tracked sound is done when its timer is, at its duration plus half of it or 0.5 s, whichever is less. Jupiter adds more
 // to a long sound and also waits for every client to finish it. Server only
 int32	g_bLT2SoundTimer = 0;
+// Needs LT1Reverb. A room plays at its own strength and decay, as in LT 2.2, which sent the sound card only its type.
+// The game's volume multiplies that strength, from 0 to 2. Client only
+int32	g_bLT2ReverbRoomType = 0;
 // Under EngineEra 3, a box or cylinder moves through the world by LT 2.2's own stair pass and sweep in place of Jupiter's
 // and the walk vars in it. Set on both client and server.
 int32	g_bLT2CollideWithWorld = 0;
@@ -826,6 +829,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2CompPos16", &g_bLT2CompPos16),
 	EV_LONG("LT2TerrainNotSent", &g_bLT2TerrainNotSent),
 	EV_LONG("LT2SoundTimer", &g_bLT2SoundTimer),
+	EV_LONG("LT2ReverbRoomType", &g_bLT2ReverbRoomType),
 	EV_LONG("LT2CollideWithWorld", &g_bLT2CollideWithWorld),
 	EV_LONG("LT2FilePlanes", &g_bLT2FilePlanes),
 	EV_LONG("LT2CurAnim", &g_bLT2CurAnim),

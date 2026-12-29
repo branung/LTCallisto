@@ -132,6 +132,7 @@ extern int32 g_bLT2AnimInfoTwice;
 extern int32 g_bLT2CompPos16;
 extern int32 g_bLT2TerrainNotSent;
 extern int32 g_bLT2SoundTimer;
+extern int32 g_bLT2ReverbRoomType;
 extern int32 g_bLT2CollideWithWorld;
 extern int32 g_bLT2FilePlanes;
 

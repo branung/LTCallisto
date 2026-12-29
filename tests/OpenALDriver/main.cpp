@@ -472,6 +472,28 @@ static void LT1Reverb(ILTSoundSys* pSys, LHDIGDRIVER hDig, LH3DPOBJECT hListener
 	Check(Near(fTenth - fHalf, -13.98, 0.2), "a fifth of the default is %.2f dB lower", fHalf - fTenth);
 	Check(Near(fFull - fHalf, 6.02, 0.2), "twice the default is %.2f dB higher", fFull - fHalf);
 	tail(0.0f);
+
+	printf("-- LT2's reverb: the room's own strength, and NOLF's six\n");
+	char szRoomType[] = "Room type";
+	auto roomTail = [&](int32 nRoom, float fVolume) {
+		pSys->Set3DProviderPreference(1, szVolume, &fVolume);
+		pSys->Set3DProviderPreference(1, szRoomType, &nRoom);
+		return Burst(pSys, hDig, true).fEarly;
+	};
+	const double fRoom = roomTail(7, 1.0f);
+	fDecay = g_aEaxEnvironments[7].flDecayTime;
+	const double fDesigned = tail(g_aEaxDefaultVolumes[7]);
+	Check(Near(fRoom, fDesigned, 0.1), "1 is the concert hall as designed (%.2f dB, against %.2f)", fRoom, fDesigned);
+	const struct { float fLevel; double fDb; } aLevels[] = { { 0.3f, -10.46 }, { 0.6f, -4.44 }, { 1.25f, 1.94 }, { 1.5f, 3.52 } };
+	for (const auto& level : aLevels)
+	{
+		const double fDb = roomTail(7, level.fLevel) - fRoom;
+		Check(Near(fDb, level.fDb, 0.2), "%.2f is %+.2f dB", level.fLevel, fDb);
+	}
+	const double fSilent = roomTail(7, 0.0f);
+	Check(fSilent < -90.0, "0 is silent (%.1f dB)", fSilent);
+	int32 nRoomEnvironment = 0;
+	pSys->Set3DProviderPreference(1, szRoom, &nRoomEnvironment);
 	g_bLT1Reverb = 0;
 }
 

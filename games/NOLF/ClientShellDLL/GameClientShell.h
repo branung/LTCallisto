@@ -158,6 +158,13 @@ class CGameClientShell : public IClientShellStub
 		CMusic*		GetMusic()		{ return &m_Music; }
 		void		InitSound();
 
+		// 3D sound, and the room reverb that needs it
+		LTBOOL		Is3DSoundOn();
+		void		Set3DSound(LTBOOL bOn);
+		LTBOOL		HasReverb()		{ return m_bUseReverb; }
+		LTFLOAT		GetReverbLevel();
+		void		SetReverbLevel(LTFLOAT fLevel);
+
 		void		ToggleDebugCheat(CheatCode eCheat);
         void        ShowPlayerPos(LTBOOL bShow=LTTRUE)	{ m_bShowPlayerPos = bShow; }
         void        ShowCamPosRot(LTBOOL bShow=LTTRUE)  { m_bShowCamPosRot = bShow; }

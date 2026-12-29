@@ -193,6 +193,9 @@ void CSoundInstance::Term( )
 	// Make sure we're stopped
 	Stop( );
 
+	m_Filter.Clear( );
+	m_aFiltered = std::vector<int16_t>( );
+
 	DisconnectFromServer( );
 
 	// Kill any open stream.
@@ -538,10 +541,61 @@ LTRESULT CSoundInstance::SetPan(uint16 nPan)
 	return LT_OK;
 }
 
+bool CSoundInstance::GetLoopBlock( S32 &nStart, S32 &nEnd )
+{
+	nStart = 0;
+	nEnd = -1;
+	if( !m_pSoundBuffer->GetWaveHeader( LTFALSE ).m_CuePoint.m_bValid )
+		return false;
+
+	const S32 nLen = ( S32 )m_pSoundBuffer->GetSoundDataLen( );
+	float fModPoint = ( float )m_pSoundBuffer->GetLoopPoint( 0 ) / m_fPitchShift;
+	nStart = ( S32 )(( fModPoint / ( float )m_dwDuration ) * ( float )nLen );
+	nStart = LTCLAMP( nStart, ( S32 )0, nLen );
+	fModPoint = ( float )m_pSoundBuffer->GetLoopPoint( 1 ) / m_fPitchShift;
+	nEnd = ( S32 )(( fModPoint / ( float )m_dwDuration ) * ( float )nLen );
+	nEnd = LTCLAMP( nEnd, nStart, nLen );
+	return true;
+}
+
+bool CSoundInstance::FilterSound( uint32 nPlayBackRate, WAVEFORMATEX &rWaveFormat )
+{
+	const WAVEFORMATEX *pFormat = m_pSoundBuffer->GetWaveFormat( );
+	if( !m_Filter.IsSet( ) || !m_pSoundBuffer->GetSoundData( ) || pFormat->nChannels == 0 || pFormat->wBitsPerSample < 8 )
+		return false;
+
+	const uint32 nFrameSize = pFormat->nChannels * pFormat->wBitsPerSample / 8;
+	const uint32 nFrames = m_pSoundBuffer->GetSoundDataLen( ) / nFrameSize;
+	uint32 nLoopStart = 0, nLoopEnd = 0;
+	if( m_dwPlaySoundFlags & PLAYSOUND_LOOP )
+	{
+		S32 nStart, nEnd;
+		nLoopEnd = nFrames;
+		if( GetLoopBlock( nStart, nEnd ))
+		{
+			nLoopStart = nStart / nFrameSize;
+			nLoopEnd = nEnd / nFrameSize;
+		}
+	}
+
+	// A 3D sound stays mono, because a driver can only pan those
+	const int nChannels = m_Filter.Apply( m_pSoundBuffer->GetSoundData( ), nFrames, pFormat->nChannels, pFormat->wBitsPerSample,
+		nPlayBackRate, nLoopStart, nLoopEnd, m_eType != SOUNDTYPE_3D, m_aFiltered );
+	if( nChannels == 0 )
+		return false;
+
+	rWaveFormat = *pFormat;
+	rWaveFormat.wFormatTag = WAVE_FORMAT_PCM;
+	rWaveFormat.nChannels = ( uint16 )nChannels;
+	rWaveFormat.wBitsPerSample = 16;
+	rWaveFormat.nBlockAlign = ( uint16 )( nChannels * 2 );
+	rWaveFormat.nAvgBytesPerSec = rWaveFormat.nSamplesPerSec * rWaveFormat.nBlockAlign;
+	return true;
+}
+
 LTRESULT CSoundInstance::AcquireSample( )
 {
 	S32 nPos1, nPos2;
-	float fModPoint;
 	S32 nPlayBackRate;
 
 	ASSERT( m_pSoundBuffer );
@@ -552,6 +606,13 @@ LTRESULT CSoundInstance::AcquireSample( )
 		m_hSample = GetClientILTSoundMgrImpl()->GetFreeSWSample( );
 		if( !m_hSample )
 			return LT_ERROR;
+	}
+
+	// A filter works on the sound itself, so it has to be decompressed first
+	if( m_Filter.IsSet( ) && m_pSoundBuffer->IsCompressed( ) && !m_pSoundBuffer->GetDecompressedSoundBuffer( ))
+	{
+		if( m_pSoundBuffer->DecompressData( ) != LT_OK )
+			m_Filter.Clear( );
 	}
 
 	nPlayBackRate = m_pSoundBuffer->GetPlaybackRate( );
@@ -567,9 +628,20 @@ LTRESULT CSoundInstance::AcquireSample( )
 #endif
 		pFilterData = NULL;
 
+	WAVEFORMATEX filteredFormat;
+	const bool bFiltered = m_Filter.IsSet( ) && nPlayBackRate > 0 && FilterSound( nPlayBackRate, filteredFormat );
+	if( bFiltered )
+	{
+		if( !GetSoundSys()->InitSampleFromAddress( m_hSample, &m_aFiltered[0], ( uint32 )( m_aFiltered.size( ) * sizeof( int16_t )), &filteredFormat, nPlayBackRate, pFilterData ))
+		{
+			GetClientILTSoundMgrImpl()->ReleaseSWSample( m_hSample );
+			m_hSample = LTNULL;
+			return LT_ERROR;
+		}
+	}
 	// If the sample is not compressed or if it has been decompressed, we can use the faster
 	// call.
-	if( !m_pSoundBuffer->IsCompressed( ) || m_pSoundBuffer->GetDecompressedSoundBuffer( ))
+	else if( !m_pSoundBuffer->IsCompressed( ) || m_pSoundBuffer->GetDecompressedSoundBuffer( ))
 	{
 		if( !GetSoundSys()->InitSampleFromAddress( m_hSample, m_pSoundBuffer->GetSoundData( ), m_pSoundBuffer->GetSoundDataLen( ), m_pSoundBuffer->GetWaveFormat(), nPlayBackRate, pFilterData ))
 		{
@@ -593,24 +665,13 @@ LTRESULT CSoundInstance::AcquireSample( )
 	{
 		bool bEnableLoopBlock = false;
 
-		// Check if there's a valid cue point region.
-		if( m_pSoundBuffer->GetWaveHeader( LTFALSE ).m_CuePoint.m_bValid )
+		// Without points, loop the whole thing.
+		bEnableLoopBlock = GetLoopBlock( nPos1, nPos2 );
+		if( bEnableLoopBlock && bFiltered )
 		{
-			fModPoint = ( float )m_pSoundBuffer->GetLoopPoint( 0 ) / m_fPitchShift;
-			nPos1 = ( S32 )(( fModPoint / ( float )m_dwDuration ) *
-				( float )m_pSoundBuffer->GetSoundDataLen( ));
-			nPos1 = LTCLAMP( nPos1, ( S32 )0, ( S32 )m_pSoundBuffer->GetSoundDataLen( ));
-			fModPoint = ( float )m_pSoundBuffer->GetLoopPoint( 1 ) / m_fPitchShift;
-			nPos2 = ( S32 )(( fModPoint / ( float )m_dwDuration ) *
-				( float )m_pSoundBuffer->GetSoundDataLen( ));
-			nPos2 = LTCLAMP( nPos2, nPos1, ( S32 )m_pSoundBuffer->GetSoundDataLen( ));
-			bEnableLoopBlock = true;
-		}
-		// No cue points, so loop the whole thing.
-		else
-		{
-			nPos1 = 0;
-			nPos2 = -1;
+			const S32 nFrameSize = m_pSoundBuffer->GetWaveFormat( )->nChannels * m_pSoundBuffer->GetWaveFormat( )->wBitsPerSample / 8;
+			nPos1 = nPos1 / nFrameSize * filteredFormat.nBlockAlign;
+			nPos2 = nPos2 / nFrameSize * filteredFormat.nBlockAlign;
 		}
 		GetSoundSys()->SetSampleLoopBlock( m_hSample, nPos1, nPos2, bEnableLoopBlock );
 		GetSoundSys()->SetSampleLoop( m_hSample, true );

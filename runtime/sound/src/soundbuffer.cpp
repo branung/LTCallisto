@@ -455,6 +455,17 @@ LTRESULT CSoundBuffer::DecompressData()
 		RETURN_ERROR_PARAM(1, CSoundBuffer::DecompressData, LT_ERROR, "Cannot decompress streamed file.");
 	}
 
+    // Loading sets these only for a sound that is always decompressed, but a filter can need any sound
+    m_SoundInfo.format = m_WaveHeader.m_WaveFormat.wFormatTag;
+    m_SoundInfo.data_len = m_WaveHeader.m_dwDataSize;
+    m_SoundInfo.rate = m_WaveHeader.m_WaveFormat.nSamplesPerSec;
+    m_SoundInfo.bits = m_WaveHeader.m_WaveFormat.wBitsPerSample;
+    m_SoundInfo.channels = m_WaveHeader.m_WaveFormat.nChannels;
+    m_SoundInfo.samples = m_WaveHeader.m_dwSamples;
+    m_SoundInfo.block_size = m_WaveHeader.m_WaveFormat.nBlockAlign;
+    m_SoundInfo.data_ptr = m_pSoundData;
+    m_SoundInfo.initial_ptr = m_pSoundData;
+
     // Create a new sound buffer
     m_pDecompressedSoundBuffer = GetClientILTSoundMgrImpl()->GetSoundBufferBank().Allocate();
     if (!m_pDecompressedSoundBuffer)

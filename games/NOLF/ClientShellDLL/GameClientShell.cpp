@@ -45,6 +45,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <chrono>
 #include "NOLFLT2Vars.h"
 #include "picturemouse.h"
 #ifndef _WIN32
@@ -648,6 +649,88 @@ CGameClientShell::~CGameClientShell()
 }
 
 
+// The menu's 3D sound row restarts the sound once it has been left alone this long, because each restart is heard
+static const std::chrono::milliseconds k3DSoundWait(350);
+static std::chrono::steady_clock::time_point s_3DSoundAt;
+static bool s_b3DSoundPending = false;
+static bool s_b3DSoundInForce = false;		// What the last InitSound was asked for
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CGameClientShell::Is3DSoundOn
+//
+//	PURPOSE:	Whether InitSound looks for a 3D provider. It does when neither variable is set.
+//				Set3DSound writes "none" over a provider's name to turn it off.
+//
+// ----------------------------------------------------------------------- //
+
+LTBOOL CGameClientShell::Is3DSoundOn()
+{
+	HCONSOLEVAR hVar = g_pLTClient->GetConsoleVar("3DSoundProvider");
+	const bool bUnset = !hVar;
+	if (hVar)
+	{
+		const uint32 dwProviderID = (uint32)g_pLTClient->GetVarValueFloat(hVar);
+		if (dwProviderID != SOUND3DPROVIDERID_NONE && dwProviderID != SOUND3DPROVIDERID_UNKNOWN)
+			return LTTRUE;
+	}
+
+	hVar = g_pLTClient->GetConsoleVar("3DSoundProviderName");
+	if (!hVar)
+		return bUnset ? LTTRUE : LTFALSE;
+	const char* pName = g_pLTClient->GetVarValueString(hVar);
+	return (pName && pName[0] && _stricmp(pName, "none") != 0) ? LTTRUE : LTFALSE;
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CGameClientShell::Set3DSound
+//
+//	PURPOSE:	Saves the sound menu's 3D sound choice, and has Update restart the sound with it
+//
+// ----------------------------------------------------------------------- //
+
+void CGameClientShell::Set3DSound(LTBOOL bOn)
+{
+	if ((bOn != LTFALSE) == (Is3DSoundOn() != LTFALSE))
+		return;
+
+	WriteConsoleInt("3DSoundProvider", bOn ? SOUND3DPROVIDERID_DS3D_HARDWARE : SOUND3DPROVIDERID_NONE);
+	if (!bOn && g_pLTClient->GetConsoleVar("3DSoundProviderName"))
+		WriteConsoleString("3DSoundProviderName", "none");
+
+	s_b3DSoundPending = true;
+	s_3DSoundAt = std::chrono::steady_clock::now();
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CGameClientShell::GetReverbLevel / SetReverbLevel
+//
+//	PURPOSE:	The strength of the room reverb, 1 being the room's own
+//
+// ----------------------------------------------------------------------- //
+
+LTFLOAT CGameClientShell::GetReverbLevel()
+{
+	// The menu's middle strength. The attribute file's own default is 1, which is too strong at this engine's scale
+	return GetConsoleFloat("ReverbLevel", 0.3f);
+}
+
+void CGameClientShell::SetReverbLevel(LTFLOAT fLevel)
+{
+	WriteConsoleFloat("ReverbLevel", fLevel);
+
+	// The room stays as it is, so only the strength is sent
+	if (m_bUseReverb)
+	{
+		ReverbProperties reverbProperties;
+		reverbProperties.m_dwParams = REVERBPARAM_VOLUME;
+		reverbProperties.m_fVolume = fLevel;
+		g_pLTClient->SetReverbProperties(&reverbProperties);
+	}
+}
+
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CGameClientShell::InitSound
@@ -674,6 +757,7 @@ void CGameClientShell::InitSound()
     uint32 dwAdvancedOptions = m_InterfaceMgr.GetAdvancedOptions();
 	if (!(dwAdvancedOptions & AO_SOUND)) return;
 
+	s_b3DSoundInForce = (Is3DSoundOn() != LTFALSE);
     soundInfo.Init();
 
 	// Reload the sounds if there are any...
@@ -692,6 +776,10 @@ void CGameClientShell::InitSound()
 		dwProviderID = SOUND3DPROVIDERID_NONE;
 	}
 
+	// With neither variable set, 3D sound is on
+	if (!hVar && !g_pLTClient->GetConsoleVar("3DSoundProviderName"))
+		dwProviderID = SOUND3DPROVIDERID_DS3D_HARDWARE;
+
 	// Can also be set by provider name, in which case the id will be set to
 	// UNKNOWN...
 
@@ -707,16 +795,15 @@ void CGameClientShell::InitSound()
 		}
 	}
 
+	// Set3DSound's "none" isn't a provider's name
+	if (!s_b3DSoundInForce)
+		dwProviderID = SOUND3DPROVIDERID_NONE;
+
 	// See if the provider exists....
 
 	if ( dwProviderID != SOUND3DPROVIDERID_NONE )
 	{
         g_pLTClient->GetSound3DProviderLists( pSound3DProviderList, LTFALSE );
-		if ( !pSound3DProviderList )
-		{
-			m_resSoundInit = LT_NO3DSOUNDPROVIDER;
-			return;
-		}
 
 		pSound3DProvider = pSound3DProviderList;
 		while ( pSound3DProvider )
@@ -733,6 +820,17 @@ void CGameClientShell::InitSound()
 
 			// Not this one, try next one.
 			pSound3DProvider = pSound3DProvider->m_pNextProvider;
+		}
+
+		// A provider the sound driver doesn't offer gives way to DirectSound's default, which plays without 3D channels,
+		// or to the first one there is. OpenAL only offers 1, and DirectSound on current Windows only 2 and 3.
+		if (!pSound3DProvider)
+		{
+			pSound3DProvider = pSound3DProviderList;
+			while (pSound3DProvider && pSound3DProvider->m_dwProviderID != SOUND3DPROVIDERID_DS3D_DEFAULT)
+				pSound3DProvider = pSound3DProvider->m_pNextProvider;
+			if (!pSound3DProvider)
+				pSound3DProvider = pSound3DProviderList;
 		}
 
 		// Check if we found one.
@@ -777,26 +875,31 @@ void CGameClientShell::InitSound()
 	}
 
 	soundInfo.m_fDistanceFactor = 1.0f / 64.0f;
+	soundInfo.m_fDopplerFactor = 1.0f;
 
 	// Go initialize the sounds...
 
     m_bUseReverb = LTFALSE;
-    if ((m_resSoundInit = g_pLTClient->InitSound(&soundInfo)) == LT_OK)
+	m_resSoundInit = g_pLTClient->InitSound(&soundInfo);
+	if (m_resSoundInit == LT_NO3DSOUNDPROVIDER && soundInfo.m_sz3DProvider[0])
+	{
+		// Sound without 3D is better than none
+		soundInfo.m_sz3DProvider[0] = 0;
+		m_resSoundInit = g_pLTClient->InitSound(&soundInfo);
+	}
+
+    if (m_resSoundInit == LT_OK)
 	{
 		if (soundInfo.m_dwResults & INITSOUNDINFORESULTS_REVERB)
 		{
             m_bUseReverb = LTTRUE;
 		}
 
-        hVar = g_pLTClient->GetConsoleVar("ReverbLevel");
-		if (hVar)
-		{
-            m_fReverbLevel = g_pLTClient->GetVarValueFloat(hVar);
-		}
-		else
-		{
-			m_fReverbLevel = g_pClientButeMgr->GetReverbAttributeFloat(REVERB_BUTE_DEFAULTLEVEL);
-		}
+		// The driver starts again with no room, so send the player's at once instead of after the next walk
+		m_vLastReverbPos.Init();
+		m_fNextSoundReverbTime = 0.0f;
+
+		m_fReverbLevel = GetReverbLevel();
 
 		reverbProperties.m_dwParams = REVERBPARAM_VOLUME;
 		reverbProperties.m_fVolume = m_fReverbLevel;
@@ -1662,6 +1765,14 @@ void CGameClientShell::Update()
 		return;
 	}
 
+	// The sound menu's 3D sound row, once it has been left alone
+	if (s_b3DSoundPending && std::chrono::steady_clock::now() - s_3DSoundAt >= k3DSoundWait)
+	{
+		s_b3DSoundPending = false;
+		if ((Is3DSoundOn() != LTFALSE) != s_b3DSoundInForce)
+			InitSound();
+	}
+
 	// Set up the time for this frame...
     m_fFrameTime = g_pLTClient->GetFrameTime();
 	if (m_fFrameTime > MAX_FRAME_DELTA)
@@ -1911,26 +2022,19 @@ void CGameClientShell::UpdateSoundReverb( )
     HLOCALOBJ hPlayerObj = g_pLTClient->GetClientObject();
 	if (!hPlayerObj) return;
 
-	float fReverbLevel;
-    HCONSOLEVAR hVar = g_pLTClient->GetConsoleVar("ReverbLevel");
-	if (hVar)
-	{
-        fReverbLevel = g_pLTClient->GetVarValueFloat(hVar);
-	}
-	else
-	{
-		fReverbLevel = g_pClientButeMgr->GetReverbAttributeFloat(REVERB_BUTE_DEFAULTLEVEL);
-	}
+	const float fReverbLevel = GetReverbLevel();
 
 	// Check if reverb was off and is still off...
 
 	if (fReverbLevel < 0.001f && m_fReverbLevel < 0.001f) return;
 
+	// A new level is sent at once, with the room the player is in now
+	const bool bNewLevel = (fReverbLevel != m_fReverbLevel);
 	m_fReverbLevel = fReverbLevel;
 
 	// Check if it's time yet...
 
-    if (g_pLTClient->GetTime() < m_fNextSoundReverbTime) return;
+    if (!bNewLevel && g_pLTClient->GetTime() < m_fNextSoundReverbTime) return;
 
 	// Update timer...
 
@@ -1950,7 +2054,7 @@ void CGameClientShell::UpdateSoundReverb( )
 	// Make sure the player moved far enough to check reverb again...
 
 	float fPlayerMoveDist = g_pClientButeMgr->GetReverbAttributeFloat(REVERB_BUTE_PLAYERMOVEDIST);
-	if (VEC_DIST(query.m_From, m_vLastReverbPos) < fPlayerMoveDist) return;
+	if (!bNewLevel && VEC_DIST(query.m_From, m_vLastReverbPos) < fPlayerMoveDist) return;
 
 	float fReverbSegmentLen = g_pClientButeMgr->GetReverbAttributeFloat(REVERB_BUTE_INTERSECTSEGMENTLEN);
 	VEC_COPY( m_vLastReverbPos, query.m_From );
@@ -2098,6 +2202,9 @@ void CGameClientShell::UpdateSoundReverb( )
 	{
 		reverbProperties.m_dwAcoustics = REVERB_ACOUSTICS_UNDERWATER;
 	}
+
+	// LT 2.2 never sent the rooms' volumes above. Under LT2ReverbRoomType the volume multiplies the room's own strength.
+	reverbProperties.m_fVolume = m_fReverbLevel;
 
 	reverbProperties.m_dwParams = REVERBPARAM_ALL;
     g_pLTClient->SetReverbProperties(&reverbProperties);
@@ -7965,10 +8072,12 @@ void CGameClientShell::OnPlaySound(PlaySoundInfo* pPSI)
 
 		ILTClientSoundMgr *pSoundMgr = (ILTClientSoundMgr *)g_pLTClient->SoundMgr();
 
-		(void)pFilter;  // Jupiter has no SetSoundFilter
-		for (int i=0; i < pFilter->nNumVars; i++)
+		if (pSoundMgr->SetFilterOfSound(pPSI->m_hSound, pFilter->szFilterName) == LT_OK)
 		{
-			(void)i;        // or SetSoundFilterParam
+			for (int i=0; i < pFilter->nNumVars; i++)
+			{
+				pSoundMgr->SetFilterParamOfSound(pPSI->m_hSound, pFilter->szVars[i], pFilter->fValues[i]);
+			}
 		}
 
 		// TEMP, let us test what filter is being used...

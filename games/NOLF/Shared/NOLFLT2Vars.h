@@ -124,6 +124,10 @@ static const LT2Var g_aNOLFLT2Vars[] =
 
     // The music plays live: cues change on the beat, and the motifs NOLF plays sound over the cue
     { "LT2_5LiveMusic",            "1", LT2_CLIENT },
+
+    // The room's reverb, with 3D sound on. Each room plays at its own strength, and the Sound page's slider multiplies it.
+    { "LT1Reverb",                 "1", LT2_CLIENT },
+    { "LT2ReverbRoomType",         "1", LT2_CLIENT },
 };
 
 // The walkers' last three arguments: the set's name, the table and its length

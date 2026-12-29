@@ -43,6 +43,9 @@ public:
 	// Sets the slider increment which is how much to move the bar when left and right is pressed
 	void			SetSliderIncrement(int nIncrement)	{ m_nSliderIncrement=nIncrement; }
 
+	// Sets the positions the slider stops at, in rising order, in place of the increment. The array isn't copied.
+	void			SetSliderStops(const int *pStops, int nStops)	{ m_pStops=pStops; m_nStops=nStops; }
+
 	void			SetNumericDisplay(LTBOOL bDisplay) { m_bNumDisplay = bDisplay; }
 
 	// Whether the bar shows its position while disabled, instead of being full
@@ -65,6 +68,13 @@ public:
 
 
 protected:
+
+	// The position one stop or increment away, held within the range
+	int				GetNextPos(LTBOOL bRight) const;
+	float			GetPosFraction() const;
+
+	const int*		m_pStops;
+	int				m_nStops;
 
 	HSTRING			m_hText;
 	CLTGUIFont*		m_pFont;

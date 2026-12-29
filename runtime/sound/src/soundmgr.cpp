@@ -398,6 +398,12 @@ LTRESULT CSoundMgr::Init(InitSoundInfo &soundInit)
 		if ( m_nMax3DSamples > 2 )
 			m_nMax3DSamples -= 2;
     }
+    else
+    {
+        // A restart without a provider would keep the last one's count, and 3D sounds would wait for channels that are gone
+        m_nMax3DSamples = 0;
+        m_b3DReverb = false;
+    }
 
     // Set the maximum number of samples for sw
 
@@ -1473,6 +1479,9 @@ LTRESULT CSoundMgr::Update()
         if (!pSoundInstance->GetSoundBuffer()->CanPlay(*pSoundInstance))
             continue;
 
+        // A sound with a filter plays on an ordinary channel
+        const bool bFiltered = pSoundInstance->GetFilter().IsSet();
+
         // Handle streaming sounds
         if (pSoundInstance->GetSoundBuffer()->GetSoundBufferFlags() & SOUNDBUFFERFLAG_STREAM)
         {
@@ -1485,8 +1494,8 @@ LTRESULT CSoundMgr::Update()
         // LT1's order: a 3D sound that finds no 3D channel takes an ordinary one, and only then somebody else's
         if (g_bLT1SoundOverflow)
         {
-            const bool b3D = pSoundInstance->GetType() == SOUNDTYPE_3D;
-            if (m_nMax3DSamples && (b3D || (m_b3DReverb && (pSoundInstance->GetPlaySoundFlags() & PLAYSOUND_REVERB))) &&
+            const bool b3D = pSoundInstance->GetType() == SOUNDTYPE_3D && !bFiltered;
+            if (m_nMax3DSamples && (b3D || (m_b3DReverb && !bFiltered && (pSoundInstance->GetPlaySoundFlags() & PLAYSOUND_REVERB))) &&
                 pSoundInstance->Acquire3DSample() == LT_OK)
                 continue;
 
@@ -1512,8 +1521,8 @@ LTRESULT CSoundMgr::Update()
         }
 
         // Check if sample needs reverb or is 3d
-        if ( m_nMax3DSamples && (pSoundInstance->GetType() == SOUNDTYPE_3D) 
-			|| (m_b3DReverb && pSoundInstance->GetPlaySoundFlags() & PLAYSOUND_REVERB))
+        if ( !bFiltered && (m_nMax3DSamples && (pSoundInstance->GetType() == SOUNDTYPE_3D) 
+			|| (m_b3DReverb && pSoundInstance->GetPlaySoundFlags() & PLAYSOUND_REVERB)))
         {
             // Try to get a free 3d sample
             if (pSoundInstance->Acquire3DSample() == LT_OK)
@@ -1527,7 +1536,7 @@ LTRESULT CSoundMgr::Update()
         {
             pSearchSoundInstance = m_SoundInstanceList[dwSearchIndex];
 
-            if (m_nMax3DSamples && (pSoundInstance->GetType() == SOUNDTYPE_3D || 
+            if (!bFiltered && m_nMax3DSamples && (pSoundInstance->GetType() == SOUNDTYPE_3D || 
                 (m_b3DReverb && pSoundInstance->GetPlaySoundFlags() & PLAYSOUND_REVERB)))
             {
                 // Check if it has a 3d sample
@@ -2537,7 +2546,7 @@ LTRESULT CSoundMgr::SetReverbProperties(ReverbProperties *pReverbProperties)
         }
         if (pReverbProperties->m_dwParams & REVERBPARAM_VOLUME)
         {
-            pReverbProperties->m_fVolume = LTCLAMP(pReverbProperties->m_fVolume, 0.0f, 1.0f);
+            pReverbProperties->m_fVolume = LTCLAMP(pReverbProperties->m_fVolume, 0.0f, g_bLT2ReverbRoomType ? 2.0f : 1.0f);
             if (m_fReverbVolume != pReverbProperties->m_fVolume)
             {
                 m_fReverbVolume = pReverbProperties->m_fVolume;
@@ -2571,6 +2580,13 @@ LTRESULT CSoundMgr::SetReverbProperties(ReverbProperties *pReverbProperties)
             char szVolume[] = "EAX effect volume";
             char szDecay[] = "EAX decay time";
             int32 nEnvironment = (int32)m_dwReverbAcoustics;
+            if (g_bLT2ReverbRoomType)
+            {
+                char szRoomType[] = "Room type";
+                g_pSoundSys->Set3DProviderPreference(m_3DProvider.m_hProvider, szVolume, &m_fReverbVolume);
+                g_pSoundSys->Set3DProviderPreference(m_3DProvider.m_hProvider, szRoomType, &nEnvironment);
+                return LT_OK;
+            }
             g_pSoundSys->Set3DProviderPreference(m_3DProvider.m_hProvider, szEnvironment, &nEnvironment);
             g_pSoundSys->Set3DProviderPreference(m_3DProvider.m_hProvider, szVolume, &m_fReverbVolume);
             g_pSoundSys->Set3DProviderPreference(m_3DProvider.m_hProvider, szDecay, &m_fReverbDecayTime);
@@ -3126,6 +3142,34 @@ LTRESULT CSoundMgr::SetSoundFilterParam(HLTSOUND hSound, const char *pParam, flo
 }
 
 #endif
+
+CSoundInstance *CSoundMgr::FindPlayedInstance(HLTSOUND hSound)
+{
+    for (uint32 dwIndex = 0; hSound && dwIndex < m_dwNumSoundInstances; dwIndex++)
+    {
+        if ((HLTSOUND)m_SoundInstanceList[dwIndex] == hSound)
+            return m_SoundInstanceList[dwIndex];
+    }
+    return LTNULL;
+}
+
+LTRESULT CSoundMgr::SetFilterOfSound(HLTSOUND hSound, const char *pFilter)
+{
+    CSoundInstance *pSoundInstance = FindPlayedInstance(hSound);
+    if (!pSoundInstance)
+        RETURN_ERROR(1, CSoundMgr::SetFilterOfSound, LT_INVALIDPARAMS);
+
+    return (pSoundInstance->GetFilter().Set(pFilter) || !pFilter) ? LT_OK : LT_NOTFOUND;
+}
+
+LTRESULT CSoundMgr::SetFilterParamOfSound(HLTSOUND hSound, const char *pParam, float fValue)
+{
+    CSoundInstance *pSoundInstance = FindPlayedInstance(hSound);
+    if (!pSoundInstance)
+        RETURN_ERROR(1, CSoundMgr::SetFilterParamOfSound, LT_INVALIDPARAMS);
+
+    return pSoundInstance->GetFilter().SetParam(pParam, fValue) ? LT_OK : LT_NOTFOUND;
+}
 
 #ifdef USE_EAX20_HARDWARE_FILTERS
 
