@@ -61,6 +61,9 @@ protected:
 	// Build the array of renderers
 	void	BuildRendererArray();
 
+	// Adds a mode to its renderer's resolutions, unless it is there already
+	void	AddRenderMode(RMode *pMode);
+
 	// Returns an index into m_rendererArray for this renderer.
 	// -1 is returned if it cannot be found
 	int		GetRendererIndex(RMode *pMode);
@@ -101,6 +104,9 @@ private:
 	CToggleCtrl						*m_pHardwareCursor;
 
 	CMoArray<FolderDisplayRenderer>	m_rendererArray;		// The array of renderers
+
+	int								m_nFocusRenderer;		// The selections when the folder gained focus
+	int								m_nFocusResolution;
 
 
 };

@@ -257,8 +257,9 @@ LTRESULT dsi_GetRenderMode(RMode *pMode)
     pMode->m_BitDepth = 32;
     pMode->m_Width = g_ScreenWidth;
     pMode->m_Height = g_ScreenHeight;
-    pMode->m_Description[0] = 0;
-    pMode->m_InternalName[0] = 0;
+    // The names the mode list has, because display menus find the current mode in it by them
+    LTStrCpy(pMode->m_Description, g_RMode.m_Description, sizeof(pMode->m_Description));
+    LTStrCpy(pMode->m_InternalName, g_RMode.m_InternalName, sizeof(pMode->m_InternalName));
     pMode->m_bHWTnL = true;
     pMode->m_pNext = nullptr;
     return LT_OK;

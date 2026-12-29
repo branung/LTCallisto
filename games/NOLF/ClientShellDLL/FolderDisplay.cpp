@@ -81,6 +81,9 @@ CFolderDisplay::CFolderDisplay()
     m_pRendererCtrl     = LTNULL;
     m_pResolutionCtrl   = LTNULL;
 	m_pHardwareCursor	= LTNULL;
+
+	m_nFocusRenderer	= 0;
+	m_nFocusResolution	= 0;
 }
 
 CFolderDisplay::~CFolderDisplay()
@@ -247,43 +250,7 @@ void CFolderDisplay::BuildRendererArray()
 	{
 		if (pCurrentMode->m_Width >= 640 && pCurrentMode->m_Height >= 480)
 		{
-			// disallow non-standard aspect ratios
-			uint32 testWidth = (pCurrentMode->m_Height * 4 / 3);
-			if (pCurrentMode->m_Width != testWidth)
-			{
-			
-				// Go to the next render mode
-				pCurrentMode=pCurrentMode->m_pNext;
-				continue;
-			}
-
-			// Get the index for this renderer
-			int nRenderIndex=GetRendererIndex(pCurrentMode);
-
-			// Check to see if we need to add this renderer
-			if (nRenderIndex == -1)
-			{
-				FolderDisplayRenderer renderer;
-
-				// Jupiter has no software renderer, so every mode is a hardware one.
-				// m_bHWTnL varies, and the engine reads it back.
-				renderer.m_bHardware=LTTRUE;
-				renderer.m_bHWTnL=pCurrentMode->m_bHWTnL;
-				renderer.m_renderDll[0]='\0';
-				_mbscpy((unsigned char*)renderer.m_description, (const unsigned char*)pCurrentMode->m_Description);
-				_mbscpy((unsigned char*)renderer.m_internalName, (const unsigned char*)pCurrentMode->m_InternalName);
-
-				m_rendererArray.Add(renderer);
-				nRenderIndex=m_rendererArray.GetSize()-1;
-			}
-
-			// Add the display resolutions for this renderer
-			FolderDisplayResolution resolution;
-			resolution.m_dwWidth=pCurrentMode->m_Width;
-			resolution.m_dwHeight=pCurrentMode->m_Height;
-			resolution.m_dwBitDepth=pCurrentMode->m_BitDepth;
-
-			m_rendererArray[nRenderIndex].m_resolutionArray.Add(resolution);
+			AddRenderMode(pCurrentMode);
 		}
 
 		// Go to the next render mode
@@ -293,11 +260,59 @@ void CFolderDisplay::BuildRendererArray()
 	// Free the linked list of render modes
     g_pLTClient->RelinquishRenderModes(pRenderModes);
 
+	// The mode in use goes in too, because a window's size need not be one the screen offers
+	RMode currentMode;
+	if (g_pLTClient->GetRenderMode(&currentMode) == LT_OK)
+	{
+		AddRenderMode(&currentMode);
+	}
+
 	// Sort the render resolution based on screen width and height
 	for (i=0; i < m_rendererArray.GetSize(); i++)
 	{
 		SortRenderModes(i);
 	}
+}
+
+// Adds a mode to its renderer's resolutions, unless it is there already
+void CFolderDisplay::AddRenderMode(RMode *pMode)
+{
+	// Get the index for this renderer
+	int nRenderIndex=GetRendererIndex(pMode);
+
+	// Check to see if we need to add this renderer
+	if (nRenderIndex == -1)
+	{
+		FolderDisplayRenderer renderer;
+
+		// Jupiter has no software renderer, so every mode is a hardware one.
+		// m_bHWTnL varies, and the engine reads it back.
+		renderer.m_bHardware=LTTRUE;
+		renderer.m_bHWTnL=pMode->m_bHWTnL;
+		renderer.m_renderDll[0]='\0';
+		_mbscpy((unsigned char*)renderer.m_description, (const unsigned char*)pMode->m_Description);
+		_mbscpy((unsigned char*)renderer.m_internalName, (const unsigned char*)pMode->m_InternalName);
+
+		m_rendererArray.Add(renderer);
+		nRenderIndex=m_rendererArray.GetSize()-1;
+	}
+
+	// Add the display resolution for this renderer
+	FolderDisplayResolution resolution;
+	resolution.m_dwWidth=pMode->m_Width;
+	resolution.m_dwHeight=pMode->m_Height;
+	resolution.m_dwBitDepth=pMode->m_BitDepth;
+
+	unsigned int i;
+	for (i=0; i < m_rendererArray[nRenderIndex].m_resolutionArray.GetSize(); i++)
+	{
+		if (FolderDisplayCompare(&m_rendererArray[nRenderIndex].m_resolutionArray[i], &resolution) == 0)
+		{
+			return;
+		}
+	}
+
+	m_rendererArray[nRenderIndex].m_resolutionArray.Add(resolution);
 }
 
 // Sort the render resolution based on screen width and height
@@ -505,6 +520,9 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 				}
 			}
 		}
+		m_nFocusRenderer = m_pRendererCtrl->GetSelIndex();
+		m_nFocusResolution = m_pResolutionCtrl->GetSelIndex();
+
 		m_bTexture32 = pSettings->GetBoolVar("32BitTextures");
 	
 
@@ -534,7 +552,15 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 
 				int oldMO = (int)pSettings->GetFloatVar("MipmapOffset");
 
-				LTBOOL bSet = SetRenderer(m_pRendererCtrl->GetSelIndex(), m_pResolutionCtrl->GetSelIndex());
+				int nRenderer = m_pRendererCtrl->GetSelIndex();
+				int nResolution = m_pResolutionCtrl->GetSelIndex();
+
+				// Only a different pick changes the mode
+				LTBOOL bSet = LTFALSE;
+				if (nRenderer != m_nFocusRenderer || nResolution != m_nFocusResolution)
+				{
+					bSet = SetRenderer(nRenderer, nResolution);
+				}
 
 				// If we didn't switch resolutions and the mipmap offset changed, rebind textures.
 				if(!bSet)
