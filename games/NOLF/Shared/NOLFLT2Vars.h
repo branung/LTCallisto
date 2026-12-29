@@ -66,6 +66,10 @@ static const LT2Var g_aNOLFLT2Vars[] =
     // A model change keeps the added trackers, so the client can still size the player from one
     { "LT2KeepTrackers",           "1", LT2_BOTH },
 
+    // Applies a new model's animation info again once the game has added its own trackers. Without it
+    // a dead character's body vanished until it faded.
+    { "LT2AnimInfoTwice",          "1", LT2_CLIENT },
+
     // Objects deactivate after their updates stop, and the client's view wakes them.
     // Both sides, because the var also makes the world conversion carry the VisBSP's PVS.
     { "LT2AutoDeactivate",         "1", LT2_BOTH },
