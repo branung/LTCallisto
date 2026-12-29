@@ -5,6 +5,9 @@
 #ifndef __D3D_DEVICE_WRAPPER_H__
 #define __D3D_DEVICE_WRAPPER_H__
 
+// DrawPrimitiveUP, with a triangle fan sent as a list when TriangleFanLists is on
+HRESULT d3d_DrawPrimitiveUP(IDirect3DDevice9 *pDevice, D3DPRIMITIVETYPE eType, UINT nPrims, CONST void *pVerts, UINT nStride);
+
 class CDirect3DDevice9Wrapper
 {
 public:
@@ -162,7 +165,7 @@ public:
 	}
     HRESULT DrawPrimitiveUP(D3DPRIMITIVETYPE PrimitiveType,UINT PrimitiveCount,CONST void* pVertexStreamZeroData,UINT VertexStreamZeroStride) {
 		FlushStates();
-		return m_pDevice->DrawPrimitiveUP(PrimitiveType,PrimitiveCount,pVertexStreamZeroData,VertexStreamZeroStride);
+		return d3d_DrawPrimitiveUP(m_pDevice,PrimitiveType,PrimitiveCount,pVertexStreamZeroData,VertexStreamZeroStride);
 	}
 
     HRESULT DrawIndexedPrimitiveUP(D3DPRIMITIVETYPE PrimitiveType,UINT MinVertexIndex,UINT NumVertexIndices,UINT PrimitiveCount,CONST void* pIndexData,D3DFORMAT IndexDataFormat,CONST void* pVertexStreamZeroData,UINT VertexStreamZeroStride) { FlushStates(); return m_pDevice->DrawIndexedPrimitiveUP(PrimitiveType,MinVertexIndex,NumVertexIndices,PrimitiveCount,pIndexData,IndexDataFormat,pVertexStreamZeroData,VertexStreamZeroStride); }

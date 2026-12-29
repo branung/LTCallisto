@@ -4,6 +4,10 @@
 #include "precompile.h"
 
 #include "d3d_device_wrapper.h"
+#include "rendererconsolevars.h"
+
+#include <string.h>
+#include <vector>
 
 // Valid renderstate list, used to avoid retrieving invalid renderstates
 bool g_aValidRSList [210] =
@@ -170,3 +174,23 @@ void CDirect3DDevice9Wrapper::FlushState(uint32 nID)
 	// (Otherwise states will end up with a double-entry...)
 }
 
+// Triangle i of a fan is (i+1, i+2, 0), which keeps its winding and its flat-shading vertex
+HRESULT d3d_DrawPrimitiveUP(IDirect3DDevice9 *pDevice, D3DPRIMITIVETYPE eType, UINT nPrims, CONST void *pVerts, UINT nStride)
+{
+	if (eType != D3DPT_TRIANGLEFAN || !nPrims || !g_CV_TriangleFanLists.m_Val)
+		return pDevice->DrawPrimitiveUP(eType, nPrims, pVerts, nStride);
+
+	static std::vector<uint8> s_aList;
+	const size_t nTriSize = (size_t)nStride * 3;
+	if (s_aList.size() < nTriSize * nPrims)
+		s_aList.resize(nTriSize * nPrims);
+
+	const uint8 *pFan = (const uint8*)pVerts;
+	uint8 *pOut = &s_aList[0];
+	for (UINT i = 0; i < nPrims; ++i, pOut += nTriSize)
+	{
+		memcpy(pOut, pFan + (size_t)nStride * (i + 1), (size_t)nStride * 2);
+		memcpy(pOut + (size_t)nStride * 2, pFan, nStride);
+	}
+	return pDevice->DrawPrimitiveUP(D3DPT_TRIANGLELIST, nPrims, &s_aList[0], nStride);
+}

@@ -1074,7 +1074,7 @@ LTRESULT CD3DDrawPrim::DrawPrim(LT_POLYGT4 *pPrim, uint32 nCount) {
 		LT_POLYGT4* pPrimPtr = pPrim;
 		while (nCount) 
 		{	// Note: Not checking return everytime for speed...
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, pPrimPtr, sizeof(LT_VERTGT)));
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, 2, pPrimPtr, sizeof(LT_VERTGT)));
 
 			--nCount; ++pPrimPtr;
 		}
@@ -1146,7 +1146,7 @@ LTRESULT CD3DDrawPrim::DrawPrim(LT_POLYGT4 *pPrim, uint32 nCount) {
   					m_VertTransBufT[i].rgba = RGBA_MAKE(pPrimPtr->verts[i].rgba.r,pPrimPtr->verts[i].rgba.g,pPrimPtr->verts[i].rgba.b,pPrimPtr->verts[i].rgba.a);
   					m_VertTransBufT[i].u	= pPrimPtr->verts[i].u; m_VertTransBufT[i].v = pPrimPtr->verts[i].v; }
 
-  			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, m_VertTransBufT, sizeof(DRAWPRIM_D3DTRANS_TEX)));
+  			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, 2, m_VertTransBufT, sizeof(DRAWPRIM_D3DTRANS_TEX)));
 			if (hRes != D3D_OK) 
 				return LT_ERROR;
 			--nCount; ++pPrimPtr; } }
@@ -1173,7 +1173,7 @@ LTRESULT CD3DDrawPrim::DrawPrim(LT_POLYGT4 **ppPrim, uint32 nCount) {
 		LT_POLYGT4** ppPrimPtr = ppPrim;
 		while (nCount) 
 		{	// Note: Not checking return everytime for speed...
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, *ppPrimPtr, sizeof(LT_VERTGT)));
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, 2, *ppPrimPtr, sizeof(LT_VERTGT)));
 			if (hRes != D3D_OK)
 				return LT_ERROR;
 			--nCount; ++ppPrimPtr; }
@@ -1245,7 +1245,7 @@ LTRESULT CD3DDrawPrim::DrawPrim(LT_POLYGT4 **ppPrim, uint32 nCount) {
   					m_VertTransBufT[i].rgba = RGBA_MAKE((*pPrimPtr)->verts[i].rgba.r,(*pPrimPtr)->verts[i].rgba.g,(*pPrimPtr)->verts[i].rgba.b,(*pPrimPtr)->verts[i].rgba.a);
   					m_VertTransBufT[i].u	= (*pPrimPtr)->verts[i].u; m_VertTransBufT[i].v = (*pPrimPtr)->verts[i].v; }
 
-  			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, m_VertTransBufT, sizeof(DRAWPRIM_D3DTRANS_TEX)));
+  			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, 2, m_VertTransBufT, sizeof(DRAWPRIM_D3DTRANS_TEX)));
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 			--nCount; ++pPrimPtr; } }
@@ -1274,7 +1274,7 @@ LTRESULT CD3DDrawPrim::DrawPrim(LT_POLYFT4 *pPrim, uint32 nCount) {
 				m_VertBufGT[i].x	= pPrimPtr->verts[i].x; m_VertBufGT[i].y = pPrimPtr->verts[i].y; m_VertBufGT[i].z = pPrimPtr->verts[i].z;
 				m_VertBufGT[i].rgba = pPrimPtr->rgba;
 				m_VertBufGT[i].u	= pPrimPtr->verts[i].u; m_VertBufGT[i].v = pPrimPtr->verts[i].v; }
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, m_VertBufGT, sizeof(LT_VERTGT)));
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, 2, m_VertBufGT, sizeof(LT_VERTGT)));
 			if (hRes != D3D_OK)
 				return LT_ERROR;
 			--nCount; ++pPrimPtr; }
@@ -1292,7 +1292,7 @@ LTRESULT CD3DDrawPrim::DrawPrim(LT_POLYFT4 *pPrim, uint32 nCount) {
 				m_VertTransBufT[i].x	= pPrimPtr->verts[i].x; m_VertTransBufT[i].y = pPrimPtr->verts[i].y; m_VertTransBufT[i].z = pPrimPtr->verts[i].z; m_VertTransBufT[i].rhw = 1.0f;
 				m_VertTransBufT[i].rgba = RGBA_MAKE(pPrimPtr->rgba.r,pPrimPtr->rgba.g,pPrimPtr->rgba.b,pPrimPtr->rgba.a);
 				m_VertTransBufT[i].u	= pPrimPtr->verts[i].u; m_VertTransBufT[i].v = pPrimPtr->verts[i].v; }
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, m_VertTransBufT, sizeof(DRAWPRIM_D3DTRANS_TEX)));
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, 2, m_VertTransBufT, sizeof(DRAWPRIM_D3DTRANS_TEX)));
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 			--nCount; ++pPrimPtr; }
@@ -1316,7 +1316,7 @@ LTRESULT CD3DDrawPrim::DrawPrim(LT_POLYG4 *pPrim, uint32 nCount) {
 		LT_POLYG4* pPrimPtr = pPrim;
 		while (nCount) 
 		{	// Note: Not checking return everytime for speed...
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, pPrimPtr, sizeof(LT_VERTG)));
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, 2, pPrimPtr, sizeof(LT_VERTG)));
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 			--nCount; ++pPrimPtr; }
@@ -1332,7 +1332,7 @@ LTRESULT CD3DDrawPrim::DrawPrim(LT_POLYG4 *pPrim, uint32 nCount) {
 			for (int i=0;i<4;++i) {
 				m_VertTransBuf[i].x	= pPrimPtr->verts[i].x; m_VertTransBuf[i].y = pPrimPtr->verts[i].y; m_VertTransBuf[i].z = pPrimPtr->verts[i].z; m_VertTransBuf[i].rhw = 1.0f;
 				m_VertTransBuf[i].rgba = RGBA_MAKE(pPrimPtr->verts[i].rgba.r,pPrimPtr->verts[i].rgba.g,pPrimPtr->verts[i].rgba.b,pPrimPtr->verts[i].rgba.a); }
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, m_VertTransBuf, sizeof(DRAWPRIM_D3DTRANS)));
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, 2, m_VertTransBuf, sizeof(DRAWPRIM_D3DTRANS)));
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 			--nCount; ++pPrimPtr; }
@@ -1358,7 +1358,7 @@ LTRESULT CD3DDrawPrim::DrawPrim(LT_POLYF4 *pPrim, uint32 nCount) {
 			for (int i=0;i<4;++i) {
 				m_VertBufG[i].x	= pPrimPtr->verts[i].x; m_VertBufG[i].y = pPrimPtr->verts[i].y; m_VertBufG[i].z = pPrimPtr->verts[i].z;
 				m_VertBufG[i].rgba = pPrimPtr->rgba; }
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, m_VertBufG, sizeof(LT_VERTG)));
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, 2, m_VertBufG, sizeof(LT_VERTG)));
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 			--nCount; ++pPrimPtr; }
@@ -1375,7 +1375,7 @@ LTRESULT CD3DDrawPrim::DrawPrim(LT_POLYF4 *pPrim, uint32 nCount) {
 			for (int i=0;i<4;++i) {
 				m_VertTransBuf[i].x	= pPrimPtr->verts[i].x; m_VertTransBuf[i].y = pPrimPtr->verts[i].y; m_VertTransBuf[i].z = pPrimPtr->verts[i].z; m_VertTransBuf[i].rhw = 1.0f;
 				m_VertTransBuf[i].rgba = RGBA_MAKE(pPrimPtr->rgba.r,pPrimPtr->rgba.g,pPrimPtr->rgba.b,pPrimPtr->rgba.a); }
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, m_VertTransBuf, sizeof(DRAWPRIM_D3DTRANS)));
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, 2, m_VertTransBuf, sizeof(DRAWPRIM_D3DTRANS)));
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 			--nCount; ++pPrimPtr; }
@@ -1729,7 +1729,7 @@ LTRESULT CD3DDrawPrim::DrawPrimFan(LT_VERTGT *pVerts, uint32 nCount) {
 		hRes = pDevice->SetFVF(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1);
 		if (hRes != D3D_OK) return LT_ERROR;
 
-		EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, nCount-2, pVerts, sizeof(LT_VERTGT)));
+		EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, nCount-2, pVerts, sizeof(LT_VERTGT)));
 		if (hRes != D3D_OK)
 			return LT_ERROR;
 	}
@@ -1759,7 +1759,7 @@ LTRESULT CD3DDrawPrim::DrawPrimFan(LT_VERTGT *pVerts, uint32 nCount) {
 				++pDstPtr; ++pSrcPtr;
 				--nCount; --nDstBufSize; ++nDrawCount; }
 
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertTransBufT, sizeof(DRAWPRIM_D3DTRANS_TEX))); 
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertTransBufT, sizeof(DRAWPRIM_D3DTRANS_TEX))); 
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 
@@ -1799,7 +1799,7 @@ LTRESULT CD3DDrawPrim::DrawPrimFan(LT_VERTFT *pVerts, uint32 nCount, LT_VERTRGBA
 				++pDstPtr; ++pSrcPtr;
 				--nCount; --nDstBufSize; ++nDrawCount; }
 
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertBufGT, sizeof(LT_VERTGT))); 
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertBufGT, sizeof(LT_VERTGT))); 
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 
@@ -1830,7 +1830,7 @@ LTRESULT CD3DDrawPrim::DrawPrimFan(LT_VERTFT *pVerts, uint32 nCount, LT_VERTRGBA
 				++pDstPtr; ++pSrcPtr;
 				--nCount; --nDstBufSize; ++nDrawCount; }
 
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertTransBufT, sizeof(DRAWPRIM_D3DTRANS_TEX))); 
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertTransBufT, sizeof(DRAWPRIM_D3DTRANS_TEX))); 
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 
@@ -1851,7 +1851,7 @@ LTRESULT CD3DDrawPrim::DrawPrimFan(LT_VERTG *pVerts, uint32 nCount) {
 		hRes = pDevice->SetFVF(D3DFVF_XYZ | D3DFVF_DIFFUSE);
 		if (hRes != D3D_OK) return LT_ERROR;
 
-		EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, nCount-2, pVerts, sizeof(LT_VERTG)));
+		EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, nCount-2, pVerts, sizeof(LT_VERTG)));
 		if (hRes != D3D_OK)
 			return LT_ERROR;
 	}
@@ -1879,7 +1879,7 @@ LTRESULT CD3DDrawPrim::DrawPrimFan(LT_VERTG *pVerts, uint32 nCount) {
 				++pDstPtr; ++pSrcPtr;
 				--nCount; --nDstBufSize; ++nDrawCount; }
 
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertTransBuf, sizeof(DRAWPRIM_D3DTRANS))); 
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertTransBuf, sizeof(DRAWPRIM_D3DTRANS))); 
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 
@@ -1917,7 +1917,7 @@ LTRESULT CD3DDrawPrim::DrawPrimFan(LT_VERTF *pVerts, uint32 nCount, LT_VERTRGBA 
 				++pDstPtr; ++pSrcPtr;
 				--nCount; --nDstBufSize; ++nDrawCount; }
 
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertBufG, sizeof(LT_VERTG))); 
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertBufG, sizeof(LT_VERTG))); 
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 
@@ -1946,7 +1946,7 @@ LTRESULT CD3DDrawPrim::DrawPrimFan(LT_VERTF *pVerts, uint32 nCount, LT_VERTRGBA 
 				++pDstPtr; ++pSrcPtr;
 				--nCount; --nDstBufSize; ++nDrawCount; }
 
-			EFFECT_SHADER_MACRO(hRes, pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertTransBuf, sizeof(DRAWPRIM_D3DTRANS))); 
+			EFFECT_SHADER_MACRO(hRes, d3d_DrawPrimitiveUP(pDevice, D3DPT_TRIANGLEFAN, nDrawCount-2, m_VertTransBuf, sizeof(DRAWPRIM_D3DTRANS))); 
 			if (hRes != D3D_OK)
 				return LT_ERROR; 
 

@@ -33,6 +33,13 @@
 // System controls
 RCONVAR(g_CV_CacheTextures, "CacheTextures", int, 0);
 
+// Send triangle fans as triangle lists, which is much faster on a Mac since Metal has no fans
+#ifdef __APPLE__
+RCONVAR(g_CV_TriangleFanLists, "TriangleFanLists", int, 1);
+#else
+RCONVAR(g_CV_TriangleFanLists, "TriangleFanLists", int, 0);
+#endif
+
 //------------------------------
 // Really Close settings
 RCONVAR(g_CV_ModelNear, "reallyclose_near", float, 0.1f);
