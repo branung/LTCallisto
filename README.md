@@ -23,4 +23,25 @@ Currently Supported Games
 
 *NOLF2 support is still expiremental.
 
+How to install
+----
+
+Note: You'll need your own copy of each game.
+
+    1. Download LTCallisto for your system and extract it.
+    2. Open LTCallisto and pick a game.
+    3. Press Browse and choose the folder that holds the game's .rez files, then launch it.
+
+macOS: the app isn't notarized by Apple, so macOS may block it the first time. If it does, go to System Settings > Privacy & Security and choose Open Anyway.
+
+Linux: SDL2, OpenAL, mpg123 and a Vulkan driver need to be installed on your system.
+
+Credits
+----
+
 For full credits list please see [Credits](CREDITS.md).
+
+Disclosure
+----
+
+AI assistance was used during the decompilation process for older Lithtech engine iterations in order to understand their differences, as well helping in the reverse engineering process for games that never had their game side source code released (ie Die Hard).
