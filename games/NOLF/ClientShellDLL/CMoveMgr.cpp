@@ -1632,7 +1632,7 @@ void CMoveMgr::UpdatePushers()
 void CMoveMgr::UpdatePlayerAnimation()
 {
 	HOBJECT hClientObj;
-    uint32 modelAnim, curModelAnim, curFlags;
+    uint32 modelAnim = 0, curModelAnim, curFlags;		// 0 falls back to the main anim below
     LTVector oldDims, offset;
 
 	if (!(hClientObj = g_pLTClient->GetClientObject())) return;

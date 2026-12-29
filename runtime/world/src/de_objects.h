@@ -522,7 +522,8 @@ public:
 	// BindModelDB associate a model with this model instance. 
 	void				BindModelDB( Model * );
 	// disassociate the model from this ltobject, returns just unbound model.
-	void				UnbindModelDB();
+	// bKeepTrackers leaves the added trackers linked, for a bind that follows
+	void				UnbindModelDB( bool bKeepTrackers = false );
 
 	// if a pointer to model is going to be kept for long, add-ref please.
     Model*              GetModelDB()                            { return m_AnimTracker.GetModel(); }

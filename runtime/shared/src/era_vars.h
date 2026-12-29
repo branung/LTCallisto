@@ -128,6 +128,7 @@ extern int32 g_LT1DeactivateTrace;
 
 // Networking
 extern int32 g_bLT2AnimInfoByOrder;
+extern int32 g_bLT2KeepTrackers;
 extern int32 g_bLT2AnimInfoTwice;
 extern int32 g_bLT2CompPos16;
 extern int32 g_bLT2TerrainNotSent;

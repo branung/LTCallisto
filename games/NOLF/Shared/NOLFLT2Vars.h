@@ -63,6 +63,9 @@ static const LT2Var g_aNOLFLT2Vars[] =
     // The server's animation info applies to the client object's trackers in list order, keeping CCharacterFX's own
     { "LT2AnimInfoByOrder",        "1", LT2_CLIENT },
 
+    // A model change keeps the added trackers, so the client can still size the player from one
+    { "LT2KeepTrackers",           "1", LT2_BOTH },
+
     // Objects deactivate after their updates stop, and the client's view wakes them.
     // Both sides, because the var also makes the world conversion carry the VisBSP's PVS.
     { "LT2AutoDeactivate",         "1", LT2_BOTH },

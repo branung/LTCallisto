@@ -476,7 +476,7 @@ void ModelInstance::BindModelDB( Model *pNewModel )
 	if( pNewModel != GetModelDB() )
 	{
 		// get rid of the old
-		UnbindModelDB();
+		UnbindModelDB(g_bLT2KeepTrackers != 0);
 		pNewModel->AddRef(); // increment usage.
 		
 		DEBUG_MODEL_REZ(("model-rez: model-instance(%s) bind %s", 
@@ -499,9 +499,9 @@ void ModelInstance::BindModelDB( Model *pNewModel )
 // UnbindeModelDB
 // unbind the current model from this engine object.
 // ------------------------------------------------------------------------
-void ModelInstance::UnbindModelDB()
+void ModelInstance::UnbindModelDB( bool bKeepTrackers )
 {
-	LTAnimTracker* pTracker = m_AnimTrackers->GetNext();
+	LTAnimTracker* pTracker = bKeepTrackers ? LTNULL : m_AnimTrackers->GetNext();
 
 	while( pTracker )
 	{
@@ -513,7 +513,8 @@ void ModelInstance::UnbindModelDB()
 	// Get the model
 	Model *pModel = GetModelDB();
 	// Stop pointing at it
-	m_AnimTrackers->SetNext(LTNULL);
+	if (!bKeepTrackers)
+		m_AnimTrackers->SetNext(LTNULL);
 	m_AnimTracker.m_TimeRef.m_pModel = LTNULL;
 	
 	// delete if necessary.

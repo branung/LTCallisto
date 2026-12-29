@@ -413,6 +413,9 @@ int32	g_bLT2AnimTransitionBit7 = 0;
 // The server's animation records go to the client object's own trackers in list order, and none is added or removed.
 // Jupiter matches by id and removes every tracker the server didn't name, the client shell's included
 int32	g_bLT2AnimInfoByOrder = 0;
+// A model whose file changes keeps the trackers the game added, restarted on the new model, as in LT2
+// Jupiter frees them, and NOLF's client then can't size the player
+int32	g_bLT2KeepTrackers = 0;
 // With LT2AnimInfoByOrder, a new model's records are applied again after SpecialEffectNotify, so a tracker the client shell
 // added there gets its weight set. Otherwise a model whose animation never changes is never drawn
 int32	g_bLT2AnimInfoTwice = 0;
@@ -853,6 +856,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2AnimTransition", &g_bLT2AnimTransition),
 	EV_LONG("LT2AnimTransitionBit7", &g_bLT2AnimTransitionBit7),
 	EV_LONG("LT2AnimInfoByOrder", &g_bLT2AnimInfoByOrder),
+	EV_LONG("LT2KeepTrackers", &g_bLT2KeepTrackers),
 	EV_LONG("LT2AnimInfoTwice", &g_bLT2AnimInfoTwice),
 	EV_LONG("LT2LocalPreLoadServerName", &g_bLT2LocalPreLoadServerName),
 	EV_LONG("AutoDeactivate", &g_nAutoDeactivate),
