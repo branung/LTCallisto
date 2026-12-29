@@ -39,6 +39,9 @@ static const LT2Var g_aNOLFLT2Vars[] =
     // Optimized 2D draws over the whole target, so a letterboxed camera doesn't clip it
     { "Optimized2DFullViewport",   "1", LT2_CLIENT },
 
+    // A screen wider than 4:3 shows more at the sides instead of stretching the picture
+    { "WidescreenFOV",             "1", LT2_CLIENT },
+
     // A vertex animated model's stream is dynamic, because rewriting a static one every frame stalls on the GPU
     { "VAMeshDynamicVB",           "1", LT2_CLIENT },
 

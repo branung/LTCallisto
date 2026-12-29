@@ -68,6 +68,25 @@ LTBOOL		g_bCanSeeFirePos	= LTTRUE;
 LTBOOL		g_bDistantFirePos	= LTFALSE;
 LTBOOL		g_bDistantImpactPos	= LTFALSE;
 
+// WidescreenFOV shows more at the sides, so the view cone weapon effects are created in widens with it
+static LTFLOAT WideMinDot(LTFLOAT fMinDot)
+{
+	const LTFLOAT fBase = 4.0f / 3.0f;
+
+	HCONSOLEVAR hWide = g_pLTClient->GetConsoleVar("WidescreenFOV");
+	if (!hWide || g_pLTClient->GetVarValueFloat(hWide) == 0.0f) return fMinDot;
+
+	uint32 nWidth = 0, nHeight = 0;
+	g_pLTClient->GetSurfaceDims(g_pLTClient->GetScreenSurface(), &nWidth, &nHeight);
+	if (!nHeight) return fMinDot;
+
+	LTFLOAT fAspect = (LTFLOAT)nWidth / (LTFLOAT)nHeight;
+	if (fAspect <= fBase + 0.001f || fMinDot <= 0.0f || fMinDot >= 1.0f) return fMinDot;
+
+	LTFLOAT fTan = (LTFLOAT)sqrt(1.0f - fMinDot * fMinDot) / fMinDot * (fAspect / fBase);
+	return 1.0f / (LTFLOAT)sqrt(1.0f + fTan * fTan);
+}
+
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CWeaponFX::Init
@@ -329,7 +348,7 @@ LTBOOL CWeaponFX::CreateObject(CLTClient* pClientDE)
 		vDir.Norm();
 
 		LTFLOAT fMul = VEC_DOT(vDir, vF);
-		g_bCanSeeImpactPos = (fMul < g_vtWeaponFXMinImpactDot.GetFloat() ? LTFALSE : LTTRUE);
+		g_bCanSeeImpactPos = (fMul < WideMinDot(g_vtWeaponFXMinImpactDot.GetFloat()) ? LTFALSE : LTTRUE);
 
 		// In multiplayer we need to account for impacts that occur around
 		// our camera that we didn't cause (this is also an issue in single
@@ -356,7 +375,7 @@ LTBOOL CWeaponFX::CreateObject(CLTClient* pClientDE)
 		vDir.Norm();
 
 		fMul = VEC_DOT(vDir, vF);
-		g_bCanSeeFirePos = (fMul < g_vtWeaponFXMinFireDot.GetFloat() ? LTFALSE : LTTRUE);
+		g_bCanSeeFirePos = (fMul < WideMinDot(g_vtWeaponFXMinFireDot.GetFloat()) ? LTFALSE : LTTRUE);
 	}
 
 
