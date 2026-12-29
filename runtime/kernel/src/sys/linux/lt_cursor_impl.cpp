@@ -2,6 +2,8 @@
 
 #include "iltcursor.h"
 
+#include <SDL.h>
+
 typedef void* HCURSOR;
 
 struct CLTCursorInst : public ILTCursorInst {
@@ -66,6 +68,7 @@ define_interface(CLTCursor, ILTCursor);
 LTRESULT CLTCursor::SetCursorMode(CursorMode cMode, bool bForce)
 {
     m_eCursorMode = cMode;
+    SDL_ShowCursor(cMode == CM_Hardware ? SDL_ENABLE : SDL_DISABLE);
     return LT_OK;
 }
 

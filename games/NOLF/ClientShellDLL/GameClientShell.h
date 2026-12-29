@@ -235,6 +235,9 @@ class CGameClientShell : public IClientShellStub
 		static void OnRButtonDown(HWND hwnd, BOOL fDoubleClick, int x, int y, UINT keyFlags);
 		static void OnRButtonDblClick(HWND hwnd, BOOL fDoubleClick, int x, int y, UINT keyFlags);
 		static void OnMouseMove(HWND hwnd, int x, int y, UINT keyFlags);
+#ifndef _WIN32
+		void		HandleEvent(SDL_Event e);
+#endif
 
         LTFLOAT     GetPitch()  const { return m_fPitch; }
         LTFLOAT     GetYaw()    const { return m_fYaw; }

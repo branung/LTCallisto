@@ -4273,11 +4273,8 @@ void CInterfaceMgr::UseHardwareCursor(LTBOOL bUseHardwareCursor)
 	}
 	else
 	{
-		if (m_bUseCursor)
-		{
-			g_pLTClient->Cursor()->SetCursorMode(CM_None);
-		}
-
+		// Even with no cursor in use, because only Windows starts with the system's hidden
+		g_pLTClient->Cursor()->SetCursorMode(CM_None);
 	}
 
 }

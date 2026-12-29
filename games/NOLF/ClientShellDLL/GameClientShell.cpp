@@ -8482,6 +8482,47 @@ LRESULT CALLBACK HookedWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lP
 	_ASSERT(g_pfnMainWndProc);
 	return(CallWindowProc(g_pfnMainWndProc,hWnd,uMsg,wParam,lWindowParam));
 }
+#else
+// Only Windows can hook the window. Elsewhere the engine hands over the mouse and typed text here
+void CGameClientShell::HandleEvent(SDL_Event e)
+{
+	switch (e.type)
+	{
+	case SDL_MOUSEMOTION:
+		OnMouseMove(g_hMainWnd, e.motion.x, e.motion.y, 0);
+		break;
+
+	case SDL_MOUSEBUTTONDOWN:
+		// Windows sends a double click in place of the second press
+		if (e.button.button == SDL_BUTTON_LEFT)
+		{
+			if (e.button.clicks == 2)
+				OnLButtonDblClick(g_hMainWnd, TRUE, e.button.x, e.button.y, 0);
+			else
+				OnLButtonDown(g_hMainWnd, FALSE, e.button.x, e.button.y, 0);
+		}
+		else if (e.button.button == SDL_BUTTON_RIGHT)
+		{
+			if (e.button.clicks == 2)
+				OnRButtonDblClick(g_hMainWnd, TRUE, e.button.x, e.button.y, 0);
+			else
+				OnRButtonDown(g_hMainWnd, FALSE, e.button.x, e.button.y, 0);
+		}
+		break;
+
+	case SDL_MOUSEBUTTONUP:
+		if (e.button.button == SDL_BUTTON_LEFT)
+			OnLButtonUp(g_hMainWnd, e.button.x, e.button.y, 0);
+		else if (e.button.button == SDL_BUTTON_RIGHT)
+			OnRButtonUp(g_hMainWnd, e.button.x, e.button.y, 0);
+		break;
+
+	case SDL_TEXTINPUT:
+		for (const char *p = e.text.text; *p; ++p)
+			OnChar(g_hMainWnd, *p, 0);
+		break;
+	}
+}
 #endif // _WIN32
 
 void CGameClientShell::OnChar(HWND hWnd, char c, int rep)
