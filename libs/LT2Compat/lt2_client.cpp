@@ -1,6 +1,7 @@
 #include "lt2_client.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <unordered_map>
 
 
 // The layout guarantee CLTServer rests on, for data members and bases
@@ -288,23 +289,25 @@ char* CLTClient::GetServerConVarValueString(const char *pName)
 /* ========================================================================== *
     ModelNodeControl's memory.
 
-    LT2 installs and clears a node control callback through one call, and its
-    clearing form passes nulls. Jupiter's RemoveNodeControlFn needs the
-    function and user data that were installed, so they are kept here per
-    object. A fixed table of PODs, because a game DLL can construct objects
-    during static initialization. A full table fails the install and says so.
+    LT2 clears a node control callback by passing nulls, and Jupiter's
+    RemoveNodeControlFn needs what was installed, so it is kept per object.
+    The engine frees a removed object's callbacks without telling us, so this
+    must not have a size limit, or no lips move once it is full.
  * ========================================================================== */
-
-static const uint32 kLT2MaxNodeControls = 32;
 
 struct SLT2NodeControl
 {
-    HOBJECT       m_hObj;
     NodeControlFn m_pFn;
     void*         m_pUserData;
 };
 
-static SLT2NodeControl s_NodeControls[kLT2MaxNodeControls];
+typedef std::unordered_map<HOBJECT, SLT2NodeControl> LT2NodeControlMap;
+
+static LT2NodeControlMap& LT2NodeControls()
+{
+    static LT2NodeControlMap& s_Controls = *new LT2NodeControlMap;
+    return s_Controls;
+}
 
 
 LTRESULT CLTClient::ModelNodeControl(HOBJECT hObj, NodeControlFn fn, void *pUserData)
@@ -312,54 +315,26 @@ LTRESULT CLTClient::ModelNodeControl(HOBJECT hObj, NodeControlFn fn, void *pUser
     if (!hObj || !GetModelLT())
         return LT_ERROR;
 
-    uint32 i;
+    LT2NodeControlMap& controls = LT2NodeControls();
+    LT2NodeControlMap::iterator it = controls.find(hObj);
+    LTRESULT nResult = LT_OK;
 
-    if (fn)
+    // LT2's call replaces the callback and does not stack it
+    if (it != controls.end())
     {
-        // Install, reusing the object's slot, because LT2's call replaces the
-        // callback and does not stack it
-        uint32 nFree = kLT2MaxNodeControls;
-
-        for (i = 0; i < kLT2MaxNodeControls; ++i)
-        {
-            if (s_NodeControls[i].m_hObj == hObj)
-            {
-                GetModelLT()->RemoveNodeControlFn(hObj, s_NodeControls[i].m_pFn,
-                                                  s_NodeControls[i].m_pUserData);
-                nFree = i;
-                break;
-            }
-            if (!s_NodeControls[i].m_hObj && nFree == kLT2MaxNodeControls)
-                nFree = i;
-        }
-
-        if (nFree >= kLT2MaxNodeControls)
-            return LT_ERROR;
-
-        LTRESULT nResult = GetModelLT()->AddNodeControlFn(hObj, fn, pUserData);
-        if (nResult != LT_OK)
-            return nResult;
-
-        s_NodeControls[nFree].m_hObj      = hObj;
-        s_NodeControls[nFree].m_pFn       = fn;
-        s_NodeControls[nFree].m_pUserData = pUserData;
-        return LT_OK;
+        nResult = GetModelLT()->RemoveNodeControlFn(hObj, it->second.m_pFn, it->second.m_pUserData);
+        controls.erase(it);
     }
 
-    // Clear. Nothing installed is not an error, because NOLF clears
-    // unconditionally on shutdown.
-    for (i = 0; i < kLT2MaxNodeControls; ++i)
-    {
-        if (s_NodeControls[i].m_hObj != hObj)
-            continue;
-
-        LTRESULT nResult = GetModelLT()->RemoveNodeControlFn(hObj, s_NodeControls[i].m_pFn,
-                                                            s_NodeControls[i].m_pUserData);
-        s_NodeControls[i].m_hObj      = NULL;
-        s_NodeControls[i].m_pFn       = NULL;
-        s_NodeControls[i].m_pUserData = NULL;
+    // Nothing installed is not an error, because NOLF clears unconditionally
+    if (!fn)
         return nResult;
-    }
 
-    return LT_OK;
+    nResult = GetModelLT()->AddNodeControlFn(hObj, fn, pUserData);
+    if (nResult == LT_OK)
+    {
+        SLT2NodeControl control = { fn, pUserData };
+        controls[hObj] = control;
+    }
+    return nResult;
 }
