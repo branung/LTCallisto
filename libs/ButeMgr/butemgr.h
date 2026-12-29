@@ -606,9 +606,7 @@ inline bool CButeMgr::Parse( istream& iCrypt, streamsize nLen, const char* crypt
 #if _MSC_VER >= 1300 && _MSC_VER < 1916 && !defined(__clang__)
 	std::ostrstream pOss{buf2, nLen};
 #elif defined(__LINUX) ||  _MSC_VER >= 1916
-	std::string buffer{};
-	buffer.reserve((unsigned int)nLen);
-	std::ostringstream pOss{buffer};
+	std::ostringstream pOss;
 #else
 	ostrstream pOss(buf2, nLen);
 #endif // VC7
@@ -617,7 +615,8 @@ inline bool CButeMgr::Parse( istream& iCrypt, streamsize nLen, const char* crypt
 #if _MSC_VER >= 1300 && _MSC_VER < 1916 && !defined(__clang__)
 	std::istrstream IStream{const_cast<const char *>(buf2), pOss.pcount()};
 #elif defined(__LINUX) ||  _MSC_VER >= 1916
-    std::istringstream IStream{const_cast<const std::string&>(buffer)};
+	// The stream keeps its own copy, so the text is read from it
+	std::istringstream IStream{pOss.str()};
 #else
 	istrstream IStream(buf2, pOss->pcount());
 #endif // VC7

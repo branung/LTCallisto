@@ -221,7 +221,12 @@ enum HitLocation
 #define RELOADLEVEL_FILENAME		"Save\\Reload.sav"
 #define QUICKSAVE_FILENAME			"Save\\Quick.sav"
 #define SAVEGAMEINI_FILENAME		"Save\\Save1001.ini"  // v1.001
+// ButeMgr opens this file itself, so off Windows it needs the host's slash
+#ifdef _WIN32
 #define PLAYERSUMMARY_FILENAME		"Save\\Summary.sav"
+#else
+#define PLAYERSUMMARY_FILENAME		"Save/Summary.sav"
+#endif
 
 #ifndef _DEMO
 #define GAME_HANDSHAKE_VER_MAJOR	1 // GAME_HANDSHAKE_VER_MAJOR.GAME_HANDSHAKE_VER_MINOR - 1

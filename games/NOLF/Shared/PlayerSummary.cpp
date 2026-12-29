@@ -114,6 +114,12 @@ LTBOOL CPlayerSummaryMgr::Init(CLTCSBase *pInterface, const char* szAttributeFil
 	{
 		GBM_DisplayError("CPlayerSummaryMgr couldn't parse file.");
         bSave = LTTRUE;
+
+		// Start an empty file. A save copies the start of one it can't read, and the result can't be read either
+		{ std::ofstream file(szAttributeFile, std::ios::binary | std::ios::trunc); }
+		m_buteMgr.Term();
+		m_buteMgr.Init(GBM_DisplayError);
+		Parse(pInterface, szAttributeFile);
 	}
 
 	strncpy(s_aAttributeFile, szAttributeFile, sizeof(s_aAttributeFile));

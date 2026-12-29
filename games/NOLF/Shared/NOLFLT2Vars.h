@@ -130,6 +130,9 @@ static const LT2Var g_aNOLFLT2Vars[] =
     // The room's reverb, with 3D sound on. Each room plays at its own strength, and the Sound page's slider multiplies it.
     { "LT1Reverb",                 "1", LT2_CLIENT },
     { "LT2ReverbRoomType",         "1", LT2_CLIENT },
+
+    // LT2LocalPreLoadServerName: the client is told the level's name without ".dat". NOLF saves it and finds the mission by it
+    { "LT2LocalPreLoadServerName", "1", LT2_CLIENT },
 };
 
 // The walkers' last three arguments: the set's name, the table and its length

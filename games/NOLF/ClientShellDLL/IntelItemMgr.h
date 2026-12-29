@@ -20,7 +20,11 @@
 #include "MissionMgr.h"
 #include "SharedMission.h"
 
+#ifdef _WIN32
 #define INTEL_FILENAME	"Save\\intel.sav"
+#else
+#define INTEL_FILENAME	"Save/intel.sav"
+#endif
 
 typedef struct IntelItem_t
 {
