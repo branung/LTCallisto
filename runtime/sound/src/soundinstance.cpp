@@ -69,6 +69,8 @@ CSoundInstance::CSoundInstance( )
 	m_nPriority = 0;
 	m_nVolume = 100;
 	m_nCurRawVolume = 0;
+	m_dwTailTime = 0;
+	m_bTail = false;
 	m_fPitchShift = 1.0f;
 	m_dwOffsetTime = 0;
 	m_dwTimer = 0;
@@ -195,6 +197,8 @@ void CSoundInstance::Term( )
 
 	m_Filter.Clear( );
 	m_aFiltered = std::vector<int16_t>( );
+	m_dwTailTime = 0;
+	m_bTail = false;
 
 	DisconnectFromServer( );
 
@@ -428,6 +432,10 @@ LTBOOL CSoundInstance::UpdateTimer( uint32 dwFrameTime )
 		{
 			if( m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_PLAYING )
 			{
+				// Its channel goes on with the echo, but the sound itself is done
+				if( m_dwTailTime )
+					return LTFALSE;
+
 				S32 nStatus = LS_STOPPED;
 				if( m_hStream )
 				{
@@ -558,8 +566,18 @@ bool CSoundInstance::GetLoopBlock( S32 &nStart, S32 &nEnd )
 	return true;
 }
 
-bool CSoundInstance::FilterSound( uint32 nPlayBackRate, WAVEFORMATEX &rWaveFormat )
+void CSoundInstance::DecompressForFilter( )
 {
+	if( m_Filter.IsSet( ) && m_pSoundBuffer->IsCompressed( ) && !m_pSoundBuffer->GetDecompressedSoundBuffer( ))
+	{
+		if( m_pSoundBuffer->DecompressData( ) != LT_OK )
+			m_Filter.Clear( );
+	}
+}
+
+bool CSoundInstance::FilterSound( uint32 nPlayBackRate, bool bCanWiden, WAVEFORMATEX &rWaveFormat )
+{
+	m_dwTailTime = 0;
 	const WAVEFORMATEX *pFormat = m_pSoundBuffer->GetWaveFormat( );
 	if( !m_Filter.IsSet( ) || !m_pSoundBuffer->GetSoundData( ) || pFormat->nChannels == 0 || pFormat->wBitsPerSample < 8 )
 		return false;
@@ -578,11 +596,16 @@ bool CSoundInstance::FilterSound( uint32 nPlayBackRate, WAVEFORMATEX &rWaveForma
 		}
 	}
 
-	// A 3D sound stays mono, because a driver can only pan those
+	// With the filters mixed into 3D sound, an echo fades out after its sound in place of ending with it
+	const uint32 nMaxTail = GetClientILTSoundMgrImpl()->MixFilters( ) ? nPlayBackRate * 3 : 0;
 	const int nChannels = m_Filter.Apply( m_pSoundBuffer->GetSoundData( ), nFrames, pFormat->nChannels, pFormat->wBitsPerSample,
-		nPlayBackRate, nLoopStart, nLoopEnd, m_eType != SOUNDTYPE_3D, m_aFiltered );
+		nPlayBackRate, nLoopStart, nLoopEnd, bCanWiden, nMaxTail, m_aFiltered );
 	if( nChannels == 0 )
 		return false;
+
+	const uint32 nFramesOut = ( uint32 )( m_aFiltered.size( ) / nChannels );
+	if( !m_bTail && nFramesOut > nFrames )
+		m_dwTailTime = ( uint32 )(( nFramesOut - nFrames ) * 1000.0 / nPlayBackRate );
 
 	rWaveFormat = *pFormat;
 	rWaveFormat.wFormatTag = WAVE_FORMAT_PCM;
@@ -608,12 +631,7 @@ LTRESULT CSoundInstance::AcquireSample( )
 			return LT_ERROR;
 	}
 
-	// A filter works on the sound itself, so it has to be decompressed first
-	if( m_Filter.IsSet( ) && m_pSoundBuffer->IsCompressed( ) && !m_pSoundBuffer->GetDecompressedSoundBuffer( ))
-	{
-		if( m_pSoundBuffer->DecompressData( ) != LT_OK )
-			m_Filter.Clear( );
-	}
+	DecompressForFilter( );
 
 	nPlayBackRate = m_pSoundBuffer->GetPlaybackRate( );
 	nPlayBackRate = ( S32 )(( float )nPlayBackRate * m_fPitchShift + 0.5f );
@@ -629,7 +647,8 @@ LTRESULT CSoundInstance::AcquireSample( )
 		pFilterData = NULL;
 
 	WAVEFORMATEX filteredFormat;
-	const bool bFiltered = m_Filter.IsSet( ) && nPlayBackRate > 0 && FilterSound( nPlayBackRate, filteredFormat );
+	// A sound with a position stays mono, because a driver can only pan those
+	const bool bFiltered = m_Filter.IsSet( ) && nPlayBackRate > 0 && FilterSound( nPlayBackRate, m_eType != SOUNDTYPE_3D, filteredFormat );
 	if( bFiltered )
 	{
 		if( !GetSoundSys()->InitSampleFromAddress( m_hSample, &m_aFiltered[0], ( uint32 )( m_aFiltered.size( ) * sizeof( int16_t )), &filteredFormat, nPlayBackRate, pFilterData ))
@@ -698,6 +717,44 @@ LTRESULT CSoundInstance::AcquireSample( )
 	return LT_OK;
 }
 
+LTRESULT CSoundInstance::InitTail( CSoundInstance &rFrom )
+{
+	PlaySoundInfo playSoundInfo;
+	PLAYSOUNDINFO_INIT( playSoundInfo );
+	playSoundInfo.m_dwFlags = rFrom.m_dwPlaySoundFlags & ~( PLAYSOUND_GETHANDLE | PLAYSOUND_TIME | PLAYSOUND_TIMESYNC | PLAYSOUND_ATTACHED );
+	playSoundInfo.m_dwFlags |= PLAYSOUND_CLIENT | PLAYSOUND_CTRL_VOL;
+	playSoundInfo.m_nVolume = rFrom.m_nVolume;
+	playSoundInfo.m_nSoundVolumeClass = rFrom.m_nSoundClass;
+	playSoundInfo.m_vPosition = rFrom.m_vPosition;
+	playSoundInfo.m_fInnerRadius = rFrom.m_fInnerRadius;
+	playSoundInfo.m_fOuterRadius = rFrom.m_fOuterRadius;
+	playSoundInfo.m_nPriority = 0;		// Any other sound can have its channel
+	if( Init( *rFrom.m_pSoundBuffer, playSoundInfo ) != LT_OK )
+		return LT_ERROR;
+
+	m_bTail = true;
+	m_fPitchShift = rFrom.m_fPitchShift;
+	m_dwDuration = rFrom.m_dwDuration + rFrom.m_dwTailTime;
+	SetTimer( rFrom.m_dwTailTime );
+	m_dwLastTime = GetSoundSys()->MsCount( );
+	m_dwSoundInstanceFlags = SOUNDINSTANCEFLAG_EARSHOT | SOUNDINSTANCEFLAG_PLAYING | SOUNDINSTANCEFLAG_WASPLAYING;
+	m_nCurRawVolume = rFrom.m_nCurRawVolume;
+	m_nCurPan = rFrom.m_nCurPan;
+
+	m_Filter = rFrom.m_Filter;
+	m_aFiltered.swap( rFrom.m_aFiltered );
+	m_hSample = rFrom.m_hSample;
+	m_h3DSample = rFrom.m_h3DSample;
+	rFrom.m_hSample = LTNULL;
+	rFrom.m_h3DSample = LTNULL;
+	if( m_hSample )
+		GetClientILTSoundMgrImpl()->LinkSampleSoundInstance( m_hSample, this );
+	if( m_h3DSample )
+		GetClientILTSoundMgrImpl()->Link3DSampleSoundInstance( m_h3DSample, this );
+
+	return LT_OK;
+}
+
 LTRESULT CSoundInstance::Acquire3DSample( )
 {
    	S32 nPos1, nPos2;
@@ -717,14 +774,19 @@ LTRESULT CSoundInstance::Acquire3DSample( )
 			return LT_ERROR;
 	}
 
+	DecompressForFilter( );
+
 	// get the playback rate including any pitch-shifting
 	nPlayBackRate = m_pSoundBuffer->GetPlaybackRate( );
 	nPlayBackRate = ( S32 )(( float )nPlayBackRate * m_fPitchShift + 0.5f );
 
+	WAVEFORMATEX filteredFormat;
+	const bool bFiltered = m_Filter.IsSet( ) && nPlayBackRate > 0 && FilterSound( nPlayBackRate, false, filteredFormat );
+
 	// If this sample isn't already setup with this buffer or the hardware doesn't use onboard memory
 	// then we'll just re-initialize the sample.  Re-initializing the sample avoids a driver bug with
 	// creative sblive cards on win2k.
-	if( !GetSoundSys()->HasOnBoardMemory( ) ||
+	if( bFiltered || !GetSoundSys()->HasOnBoardMemory( ) ||
 		( CSoundBuffer* )GetSoundSys()->Get3DUserData( m_h3DSample, SAMPLE_BUFFER ) != m_pSoundBuffer )
 	{
 		// set up any filtering
@@ -739,9 +801,18 @@ LTRESULT CSoundInstance::Acquire3DSample( )
 		// Clear the buffer this sample may have been using before.
 		GetSoundSys()->Set3DUserData( m_h3DSample, SAMPLE_BUFFER, 0 );
 
+		if( bFiltered )
+		{
+			if( !GetSoundSys()->Init3DSampleFromAddress( m_h3DSample, &m_aFiltered[0], ( uint32 )( m_aFiltered.size( ) * sizeof( int16_t )), &filteredFormat, nPlayBackRate, pFilterData ))
+			{
+				GetClientILTSoundMgrImpl()->Release3DSample( m_h3DSample );
+				m_h3DSample = LTNULL;
+				return LT_ERROR;
+			}
+		}
 		// If the sample is not compressed or if it has been decompressed, we can use the faster
 		// call.
-		if( !m_pSoundBuffer->IsCompressed( ) || m_pSoundBuffer->GetDecompressedSoundBuffer( ))
+		else if( !m_pSoundBuffer->IsCompressed( ) || m_pSoundBuffer->GetDecompressedSoundBuffer( ))
 		{
 			if ( !GetSoundSys()->Init3DSampleFromAddress( m_h3DSample, m_pSoundBuffer->GetSoundData( ), m_pSoundBuffer->GetSoundDataLen( ), m_pSoundBuffer->GetWaveFormat(), nPlayBackRate, pFilterData ) )
 			{
@@ -760,11 +831,14 @@ LTRESULT CSoundInstance::Acquire3DSample( )
 			}
 		}
 
-		GetSoundSys()->Set3DUserData( m_h3DSample, SAMPLE_BUFFER, ( uintptr_t )m_pSoundBuffer );
+		// A filtered sound isn't the buffer's own, so no other sound can start from this sample as it is
+		if( !bFiltered )
+			GetSoundSys()->Set3DUserData( m_h3DSample, SAMPLE_BUFFER, ( uintptr_t )m_pSoundBuffer );
 	}
 
 	// Under LT1Reverb, a 3D sample reverberates only when its sound asked for it
-	if( g_bLT1Reverb && GetClientILTSoundMgrImpl()->Use3DReverb( ) && !( m_dwPlaySoundFlags & PLAYSOUND_REVERB ))
+	// A filter that is an echo or a room itself takes the place of the reverb
+	if( GetClientILTSoundMgrImpl()->Use3DReverb( ) && (( g_bLT1Reverb && !( m_dwPlaySoundFlags & PLAYSOUND_REVERB )) || ( bFiltered && m_Filter.IsEcho( ))))
 	{
 		char szMix[] = "EAX sample reverb mix";
 		float fReverbMix = 0.0f;
@@ -806,6 +880,12 @@ LTRESULT CSoundInstance::Acquire3DSample( )
 		{
 			nPos1 = 0;
 			nPos2 = -1;
+		}
+		if( bEnableLoopBlock && bFiltered )
+		{
+			const S32 nFrameSize = m_pSoundBuffer->GetWaveFormat( )->nChannels * m_pSoundBuffer->GetWaveFormat( )->wBitsPerSample / 8;
+			nPos1 = nPos1 / nFrameSize * filteredFormat.nBlockAlign;
+			nPos2 = nPos2 / nFrameSize * filteredFormat.nBlockAlign;
 		}
 		GetSoundSys()->Set3DSampleLoopBlock( m_h3DSample, nPos1, nPos2, bEnableLoopBlock );
 		GetSoundSys()->Set3DSampleLoop( m_h3DSample, true );

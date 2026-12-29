@@ -736,6 +736,8 @@
 #define IDS_HELP_SOUND_3D               695
 #define IDS_SOUND_REVERB                696
 #define IDS_HELP_SOUND_REVERB           697
+#define IDS_SOUND_MIX                   698
+#define IDS_HELP_SOUND_MIX              699
 #define IDS_NET_GAME_END                700
 #define IDS_NET_GAME_END_HELP           701
 #define IDS_NGE_FRAGS                   702

@@ -221,6 +221,9 @@ public:
 	// By the handle OnPlaySound gets, which is the instance for the server's sounds too
 	CSoundInstance *FindPlayedInstance( HLTSOUND hSound );
 
+	// Let the echo of a sound that has just ended go on
+	void		StartTail( CSoundInstance &rEnding );
+
 	LTRESULT	RemoveInstance( CSoundInstance &soundInstance );
 
 	LTRESULT	StopAllSounds( );
@@ -334,6 +337,9 @@ public:
 
 	bool		Use3DReverb( ) const
 	{ return m_b3DReverb; }
+
+	// Whether a sound with a filter can be a 3D sound too
+	bool		MixFilters( ) const;
 
 	LTRESULT	SetReverbProperties( ReverbProperties *pReverbProperties )
 	;
@@ -526,6 +532,7 @@ private:
 
 	bool		m_bSWReverb;
 	bool		m_b3DReverb;
+	bool		m_bMixedFilters;	// MixFilters' answer in the last update
 	uint32		m_dwReverbAcoustics;
 	float		m_fReverbReflectTime;
 	float		m_fReverbVolume;

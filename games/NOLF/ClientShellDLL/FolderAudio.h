@@ -27,8 +27,6 @@ public:
     LTBOOL   OnEnter();
     LTBOOL   OnLButtonUp(int x, int y);
 
-    LTBOOL   Render(HSURFACE hDestSurf);
-
 protected:
 	void	LoadSoundSettings();
 	void	SaveSoundSettings();
@@ -47,15 +45,10 @@ protected:
 	int		m_nMusicVolume;
     LTBOOL   m_bSoundQuality;
     LTBOOL   m_bOldSoundQuality;
-    LTBOOL   m_b3DSound;
-	int		m_nReverbLevel;		// In percent
-	int		m_nOldReverbLevel;
 
 	CSliderCtrl		*m_pSoundVolumeCtrl;
 	CSliderCtrl		*m_pMusicVolumeCtrl;
 	CToggleCtrl	*m_pSoundQualityCtrl;
-	CToggleCtrl	*m_p3DSoundCtrl;
-	CSliderCtrl	*m_pReverbCtrl;
 
 };
 

@@ -27,6 +27,8 @@ public:
 	LTBOOL	OnLButtonUp(int x, int y);
 	LTBOOL	OnRButtonUp(int x, int y);
 
+	LTBOOL	Render(HSURFACE hDestSurf);
+
 	void	ConfirmSetting(LTBOOL bConfirm);
 
 	int		GetOverall();
@@ -38,8 +40,18 @@ protected:
 	
 	CCycleCtrl*		m_pPerformance;
 	CToggleCtrl*	m_pSoundFilters; 
+	CToggleCtrl*	m_p3DSound;
+	CSliderCtrl*	m_pReverb;
+	CToggleCtrl*	m_pSoundMix;
+
+	void	LoadSoundRows();
+	void	SaveSoundRows();
 
 	LTBOOL	m_bSoundFilters;
+	LTBOOL	m_b3DSound;
+	LTBOOL	m_bSoundMix;
+	int		m_nReverbLevel;		// In percent
+	int		m_nOldReverbLevel;
 	int		m_nOverall;
 
 	uint32	m_nSettingToConfirm;

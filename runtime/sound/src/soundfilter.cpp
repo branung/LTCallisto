@@ -3,6 +3,7 @@
 #include "soundfilter.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <algorithm>
 #include <memory>
@@ -43,31 +44,32 @@ struct SFType
 {
 	const char	*m_pName;
 	bool		m_bWidens;		// The two sides differ even for a mono sound
+	bool		m_bEcho;		// It adds an echo or a room
 	SFParam		m_aParams[CSoundFilter::MAX_PARAMS];
 };
 
 // In the order of the enum. The times are in milliseconds and the frequencies in Hz
 const SFType g_aTypes[SF_NUMTYPES] =
 {
-	{ "Stereo Delay Filter", true, {
+	{ "Stereo Delay Filter", true, true, {
 		{ "Stereo Delay TimeL", 200.0f, 0.01f, 2000.0f }, { "Stereo Delay TimeR", 250.0f, 0.01f, 2000.0f },
 		{ "Stereo Delay Feedback", 0.5f, 0.0f, 1.0f }, { "Stereo Delay Mix", 0.5f, 0.0f, 1.0f } } },
-	{ "Reverb1 Filter", true, {
+	{ "Reverb1 Filter", true, true, {
 		{ "Reverb Time", 200.0f, 1.0f, 1000.0f }, { "Reverb Mix", 0.2f, 0.0f, 1.0f } } },
-	{ "Reverb3 Filter", true, {		// In the order of the SF_R3 enum
+	{ "Reverb3 Filter", true, true, {		// In the order of the SF_R3 enum
 		{ "Reverb Time", 3000.0f, 0.01f, 10000.0f }, { "Reverb PreDelay", 0.0f, 0.0f, 250.0f }, { "Reverb Damping", 5000.0f, 20.0f, 0.0f },
 		{ "Reverb Mix", 0.0f, 0.0f, 1.0f }, { "Reverb Quality", 0.0f, 0.0f, 1.0f }, { "Lowpass Cutoff", 96000.0f, 20.0f, 0.0f },
 		{ "Reverb EAX Environment", 0.0f, 0.0f, 25.0f } } },
-	{ "LowPass Filter", false, {
+	{ "LowPass Filter", false, false, {
 		{ "LowPass Cutoff", 100.0f, 20.0f, 0.0f } } },
-	{ "Resonator EQ Filter", false, {
+	{ "Resonator EQ Filter", false, false, {
 		{ "Resonator Center", 1000.0f, 20.0f, 0.0f }, { "Resonator Width", 200.0f, 20.0f, 0.0f } } },
-	{ "Ring Modulator Filter", true, {
+	{ "Ring Modulator Filter", true, false, {
 		{ "Ring Mod Freq", 2.0f, 1.0f, 0.0f }, { "Ring Mod Mode", 1.0f, 0.0f, 1.0f }, { "Ring Mod Mix", 0.5f, 0.0f, 1.0f } } },
-	{ "Flange Filter", false, {
+	{ "Flange Filter", false, false, {
 		{ "Flange Depth", 6.0f, 1.0f, 1000.0f }, { "Flange Feedback", 0.7f, -0.9f, 0.9f },
 		{ "Flange Mix", 0.5f, 0.0f, 1.0f }, { "Flange SweepRate", 2.0f, 0.01f, 10.0f } } },
-	{ "Autopan Filter", true, {
+	{ "Autopan Filter", true, false, {
 		{ "Autopan Mode", 1.0f, 0.0f, 1.0f }, { "Autopan Rate", 2000.0f, 20.0f, 10000.0f } } },
 };
 
@@ -468,8 +470,13 @@ bool CSoundFilter::SetParam(const char *pName, float fValue)
 	return false;
 }
 
+bool CSoundFilter::IsEcho() const
+{
+	return IsSet() && g_aTypes[m_nType].m_bEcho;
+}
+
 int CSoundFilter::Apply(const void *pData, uint32_t nFrames, int nChannels, int nBits, uint32_t nRate,
-	uint32_t nLoopStart, uint32_t nLoopEnd, bool bCanWiden, std::vector<int16_t> &aOut) const
+	uint32_t nLoopStart, uint32_t nLoopEnd, bool bCanWiden, uint32_t nMaxTail, std::vector<int16_t> &aOut) const
 {
 	if (!IsSet() || !pData || !nFrames || !nRate || (nChannels != 1 && nChannels != 2) || (nBits != 8 && nBits != 16))
 		return 0;
@@ -512,6 +519,30 @@ int CSoundFilter::Apply(const void *pData, uint32_t nFrames, int nChannels, int 
 			else
 				aOut[i] = SF_ToSample((a[0] + a[1]) * 0.5);
 		}
+	}
+
+	if (!bLoop && nMaxTail && type.m_bEcho)
+	{
+		// The echo goes on after the sound, and what is too quiet to hear is cut off its end
+		const int nQuiet = 32;
+		size_t nKeep = aOut.size();
+		aOut.reserve(nKeep + (size_t)nMaxTail * nOut);
+		for (uint32_t i = 0; i < nMaxTail; i++)
+		{
+			double a[2] = { 0.0, 0.0 };
+			pProcess->Step(a[0], a[1]);
+			if (nOut == 1)
+				a[0] = (a[0] + a[1]) * 0.5;
+			bool bHeard = false;
+			for (int c = 0; c < nOut; c++)
+			{
+				aOut.push_back(SF_ToSample(a[c]));
+				bHeard = bHeard || abs(aOut.back()) > nQuiet;
+			}
+			if (bHeard)
+				nKeep = aOut.size();
+		}
+		aOut.resize(nKeep);
 	}
 	return nOut;
 }

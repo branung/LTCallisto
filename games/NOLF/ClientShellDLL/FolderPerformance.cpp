@@ -32,6 +32,10 @@ namespace
 		}
 	}
 	LTBOOL g_bSettingOverall = LTFALSE;
+
+	// Six reverb levels like the original launcher's, in percent of the room's own strength. The default is the middle one of the five that can be heard
+	const int kReverbLevels[] = { 0, 10, 20, 30, 60, 100 };
+	const int kNumReverbLevels = sizeof(kReverbLevels) / sizeof(kReverbLevels[0]);
 }
 
 typedef struct sPerformSetting_t
@@ -80,8 +84,15 @@ extern VarTrack	g_vtUseSoundFilters;
 CFolderPerformance::CFolderPerformance()
 {
 	m_bSoundFilters = LTFALSE;
+	m_b3DSound = LTFALSE;
+	m_bSoundMix = LTFALSE;
+	m_nReverbLevel = 30;
+	m_nOldReverbLevel = 30;
 
 	m_pSoundFilters = LTNULL;
+	m_p3DSound = LTNULL;
+	m_pReverb = LTNULL;
+	m_pSoundMix = LTNULL;
 
 }
 
@@ -105,6 +116,8 @@ LTBOOL CFolderPerformance::Build()
 		kGap = g_pLayoutMgr->GetFolderCustomInt(FOLDER_ID_PERFORMANCE,"ColumnWidth");
 	if (g_pLayoutMgr->HasCustomValue(FOLDER_ID_PERFORMANCE,"SliderWidth"))
 		kWidth = g_pLayoutMgr->GetFolderCustomInt(FOLDER_ID_PERFORMANCE,"SliderWidth");
+	else if (g_pLayoutMgr->HasCustomValue(FOLDER_ID_AUDIO,"SliderWidth"))	// The original page has no slider, so its layout has no width
+		kWidth = g_pLayoutMgr->GetFolderCustomInt(FOLDER_ID_AUDIO,"SliderWidth");
 
 	CreateTitle(IDS_TITLE_PERFORMANCE);
 
@@ -121,7 +134,21 @@ LTBOOL CFolderPerformance::Build()
 	m_pSoundFilters = AddToggle(IDS_SOUNDFILTERS, IDS_HELP_SOUNDFILTERS, kGap, &m_bSoundFilters );
 	m_pSoundFilters->SetOnString(IDS_ON);
 	m_pSoundFilters->SetOffString(IDS_OFF);
-	
+
+	m_p3DSound = AddToggle(IDS_SOUND_3D, IDS_HELP_SOUND_3D, kGap, &m_b3DSound );
+	m_p3DSound->SetOnString(IDS_ON);
+	m_p3DSound->SetOffString(IDS_OFF);
+	m_p3DSound->Enable( (dwAdvancedOptions & AO_SOUND) );
+
+	m_pReverb = AddSlider(IDS_SOUND_REVERB, IDS_HELP_SOUND_REVERB, kGap, kWidth, &m_nReverbLevel);
+	m_pReverb->SetSliderRange(kReverbLevels[0], kReverbLevels[kNumReverbLevels - 1]);
+	m_pReverb->SetSliderStops(kReverbLevels, kNumReverbLevels);
+	m_pReverb->SetShowDisabledPos(LTTRUE);
+
+	m_pSoundMix = AddToggle(IDS_SOUND_MIX, IDS_HELP_SOUND_MIX, kGap, &m_bSoundMix );
+	m_pSoundMix->SetOnString(IDS_ON);
+	m_pSoundMix->SetOffString(IDS_OFF);
+
 
 	// Make sure to call the base class
 	if (! CBaseFolder::Build()) return LTFALSE;
@@ -165,6 +192,7 @@ void    CFolderPerformance::OnFocus(LTBOOL bFocus)
 		m_nOverall = GetOverall();
 		g_bSettingOverall = LTTRUE;
 		m_bSoundFilters = (LTBOOL)g_vtUseSoundFilters.GetFloat();
+		LoadSoundRows();
 		for (int i = 0; i < 6; i++)
 		{
 			char szKey[16];
@@ -180,6 +208,7 @@ void    CFolderPerformance::OnFocus(LTBOOL bFocus)
 	{
 		LTBOOL bRebind = LTFALSE;
 		UpdateData();
+		SaveSoundRows();
 
 		g_vtUseSoundFilters.WriteFloat( (LTFLOAT)m_bSoundFilters );
 		WriteConsoleInt("PerformanceLevel",m_nOverall);
@@ -224,6 +253,46 @@ void    CFolderPerformance::OnFocus(LTBOOL bFocus)
 
 	}
 	CBaseFolder::OnFocus(bFocus);
+}
+
+void CFolderPerformance::LoadSoundRows()
+{
+	m_b3DSound = g_pGameClientShell->Is3DSoundOn();
+	m_bSoundMix = (GetConsoleInt("SoundFilterMix",0) != 0);
+
+	// The nearest of the six, because autoexec.cfg can hold any level
+	const int nLevel = (int)(LTCLAMP(g_pGameClientShell->GetReverbLevel(), 0.0f, 2.0f) * 100.0f + 0.5f);
+	m_nReverbLevel = kReverbLevels[0];
+	for (int i = 1; i < kNumReverbLevels; i++)
+	{
+		if (abs(kReverbLevels[i] - nLevel) < abs(m_nReverbLevel - nLevel))
+			m_nReverbLevel = kReverbLevels[i];
+	}
+	m_nOldReverbLevel = m_nReverbLevel;
+}
+
+// Set what the rows below the filters show, so a change is heard right away
+void CFolderPerformance::SaveSoundRows()
+{
+	UpdateData(LTTRUE);
+
+	g_pGameClientShell->Set3DSound(m_b3DSound);
+	WriteConsoleInt("SoundFilterMix", m_bSoundMix ? 1 : 0);
+
+	if (m_nReverbLevel != m_nOldReverbLevel)
+	{
+		g_pGameClientShell->SetReverbLevel((LTFLOAT)m_nReverbLevel / 100.0f);
+		m_nOldReverbLevel = m_nReverbLevel;
+	}
+}
+
+// The reverb row works only while the sound driver plays 3D sound with reverb, which changes when the sound restarts
+LTBOOL CFolderPerformance::Render(HSURFACE hDestSurf)
+{
+	const LTBOOL b3DSound = g_pGameClientShell->Is3DSoundOn();
+	m_pReverb->Enable(b3DSound && g_pGameClientShell->HasReverb());
+	m_pSoundMix->Enable(b3DSound && m_bSoundFilters);
+	return CBaseFolder::Render(hDestSurf);
 }
 
 void CFolderPerformance::ConfirmSetting(LTBOOL bConfirm)
@@ -340,6 +409,8 @@ LTBOOL CFolderPerformance::OnLeft()
 				UpdateData(LTFALSE);
 			}
 		}
+		else
+			SaveSoundRows();
 	}
 	return bHandled;
 }
@@ -384,6 +455,8 @@ LTBOOL CFolderPerformance::OnRight()
 				UpdateData(LTFALSE);
 			}
 		}
+		else
+			SaveSoundRows();
 	}
 	return bHandled;
 	
@@ -402,7 +475,10 @@ LTBOOL CFolderPerformance::OnLButtonUp(int x, int y)
 			return OnRight();
 		}
 	}
-	return CBaseFolder::OnLButtonUp(x, y);
+	LTBOOL bHandled = CBaseFolder::OnLButtonUp(x, y);
+	if (bHandled)
+		SaveSoundRows();
+	return bHandled;
 }
 
 LTBOOL CFolderPerformance::OnRButtonUp(int x, int y)

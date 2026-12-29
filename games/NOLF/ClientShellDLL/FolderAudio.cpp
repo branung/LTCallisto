@@ -24,10 +24,6 @@ namespace
 {
 	int kGap = 0;
 	int kWidth = 0;
-
-	// Six reverb levels like the original launcher's, in percent of the room's own strength. The default is the middle one of the five that can be heard
-	const int kReverbLevels[] = { 0, 10, 20, 30, 60, 100 };
-	const int kNumReverbLevels = sizeof(kReverbLevels) / sizeof(kReverbLevels[0]);
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -42,15 +38,10 @@ CFolderAudio::CFolderAudio()
 	m_nMusicVolume=MUSIC_DEFAULT_VOL;
     m_bSoundQuality=LTFALSE;
     m_bOldSoundQuality = LTFALSE;
-	m_b3DSound = LTFALSE;
-	m_nReverbLevel = 30;
-	m_nOldReverbLevel = 30;
 
     m_pSoundVolumeCtrl=LTNULL;
     m_pMusicVolumeCtrl=LTNULL;
     m_pSoundQualityCtrl=LTNULL;
-	m_p3DSoundCtrl=LTNULL;
-	m_pReverbCtrl=LTNULL;
 
 }
 
@@ -81,19 +72,6 @@ LTBOOL CFolderAudio::Build()
 	m_pSoundQualityCtrl->SetOnString(IDS_SOUND_HIGH);
 	m_pSoundQualityCtrl->SetOffString(IDS_SOUND_LOW);
 	m_pSoundQualityCtrl->Enable( (dwAdvancedOptions & AO_SOUND) );
-
-	m_p3DSoundCtrl=AddToggle(IDS_SOUND_3D, IDS_HELP_SOUND_3D, kGap, &m_b3DSound);
-	m_p3DSoundCtrl->SetOnString(IDS_ON);
-	m_p3DSoundCtrl->SetOffString(IDS_OFF);
-	m_p3DSoundCtrl->Enable( (dwAdvancedOptions & AO_SOUND) );
-
-	m_pReverbCtrl=AddSlider(IDS_SOUND_REVERB, IDS_HELP_SOUND_REVERB, kGap, kWidth, &m_nReverbLevel);
-	m_pReverbCtrl->SetSliderRange(kReverbLevels[0], kReverbLevels[kNumReverbLevels - 1]);
-	m_pReverbCtrl->SetSliderStops(kReverbLevels, kNumReverbLevels);
-	m_pReverbCtrl->SetShowDisabledPos(LTTRUE);
-
-	// The page's layout is for three rows, so the two added ones move it up by half their height
-	m_PageRect.top = g_pLayoutMgr->GetFolderPageRect(FOLDER_ID_AUDIO).top - (m_p3DSoundCtrl->GetHeight() + m_pReverbCtrl->GetHeight()) / 2 - m_nItemSpacing;
 
 //	pToggle = AddToggle(IDS_SOUND_MUSICENABLED, IDS_HELP_MUSIC, kGap, &m_bMusicOn);
 
@@ -190,18 +168,6 @@ void CFolderAudio::LoadSoundSettings()
 
 	m_bOldMusicOn = m_bMusicOn = (m_nMusicVolume != MUSIC_MIN_VOL);
 	m_bOldSoundQuality = m_bSoundQuality = pSettings->GetBoolVar("sound16bit");
-
-	m_b3DSound = g_pGameClientShell->Is3DSoundOn();
-
-	// The nearest of the six, because autoexec.cfg can hold any level
-	const int nLevel = (int)(LTCLAMP(g_pGameClientShell->GetReverbLevel(), 0.0f, 2.0f) * 100.0f + 0.5f);
-	m_nReverbLevel = kReverbLevels[0];
-	for (int i = 1; i < kNumReverbLevels; i++)
-	{
-		if (abs(kReverbLevels[i] - nLevel) < abs(m_nReverbLevel - nLevel))
-			m_nReverbLevel = kReverbLevels[i];
-	}
-	m_nOldReverbLevel = m_nReverbLevel;
     UpdateData(LTFALSE);
 
 }
@@ -248,26 +214,11 @@ void CFolderAudio::SaveSoundSettings()
 		m_bOldSoundQuality = m_bSoundQuality;
 	}
 
-	g_pGameClientShell->Set3DSound(m_b3DSound);
-
-	if (m_nReverbLevel != m_nOldReverbLevel)
-	{
-		g_pGameClientShell->SetReverbLevel((LTFLOAT)m_nReverbLevel / 100.0f);
-		m_nOldReverbLevel = m_nReverbLevel;
-	}
-
 	// Enable/Disable the volume controls based on m_bSoundOn and m_bMusicOn
 	//EnableDisableControls();
 }
 
 
-
-// The reverb row works only while the sound driver plays 3D sound with reverb, which changes when the sound restarts
-LTBOOL CFolderAudio::Render(HSURFACE hDestSurf)
-{
-	m_pReverbCtrl->Enable(g_pGameClientShell->Is3DSoundOn() && g_pGameClientShell->HasReverb());
-	return CBaseFolder::Render(hDestSurf);
-}
 
 // Override the left and right controls so that the volumes can be changed
 LTBOOL CFolderAudio::OnLeft()

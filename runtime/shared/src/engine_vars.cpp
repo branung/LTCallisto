@@ -474,6 +474,8 @@ LTCommandVar	*g_pNameVar = LTNULL;
 LTBOOL		g_bUpdateServer = LTTRUE;
 
 int32	g_nSoundDebugLevel = 0;
+// A sound with a filter can be a 3D sound too, and its echo fades out after it. NOLF's menu sets it. Client only.
+int32	g_bSoundFilterMix = 0;
 const char*	g_CV_SoundDriver = NULL; // "DirectSound" makes a Windows build with OpenAL use the DirectSound driver. Read when the sound starts
 // Whether the OpenAL driver is heard while another window is in front. DirectSound isn't, so Windows starts at 0
 #ifdef _WIN32
@@ -655,6 +657,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("CollideParticles", &g_CV_CollideParticles),
 	EV_LONG("SoundShowCounts", &g_bSoundShowCounts),
 	EV_LONG("SoundDebugLevel", &g_nSoundDebugLevel),
+	EV_LONG("SoundFilterMix", &g_bSoundFilterMix),
 	EV_STRING("SoundDriver", &g_CV_SoundDriver),
 	EV_LONG("SoundInBackground", &g_nSoundInBackground),
 	EV_LONG("MusicTrace", &g_nMusicTrace),

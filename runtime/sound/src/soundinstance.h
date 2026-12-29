@@ -204,6 +204,13 @@ public:
 	CSoundFilter &	GetFilter( )
 	{ return m_Filter; }
 
+	// How long its echo goes on after it, in ms
+	uint32			GetTailTime( ) const
+	{ return m_dwTailTime; }
+
+	// Play the rest of rFrom's echo, by taking over its channel
+	LTRESULT		InitTail( CSoundInstance &rFrom );
+
 protected:
 
 	virtual LTRESULT StartRendering( )
@@ -215,7 +222,10 @@ protected:
 	bool			GetLoopBlock( S32 &nStart, S32 &nEnd );
 
 	// Fill m_aFiltered and rWaveFormat. False when the sound has to play as it is
-	bool			FilterSound( uint32 nPlayBackRate, WAVEFORMATEX &rWaveFormat );
+	bool			FilterSound( uint32 nPlayBackRate, bool bCanWiden, WAVEFORMATEX &rWaveFormat );
+
+	// A filter works on the sound itself, so it has to be decompressed first. A sound that can't be loses its filter.
+	void			DecompressForFilter( );
 
 protected:
 
@@ -273,6 +283,8 @@ protected:
 	// The filter, and the sound as it leaves it. The driver can read that for as long as the sound plays
 	CSoundFilter			m_Filter;
 	std::vector<int16_t>	m_aFiltered;
+	uint32					m_dwTailTime;
+	bool					m_bTail;		// Made by InitTail
 
 	// for sound type support
 	uint8			m_nSoundClass;

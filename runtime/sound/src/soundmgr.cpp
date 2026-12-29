@@ -36,6 +36,7 @@ implements_also(CSoundMgr, Default, ILTSoundMgr, Client)
 //#define MODPROVIDER
 
 extern int32 g_CV_ForceNoSound;
+extern int32 g_bSoundFilterMix;
 
 #define EAX_ENVIRONMENT_GENERIC     LS_ROOM_GENERIC
 #define EAX_ENVIRONMENT_COUNT       LS_ROOM_TYPE_COUNT
@@ -205,6 +206,7 @@ CSoundMgr::CSoundMgr()
 
     m_bSWReverb = false;
     m_b3DReverb = false;
+    m_bMixedFilters = false;
     m_fReverbVolume = 0.0f;
 
     m_dwReverbAcoustics = 0;//EAX_ENVIRONMENT_GENERIC; -- MIKCOP
@@ -1406,6 +1408,17 @@ LTRESULT CSoundMgr::Update()
     if (!m_dwNumSoundInstances)
         return LT_OK;
 
+    // A filtered sound changes channels when the mixing does, and goes on from where it is
+    if (m_bMixedFilters != MixFilters())
+    {
+        m_bMixedFilters = MixFilters();
+        for (dwIndex = 0; dwIndex < m_dwNumSoundInstances; dwIndex++)
+        {
+            if (m_SoundInstanceList[dwIndex]->GetFilter().IsSet())
+                m_SoundInstanceList[dwIndex]->Silence();
+        }
+    }
+
     // Preupdate the sounds
     for (dwIndex = 0; dwIndex < m_dwNumSoundInstances; dwIndex++)
     {
@@ -1479,8 +1492,10 @@ LTRESULT CSoundMgr::Update()
         if (!pSoundInstance->GetSoundBuffer()->CanPlay(*pSoundInstance))
             continue;
 
-        // A sound with a filter plays on an ordinary channel
-        const bool bFiltered = pSoundInstance->GetFilter().IsSet();
+        // A sound with a filter plays on an ordinary channel. When they mix, only an echo without a position does,
+        // because it needs no reverb and keeps its two sides there
+        const bool bFiltered = pSoundInstance->GetFilter().IsSet() && (!MixFilters() ||
+            (pSoundInstance->GetType() != SOUNDTYPE_3D && pSoundInstance->GetFilter().IsEcho()));
 
         // Handle streaming sounds
         if (pSoundInstance->GetSoundBuffer()->GetSoundBufferFlags() & SOUNDBUFFERFLAG_STREAM)
@@ -1582,6 +1597,7 @@ LTRESULT CSoundMgr::Update()
         // If the sound has finished playing, it can be removed if it doesn't have a handle...
         if (!pSoundInstance->UpdateTimer(dwFrameTime))
         {
+            StartTail(*pSoundInstance);
             pSoundInstance->Stop();
 
             // If the sound doesn't have a handle, or isn't being controlled by the server, then we can remove it.
@@ -3142,6 +3158,35 @@ LTRESULT CSoundMgr::SetSoundFilterParam(HLTSOUND hSound, const char *pParam, flo
 }
 
 #endif
+
+bool CSoundMgr::MixFilters() const
+{
+    return g_bSoundFilterMix && m_nMax3DSamples > 0;
+}
+
+void CSoundMgr::StartTail(CSoundInstance &rEnding)
+{
+    if (!rEnding.GetTailTime() || !rEnding.GetSoundBuffer() || (!rEnding.GetSample() && !rEnding.Get3DSample()) ||
+        (rEnding.GetSoundInstanceFlags() & SOUNDINSTANCEFLAG_FADE) || m_dwNumSoundInstances >= SOUNDMGR_MAXSOUNDINSTANCES)
+        return;
+
+    CSoundInstance *pTail;
+    if (rEnding.GetType() == SOUNDTYPE_LOCAL)
+        pTail = m_LocalSoundInstanceBank.Allocate();
+    else if (rEnding.GetType() == SOUNDTYPE_AMBIENT)
+        pTail = m_AmbientSoundInstanceBank.Allocate();
+    else
+        pTail = m_3DSoundInstanceBank.Allocate();
+    if (!pTail)
+        return;
+
+    m_SoundInstanceList[m_dwNumSoundInstances] = pTail;
+    const uint32 dwListIndex = m_dwNumSoundInstances++;
+    const bool bOK = pTail->InitTail(rEnding) == LT_OK;
+    pTail->SetListIndex(dwListIndex);
+    if (!bOK)
+        RemoveInstance(*pTail);
+}
 
 CSoundInstance *CSoundMgr::FindPlayedInstance(HLTSOUND hSound)
 {
