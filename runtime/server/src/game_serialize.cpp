@@ -49,6 +49,7 @@ uint32 sm_LT1NumPortals();
 SUserPortal *sm_LT1Portal(uint32 nIndex);
 
 #include "iltmodel.h"
+#include "era_vars.h"
 static ILTModel *model_interface ;
 define_holder_to_instance(ILTModel, model_interface, Server);
 
@@ -776,12 +777,16 @@ static LTRESULT sm_CreateNextObject(ILTStream *pStream,
 			ANIMTRACKERID NewID;
 			GS_STREAM_READ(NewID);
 
+			// LT2MainTrackerOnly: read the others past, because the game adds its own again
+			LTAnimTracker cSkipped;
+			const bool bSkip = g_bLT2MainTrackerOnly && NewID != MAIN_TRACKER;
+
 			//now lets actually create our anim tracker (if it isn't the main one)
-			if(NewID != MAIN_TRACKER)
+			if(NewID != MAIN_TRACKER && !bSkip)
 				model_interface->AddTracker((HOBJECT)pObj, NewID);
 
 			//now get the tracker
-			LTAnimTracker* pTracker = pInst->GetTracker(NewID);
+			LTAnimTracker* pTracker = bSkip ? &cSkipped : pInst->GetTracker(NewID);
 			assert(pTracker);
 
 			//read in all the properties for it

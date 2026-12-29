@@ -105,6 +105,8 @@ static const LT2Var g_aNOLFLT2Vars[] =
     { "LT2CompPos16",              "1", LT2_BOTH },
     // LT2TerrainNotSent: the client walks its own terrain sections and not the server's as well
     { "LT2TerrainNotSent",         "1", LT2_SERVER },
+    // LT2MainTrackerOnly: a save brings back only a character's main animation, and the character adds the rest itself
+    { "LT2MainTrackerOnly",        "1", LT2_SERVER },
     // LT1ServerCommands: the server gets each frame's keys before its tick, and hears of the Run Lock key
     { "LT1ServerCommands",         "1", LT2_BOTH },
     // UpdateElapsedTime: above 100 fps an object that updates every 0.01 s moves by the time since its last update,

@@ -372,6 +372,9 @@ int32	g_bLT2CompPos16 = 0;
 // The server doesn't send its own copy of an LT2 terrain section, because the client makes one too and would walk the
 // terrain twice. Server only
 int32	g_bLT2TerrainNotSent = 0;
+// Loading a save restores a model's main animation tracker and no other, as in LT 2.2, because NOLF's characters add theirs
+// again when they load. With both, each load and save added a set until the model was full and the load crashed. Server only
+int32	g_bLT2MainTrackerOnly = 0;
 // A tracked sound is done when its timer is, at its duration plus half of it or 0.5 s, whichever is less. Jupiter adds more
 // to a long sound and also waits for every client to finish it. Server only
 int32	g_bLT2SoundTimer = 0;
@@ -831,6 +834,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_FLOAT("LT2StairGap", &g_fLT2StairGap),
 	EV_LONG("LT2CompPos16", &g_bLT2CompPos16),
 	EV_LONG("LT2TerrainNotSent", &g_bLT2TerrainNotSent),
+	EV_LONG("LT2MainTrackerOnly", &g_bLT2MainTrackerOnly),
 	EV_LONG("LT2SoundTimer", &g_bLT2SoundTimer),
 	EV_LONG("LT2ReverbRoomType", &g_bLT2ReverbRoomType),
 	EV_LONG("LT2CollideWithWorld", &g_bLT2CollideWithWorld),
