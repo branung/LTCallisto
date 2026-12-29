@@ -108,7 +108,7 @@ void d3d_DrawSolidWorldModel(const ViewParams& Params, LTObject *pObj)
 }
 
 // Is polygon 0 SURF_ADDITIVE? LT2 draws such a translucent WorldModel ONE/ONE with the fog color 0.
-static bool d3d_IsLT2AdditiveWorldModel(const LTObject *pObj)
+bool d3d_IsLT2AdditiveWorldModel(const LTObject *pObj)
 {
 	const WorldModelInstance *pInstance = (const WorldModelInstance*)pObj;
 	const WorldBsp *pBsp = pInstance->GetOriginalBsp();
@@ -122,6 +122,23 @@ static bool d3d_IsLT2AdditiveWorldModel(const LTObject *pObj)
 // The object color and alpha of the WorldModel being drawn under LT2WorldModelColor, white otherwise.
 // CRenderShader_Gouraud_Texture_Translucent multiplies its pixels by it.
 uint32 g_nLT2WorldModelColor = 0xFFFFFFFF;
+
+// True while an additive WorldModel is drawn under LT2WorldModelAdditive, in the
+// world or the sky. CRenderShader_Gouraud_Texture_Translucent then blends ONE / ONE.
+bool g_bLT2WorldModelAdditiveBlend = false;
+
+// The object's color tints an additive WorldModel, so black is a light that is off.
+void d3d_BeginLT2AdditiveWorldModel(const LTObject *pObj)
+{
+	g_bLT2WorldModelAdditiveBlend = true;
+	g_nLT2WorldModelColor = RGBA_MAKE(pObj->m_ColorR, pObj->m_ColorG, pObj->m_ColorB, 255);
+}
+
+void d3d_EndLT2AdditiveWorldModel()
+{
+	g_bLT2WorldModelAdditiveBlend = false;
+	g_nLT2WorldModelColor = 0xFFFFFFFF;
+}
 
 static void d3d_DrawTranslucentWorldModel(const ViewParams& Params, LTObject *pObj)
 {
@@ -140,7 +157,9 @@ static void d3d_DrawTranslucentWorldModel(const ViewParams& Params, LTObject *pO
 		StateSet ssDestBlend(D3DRS_DESTBLEND, D3DBLEND_ONE);
 		StateSet ssFogAddBlend(D3DRS_FOGCOLOR, 0);
 
+		d3d_BeginLT2AdditiveWorldModel(pObj);
 		d3d_DrawSolidWorldModel(Params, pObj);
+		d3d_EndLT2AdditiveWorldModel();
 	}
 	else if(pObj->m_Flags2 & FLAG2_ADDITIVE)
 	{

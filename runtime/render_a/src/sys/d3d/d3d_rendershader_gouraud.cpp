@@ -415,6 +415,7 @@ void CRenderShader_Gouraud_Texture::GetMemStats(CMemStats_World &cMemStats) cons
 // CRenderShader_Gouraud_Texture_Translucent implementation
 
 extern uint32 g_nLT2WorldModelColor; // drawworldmodel.cpp
+extern bool g_bLT2WorldModelAdditiveBlend; // drawworldmodel.cpp
 
 void CRenderShader_Gouraud_Texture_Translucent::PreFlush()
 {
@@ -427,8 +428,8 @@ void CRenderShader_Gouraud_Texture_Translucent::PreFlush()
 	PD3DDEVICE->GetRenderState(D3DRS_ZWRITEENABLE, (DWORD*)&m_nOldZWrite);
 
 	PD3DDEVICE->SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
-	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, g_bLT2WorldModelAdditiveBlend ? D3DBLEND_ONE : D3DBLEND_SRCALPHA);
+	PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, g_bLT2WorldModelAdditiveBlend ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
 
 	PD3DDEVICE->SetRenderState(D3DRS_ZWRITEENABLE, 0);
 

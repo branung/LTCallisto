@@ -18,6 +18,11 @@
 extern void d3d_DrawPolyGrid(const ViewParams &Params, LTObject *pGrid);
 extern void d3d_DrawSprite(const ViewParams &Params, LTObject *pObj);
 
+// drawworldmodel.cpp
+bool d3d_IsLT2AdditiveWorldModel(const LTObject *pObj);
+void d3d_BeginLT2AdditiveWorldModel(const LTObject *pObj);
+void d3d_EndLT2AdditiveWorldModel();
+
 void d3d_DrawSkyObjects(const ViewParams& SkyParams)
 {
 	// Narrow the viewport to the sky rectangle or else D3D stretches the sky across the whole screen.
@@ -118,6 +123,11 @@ void d3d_DrawSkyObjects(const ViewParams& SkyParams)
 					CD3D_RenderWorld *pWorldModel = g_Device.m_pRenderWorld->FindWorldModel(pInstance->m_pOriginalBsp->m_WorldName);
 					if (pWorldModel)
 					{
+						// The sun and moon glows are additive
+						const bool bAdditive = g_bLT2WorldModelAdditive && d3d_IsLT2AdditiveWorldModel(pSkyObject);
+						if (bAdditive)
+							d3d_BeginLT2AdditiveWorldModel(pSkyObject);
+
 						// LT1 transforms each sky polygon by the object's own matrix before drawing it.
 						// A sky WorldModel with a Rotation property draws unrotated without this
 						if (g_bLT1SkyObjectTransform)
@@ -138,6 +148,8 @@ void d3d_DrawSkyObjects(const ViewParams& SkyParams)
 						{
 							pWorldModel->Draw(SkyParams, true);
 						}
+						if (bAdditive)
+							d3d_EndLT2AdditiveWorldModel();
 					}
 				}
 
