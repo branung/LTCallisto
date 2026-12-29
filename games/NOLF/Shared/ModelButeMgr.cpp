@@ -366,9 +366,8 @@ LTBOOL CModelButeMgr::Init(CLTCSBase *pInterface, const char* szAttributeFile)
         m_aModels[iModel].m_fModelMaxArmor = (LTFLOAT)m_buteMgr.GetDouble(s_aTagName, MODELBMGR_MODEL_MAX_ARMOR);
 	}
 
-	// Free up butemgr's memory and what-not.
-
-	m_buteMgr.Term();
+	// The butemgr stays loaded, as in retail, because the player setup page and
+	// multiplayer look up skins and heads through GetButeMgr
 
     return LTTRUE;
 }
@@ -416,6 +415,8 @@ void CModelButeMgr::Term()
 		debug_deletea(m_aNScripts);
         m_aNScripts = LTNULL;
 	}
+
+	m_buteMgr.Term();
 
     g_pModelButeMgr = LTNULL;
 }

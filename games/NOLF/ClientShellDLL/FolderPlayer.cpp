@@ -292,7 +292,8 @@ void    CFolderPlayer::OnFocus(LTBOOL bFocus)
 		}
 
 		LTBOOL bChanged = LTFALSE;
-		char szTemp[32];
+		// Was 32, which a skin's name and path don't fit
+		char szTemp[256];
 		SAFE_STRCPY(szTemp,g_vtPlayerModel.GetStr() );
 		if (strcmp(szTemp,m_szPlayerModel) != 0)
 			bChanged = LTTRUE;
