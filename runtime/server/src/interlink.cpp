@@ -2,11 +2,14 @@
 #include "interlink.h"
 #include "servermgr.h"
 #include "soundtrack.h"
+#include "era_vars.h"
 
-static LTBOOL DoesLinkExist(LTObject *pOwner, void *pOther, uint32 linkType)
+// How many links pOwner has to pOther
+static uint32 CountLinks(LTObject *pOwner, void *pOther, uint32 linkType)
 {
 	LTLink *pListHead, *pCur;
 	InterLink *pLink;
+	uint32 nLinks = 0;
 
 	pListHead = &pOwner->sd->m_Links;
 	pCur = pListHead->m_pNext;
@@ -15,12 +18,12 @@ static LTBOOL DoesLinkExist(LTObject *pOwner, void *pOther, uint32 linkType)
 		pLink = (InterLink*)pCur->m_pData;
 
 		if(pLink->m_Type == linkType && pLink->m_pOwner == pOwner && pLink->m_pOther == pOther)
-			return LTTRUE;
+			++nLinks;
 
 		pCur = pCur->m_pNext;
 	}
 
-	return LTFALSE;
+	return nLinks;
 }
 
 
@@ -134,8 +137,11 @@ void BreakInterLinks(LTObject *pObj, uint32 linkType, LTBOOL bNotify)
 LTRESULT CreateInterLink(LTObject *pOwner, void *pOther, uint32 linkType)
 {
 
-	// Don't link them if they already are.
-	if( DoesLinkExist( pOwner, pOther, linkType ))
+	// Don't link them if they already are (or, with LT2InterLinkRepeat, are often enough).
+	uint32 nMaxLinks = 1;
+	if (linkType == LINKTYPE_INTERLINK && g_nLT2InterLinkRepeat > 1)
+		nMaxLinks = (uint32)g_nLT2InterLinkRepeat;
+	if( CountLinks( pOwner, pOther, linkType ) >= nMaxLinks )
 		return LT_OK;
 
 	if (pOwner == pOther)

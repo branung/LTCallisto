@@ -118,6 +118,8 @@ static const LT2Var g_aNOLFLT2Vars[] =
     { "LT2TerrainNotSent",         "1", LT2_SERVER },
     // LT2MainTrackerOnly: a save brings back only a character's main animation, and the character adds the rest itself
     { "LT2MainTrackerOnly",        "1", LT2_SERVER },
+    // LT2InterLinkRepeat: an object may link to another more than once, so a cutscene still hears that its last speaker is gone
+    { "LT2InterLinkRepeat",        "32", LT2_SERVER },
     // LT1ServerCommands: the server gets each frame's keys before its tick, and hears of the Run Lock key
     { "LT1ServerCommands",         "1", LT2_BOTH },
     // UpdateElapsedTime: above 100 fps an object that updates every 0.01 s moves by the time since its last update,

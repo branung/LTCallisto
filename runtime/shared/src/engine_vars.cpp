@@ -387,6 +387,10 @@ int32	g_bLT2TerrainNotSent = 0;
 // Loading a save restores a model's main animation tracker and no other, as in LT 2.2, because NOLF's characters add theirs
 // again when they load. With both, each load and save added a set until the model was full and the load crashed. Server only
 int32	g_bLT2MainTrackerOnly = 0;
+// The most links one object may have to one other. LT 2.2 makes one each time it's asked and breaks one at a time, so an
+// object that remembers another in two places needs two. LT 2.2 has no limit, but NOLF's triggers link at every touch and
+// a save counts links in 16 bits. 0 or 1 keeps a single link. Server only
+int32	g_nLT2InterLinkRepeat = 0;
 // A tracked sound is done when its timer is, at its duration plus half of it or 0.5 s, whichever is less. Jupiter adds more
 // to a long sound and also waits for every client to finish it. Server only
 int32	g_bLT2SoundTimer = 0;
@@ -859,6 +863,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2CompPos16", &g_bLT2CompPos16),
 	EV_LONG("LT2TerrainNotSent", &g_bLT2TerrainNotSent),
 	EV_LONG("LT2MainTrackerOnly", &g_bLT2MainTrackerOnly),
+	EV_LONG("LT2InterLinkRepeat", &g_nLT2InterLinkRepeat),
 	EV_LONG("LT2SoundTimer", &g_bLT2SoundTimer),
 	EV_LONG("LT2ReverbRoomType", &g_bLT2ReverbRoomType),
 	EV_LONG("LT2CollideWithWorld", &g_bLT2CollideWithWorld),
