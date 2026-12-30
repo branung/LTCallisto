@@ -572,7 +572,10 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 			(fAlpha < 0.99f || (nPieceFlags2 & (FLAG2_LT2_5BLEND | FLAG2_LT2_5FADE)));
 		const bool bLT2_5Blend = bLT2_5SrcAlpha || (g_bLT2_5ModelBlend &&
 			(nPieceFlags2 & (FLAG2_ADDITIVE | FLAG2_MULTIPLY)));
-		if ((((g_bLT1ObjectColor || g_bLT2ModelBlend) && fAlpha < 0.99f) || bLT2_5Blend) &&
+		// An additive or multiply model blends at any stored alpha but 255. An Alpha of 0.999 is stored as 254
+		const bool bLT2FlagBlend = g_bLT2ModelBlend && fAlpha * 255.0f < 254.5f &&
+			(nPieceFlags2 & (FLAG2_ADDITIVE | FLAG2_MULTIPLY));
+		if ((((g_bLT1ObjectColor || g_bLT2ModelBlend) && fAlpha < 0.99f) || bLT2FlagBlend || bLT2_5Blend) &&
 			pCurrRenderStyle->GetRenderPassCount() == 1 &&
 			pCurrRenderStyle->GetRenderPass(0, &OriginalRenderPass) &&
 			OriginalRenderPass.BlendMode == RENDERSTYLE_NOBLEND)
