@@ -156,8 +156,19 @@ static bool V56TexDimsRead(const char *pszName, uint32 *pWidth, uint32 *pHeight,
 		return false;
 	}
 
-	// DTX header: int32 resource type, int32 version, uint16 width, uint16 height
-	struct { int32 m_nType; int32 m_nVersion; uint16 m_nWidth; uint16 m_nHeight; } head;
+	// The start of the DTX header, as in dtxmgr.h
+	struct
+	{
+		int32 m_nType;
+		int32 m_nVersion;
+		uint16 m_nWidth;
+		uint16 m_nHeight;
+		uint16 m_nMipmaps;
+		uint16 m_nSections;
+		int32 m_nFlags;
+		int32 m_nUserFlags;
+		uint8 m_Extra[12];
+	} head;
 	bool bOk = (pStream->Read(&head, sizeof(head)) == LT_OK);
 	pStream->Release();
 
@@ -167,8 +178,12 @@ static bool V56TexDimsRead(const char *pszName, uint32 *pWidth, uint32 *pHeight,
 		return false;
 	}
 
-	*pWidth = head.m_nWidth;
-	*pHeight = head.m_nHeight;
+	// m_Extra[4] places the texture as if it were that many mipmaps smaller, so a 128 can stand in for a 64.
+	// Only version -5 defines it. LithTech 1.0 textures carry stray values there.
+	uint32 nShift = (head.m_nVersion == -5) ? LTMIN((uint32)head.m_Extra[4], (uint32)15) : 0;
+
+	*pWidth = LTMAX((uint32)head.m_nWidth >> nShift, (uint32)1);
+	*pHeight = LTMAX((uint32)head.m_nHeight >> nShift, (uint32)1);
 	return true;
 }
 
