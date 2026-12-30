@@ -278,6 +278,14 @@ void CPopupText::CreateScaleFX(char *szFXName)
 			LTNULL, LTNULL, pSFX);
 		m_SFXArray.Add(pSFX);
 
+		// The dimming behind a popup fills a 4:3 view, so widen it to fill a wider one
+		if (pSFX->GetObject() && stricmp(szFXName, "PopupBackground") == 0)
+		{
+			LTVector vScale = pScaleFX->vInitialScale;
+			vScale.x *= g_pInterfaceResMgr->GetWideRatio();
+			g_pLTClient->SetObjectScale(pSFX->GetObject(), &vScale);
+		}
+
 		if (pScaleFX->eType == SCALEFX_MODEL)
 		{
 			HOBJECT hObj = pSFX->GetObject();
