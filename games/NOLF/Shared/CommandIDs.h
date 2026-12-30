@@ -68,6 +68,7 @@
 #define COMMAND_ID_TEAM_MESSAGE		77
 #define COMMAND_ID_INVENTORY		78
 #define COMMAND_ID_LEFT_SHORT		79
+#define COMMAND_ID_TOGGLE_ZOOM		81
 
 // Special command ids...
 
@@ -81,6 +82,9 @@
 #define PLAYER_CMD_LAST		COMMAND_ID_LOOKDOWN		// 17
 
 #define PLAYER_CMD_BIT(id)	(((uint32)1) << (id))
+
+// Not a command: tells the server a light stick tilt is walking
+#define PLAYER_CMD_PADWALK	COMMAND_ID_UNUSED		// 18
 
 
 #endif // __COMMAND_IDS_H__

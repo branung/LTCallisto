@@ -7,6 +7,7 @@
 #include "FolderCommands.h"
 #include "FolderCustomControls.h"
 #include "ClientRes.h"
+#include "PadControls.h"
 #include "GameSettings.h"
 #include "InterfaceMgr.h"
 #include "GameSettings.h"
@@ -277,6 +278,15 @@ void CFolderControls::ConfirmSetting(LTBOOL bConfirm)
 			{
 				ClearBindings();
 				g_pLTClient->ReadConfigFile ("defctrls.cfg");
+
+				// defctrls.cfg has no controller bindings, so add the default ones
+				if (g_pInterfaceMgr->GetAdvancedOptions() & AO_JOYSTICK)
+				{
+					PadApplyLayout(true);
+					m_bUseJoystick = g_pInterfaceMgr->GetSettings()->UseJoystick();
+					m_pJoystickCtrl->Enable(m_bUseJoystick);
+					UpdateData(LTFALSE);
+				}
 			}
 	        g_pLTClient->WriteConfigFile("autoexec.cfg");
 

@@ -6395,6 +6395,8 @@
 #define IDS_HELP_BANDWIDTH_CYCLE        20565
 #define IDS_HELP_BANDWIDTH_EDIT         20566
 #define IDS_BANDWIDTH_EDIT              20567
+#define IDS_CONTROL_TOGGLE_ZOOM         20568
+#define IDS_ACTIONSTRING_TOGGLEZOOM     20569
 
 // Next default values for new objects
 // 

@@ -111,6 +111,7 @@ add_library(${PROJECT_NAME} SHARED
 	InterfaceTimer.cpp
 	IpMgr.cpp
 	JoystickAxis.cpp
+	PadControls.cpp
 	KeyFixes.cpp
 	KeyState.cpp
 	LaserBeam.cpp

@@ -47,6 +47,7 @@ CJoystickAxisBase::CJoystickAxisBase()
 	m_sActionDigitalLow[0] = '\0';
 	m_sActionDigitalHigh[0] = '\0';
 	m_sActionAnalog[0] = '\0';
+	m_sActionAnalogOld[0] = '\0';
 	m_sDeadZoneConsoleVar[0] = '\0';
 
 	// numbers used to make the scale from the slider
@@ -373,7 +374,14 @@ void CJoystickAxisBase::GetJoystickBindingInfo(CLTClient *pClientDE)
 			GameAction* pDigitalLowAction = NULL;
 			GameAction* pDigitalHighAction = NULL;
 			GameAction* pAnalogAction = NULL;
-			GameAction* pAction = pCurrentBinding->pActionHead;
+
+			// The engine lists each action of an axis as its own binding
+			for (DeviceBinding* pSame = pBinding; pSame != NULL; pSame = pSame->pNext)
+			{
+			if (stricmp(pSame->strDeviceName, pCurrentBinding->strDeviceName) != 0 ||
+				stricmp(pSame->strTriggerName, pCurrentBinding->strTriggerName) != 0) continue;
+
+			GameAction* pAction = pSame->pActionHead;
 
 			// go through all actions looking for our actions
 			while (pAction != NULL)
@@ -383,11 +391,13 @@ void CJoystickAxisBase::GetJoystickBindingInfo(CLTClient *pClientDE)
 				{
 //					pClientDE->CPrint("Checking action = %s", sActionName ); // BLB TEMP
 					if (stricmp(sActionName, m_sActionAnalog) == 0) pAnalogAction = pAction;
+					if (m_sActionAnalogOld[0] && stricmp(sActionName, m_sActionAnalogOld) == 0) pAnalogAction = pAction;
 					if (stricmp(sActionName, m_sActionDigitalHigh) == 0) pDigitalHighAction = pAction;
 					if (stricmp(sActionName, m_sActionDigitalLow) == 0) pDigitalLowAction = pAction;
 				}
 				pAction = pAction->pNext;
-				if (pAction == pCurrentBinding->pActionHead) break;
+				if (pAction == pSame->pActionHead) break;
+			}
 			}
 
 			// if we found an analog action set up the variables for it
@@ -437,6 +447,14 @@ void CJoystickAxisBase::GetJoystickBindingInfo(CLTClient *pClientDE)
 				m_fRangeScaleMin = pCurrentBinding->nRangeScaleMin;
 				m_fRangeScaleMax = pCurrentBinding->nRangeScaleMax;
 				m_fRangeScalePreCenterOffset = pCurrentBinding->nRangeScalePreCenterOffset;
+				if (!m_bAnalog)
+				{
+					// A digital axis uses the device's range, so reset it for analog
+					m_fScale = 1.0f;
+					m_fRangeScaleMin = -1.0f;
+					m_fRangeScaleMax = 1.0f;
+					m_fRangeScalePreCenterOffset = 0.0f;
+				}
                 m_bBindingsRead = LTTRUE;
 			}
 		}
@@ -579,10 +597,11 @@ void CJoystickAxisBase::LoadFromConsole(CLTClient *pClientDE)
 		m_nAxis = GetAxisIndex(pClientDE, m_sTriggerName);
 
 		// scale the sensitivity slider bar from the rangescale values that we read in
-		if (m_bAnalog) m_nSensitivity = (int)ScaleToRange(m_fScale, m_fScaleCenter-m_fScaleRangeDiv2, m_fScaleCenter+m_fScaleRangeDiv2, (float)SENSITIVITYSLIDERLOW, (float)SENSITIVITYSLIDERHIGH);
+		// (rounded, so a value doesn't drift each time the page is opened)
+		if (m_bAnalog) m_nSensitivity = (int)(0.5f + ScaleToRange(m_fScale, m_fScaleCenter-m_fScaleRangeDiv2, m_fScaleCenter+m_fScaleRangeDiv2, (float)SENSITIVITYSLIDERLOW, (float)SENSITIVITYSLIDERHIGH));
 
 		// scale the dead zone that we read in to the dead zone slider bar
-		m_nDeadZone = (int)ScaleToRange(m_fDeadZone, 0.0f, 0.90f, (float)DEADZONESLIDERLOW, (float)DEADZONESLIDERHIGH);
+		m_nDeadZone = (int)(0.5f + ScaleToRange(m_fDeadZone, 0.0f, 0.90f, (float)DEADZONESLIDERLOW, (float)DEADZONESLIDERHIGH));
 
 		// figure out if the bindings that were read in had inverted axis
 		if (m_bAnalog)
@@ -676,6 +695,11 @@ void CJoystickAxisBase::SaveToConsoleAnalog(CLTClient *pClientDE)
 		}
 		pClientDE->RunConsoleString(tempStr);
 		DoRangeScale(pClientDE, m_sDeviceName, m_sTriggerName, m_fScale, m_fRangeScaleMin, m_fRangeScaleMax, m_fRangeScalePreCenterOffset);
+
+		// the sensitivity, for the code that reads the axis (PadControls.cpp)
+		char sScaleVar[MAX_ACTIONNAME_LEN+16];
+		sprintf(sScaleVar, "%sScale", m_sActionAnalog);
+		SetConsoleVar(pClientDE, sScaleVar, m_fScale);
 		//pClientDE->CPrint("Joystick Analog Binding : %s m_fScale=%f m_fRangeScaleMin=%f m_fRangeScaleMax=%f m_fRangeScalePreCenterOffset=%f ", tempStr, m_fScale, m_fRangeScaleMin, m_fRangeScaleMax, m_fRangeScalePreCenterOffset ); // BLB TEMP
 	}
 }
@@ -704,6 +728,9 @@ void CJoystickAxisBase::SaveToConsoleDigital(CLTClient *pClientDE)
 	sprintf (str, "rangebind \"%s\" \"%s\" 0 0 \"\"", m_sDeviceName, m_sTriggerName);
 	pClientDE->RunConsoleString (str);
 
+	// the ranges below are in the device's own scale
+	DoRangeScale(pClientDE, m_sDeviceName, m_sTriggerName, 1.0f, fDeviceRangeLow, fDeviceRangeHigh, 0.0f);
+
 	// write out the new bindings
 	if (m_bInvertAxis)
 	{
@@ -731,10 +758,9 @@ void CJoystickAxisBase::SaveToConsoleDigital(CLTClient *pClientDE)
 }
 
 
-// Save variables to the console
-void CJoystickAxisBase::SaveToConsole(CLTClient *pClientDE)
+// Clear the axis this control had when the page was opened
+void CJoystickAxisBase::ClearOldBinding(CLTClient *pClientDE)
 {
-		// clear the old binding
 	if (m_bBindingsRead)
 	{
 		if (m_nOrigAxis > JOYSTICK_AXIS_NONE)
@@ -743,8 +769,20 @@ void CJoystickAxisBase::SaveToConsole(CLTClient *pClientDE)
 			m_sTriggerName[INPUTNAME_LEN-1] = '\0';
 
 			ClearRangeBind(pClientDE, m_sDeviceName, m_sTriggerName);
+
+			// an axis nothing is bound to keeps its last value
+			SetConsoleVar(pClientDE, m_sActionAnalog, 0.0f);
 		}
 	}
+	m_nOrigAxis = JOYSTICK_AXIS_NONE;
+}
+
+
+// Save variables to the console
+void CJoystickAxisBase::SaveToConsole(CLTClient *pClientDE)
+{
+	// clear the old binding
+	ClearOldBinding(pClientDE);
 
 	// figure out the new trigger name
 	strncpy(m_sTriggerName, m_aryAxisInfo[m_nAxis].GetName(), INPUTNAME_LEN);
@@ -796,7 +834,8 @@ void CJoystickAxisBase::SaveToConsole(CLTClient *pClientDE)
 // Load from the console
 void CJoystickAxisTurn::LoadFromConsole(CLTClient *pClientDE)
 {
-//    m_bBindingsRead = LTFALSE;
+	// Read again each time, like the other three
+    m_bBindingsRead = LTFALSE;
 
     m_bAddDigitalBindingsToAnalog = LTFALSE;
 
@@ -826,7 +865,9 @@ void CJoystickAxisTurn::LoadFromConsole(CLTClient *pClientDE)
 	strncpy(m_sActionDigitalHigh, "Right", MAX_ACTIONNAME_LEN);
 	m_sActionDigitalHigh[MAX_ACTIONNAME_LEN-1] = '\0';
 
-	strncpy(m_sActionAnalog, "Axis1", MAX_ACTIONNAME_LEN);
+	// Axis1 was the mouse's offset, which turned faster at higher frame rates
+	strcpy(m_sActionAnalogOld, "Axis1");
+	strncpy(m_sActionAnalog, "AxisYaw", MAX_ACTIONNAME_LEN);
 	m_sActionAnalog[MAX_ACTIONNAME_LEN-1] = '\0';
 
 	strncpy(m_sDeadZoneConsoleVar, "AxisYawDeadZone", MAX_ACTIONNAME_LEN+16);
@@ -945,7 +986,8 @@ void CJoystickAxisLook::LoadFromConsole(CLTClient *pClientDE)
 	strncpy(m_sActionDigitalHigh, "LookDown", MAX_ACTIONNAME_LEN);
 	m_sActionDigitalHigh[MAX_ACTIONNAME_LEN-1] = '\0';
 
-	strncpy(m_sActionAnalog, "Axis2", MAX_ACTIONNAME_LEN);
+	strcpy(m_sActionAnalogOld, "Axis2");
+	strncpy(m_sActionAnalog, "AxisPitch", MAX_ACTIONNAME_LEN);
 	m_sActionAnalog[MAX_ACTIONNAME_LEN-1] = '\0';
 
 	strncpy(m_sDeadZoneConsoleVar, "AxisPitchDeadZone", MAX_ACTIONNAME_LEN+16);

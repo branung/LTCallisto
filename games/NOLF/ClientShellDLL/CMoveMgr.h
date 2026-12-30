@@ -140,6 +140,7 @@ class CMoveMgr
 	void		UpdateSound();
 
 	void		UpdateNormalControlFlags();
+	void		UpdatePadMove();
 	void		UpdateNormalMotion();
 	void		UpdateNormalFriction();
 
@@ -178,6 +179,12 @@ class CMoveMgr
     uint32      m_dwControlFlags;
     uint32      m_dwLastControlFlags;
     uint32      m_nMouseStrafeFlags;
+
+	// Speed and direction from a controller's stick, set by UpdatePadMove
+	float		m_fPadMoveScale;
+	float		m_fPadForwardPush;
+	float		m_fPadStrafePush;
+	LTBOOL		m_bPadWalking;
 
     LTBOOL      m_bBodyInLiquid;
     LTBOOL      m_bSwimmingOnSurface;

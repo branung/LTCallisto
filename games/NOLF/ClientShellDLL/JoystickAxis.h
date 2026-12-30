@@ -53,6 +53,9 @@ public:
     virtual void        LoadFromConsole(CLTClient *pClientDE);
     virtual void        SaveToConsole(CLTClient *pClientDE);
 
+	// Clear the axis this control had when the page was opened
+    void                ClearOldBinding(CLTClient *pClientDE);
+
 	LTBOOL	IsAxisBound();
 
 	CCycleCtrl*	GetAxisCtrl() {return m_pAxisCtrl;}
@@ -107,6 +110,7 @@ protected:
 	char	m_sActionDigitalHigh[MAX_ACTIONNAME_LEN];
 
 	char	m_sActionAnalog[MAX_ACTIONNAME_LEN];
+	char	m_sActionAnalogOld[MAX_ACTIONNAME_LEN];	// the old name, still read
 	char	m_sDeadZoneConsoleVar[MAX_ACTIONNAME_LEN+16];
 
 	// numbers used to make the scale from the slider

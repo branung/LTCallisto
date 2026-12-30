@@ -258,6 +258,8 @@ BEGIN
     IDS_CONTROL_WEAPON10    "Weapon 10"
     IDS_CONTROL_ZOOM_IN     "Zoom in"
     IDS_CONTROL_ZOOM_OUT    "Zoom out"
+    IDS_CONTROL_TOGGLE_ZOOM "Toggle zoom"
+    IDS_ACTIONSTRING_TOGGLEZOOM "ToggleZoom"
     IDS_CONTROL_UNASSIGNED  "[unassigned]"
     IDS_CONTROL_FLASHLIGHT  "Flashlight"
     IDS_CONTROL_TEAM_SAY    "Team message"

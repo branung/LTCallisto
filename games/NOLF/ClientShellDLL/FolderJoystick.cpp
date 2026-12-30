@@ -283,6 +283,12 @@ void CFolderJoystick::OnFocus(LTBOOL bFocus)
 		UpdateAxes();
 		UpdateData();
 
+		// Clear all four old axes first, so controls that swapped axes keep both
+		m_pAxisTurn->ClearOldBinding(g_pLTClient);
+		m_pAxisMove->ClearOldBinding(g_pLTClient);
+		m_pAxisLook->ClearOldBinding(g_pLTClient);
+		m_pAxisStrafe->ClearOldBinding(g_pLTClient);
+
 		// Save the folder options to the console
         m_pAxisTurn->SaveToConsole(g_pLTClient);
         m_pAxisMove->SaveToConsole(g_pLTClient);

@@ -1325,7 +1325,10 @@ void CPlayerObj::UpdateCommands()
 
 		// Movement
 
-        if (IsCommandOn(COMMAND_ID_RUN) || m_bRunLock)
+        // A gentle tilt of a controller's stick walks...
+
+        if ((IsCommandOn(COMMAND_ID_RUN) || m_bRunLock) &&
+			!(m_dwClientCommands & PLAYER_CMD_BIT(PLAYER_CMD_PADWALK)))
 		{
 			m_Animator.SetMovement(CAnimatorPlayer::eRunning);
 		}

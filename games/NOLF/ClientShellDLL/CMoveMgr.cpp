@@ -26,6 +26,7 @@
 #include "VarTrack.h"
 #include "VehicleMgr.h"
 #include "BankedList.h"
+#include "PadControls.h"
 
 #define SPECTATOR_ACCELERATION			100000.0f
 #define MIN_ONGROUND_Y					-10000000.0f
@@ -227,6 +228,10 @@ void CMoveMgr::InitWorldData()
     m_bAllowMovement        = LTTRUE;
 	m_eStandingOnSurface	= ST_UNKNOWN;
 	m_nMouseStrafeFlags		= 0;
+	m_fPadMoveScale			= 1.0f;
+	m_fPadForwardPush		= 1.0f;
+	m_fPadStrafePush		= 1.0f;
+	m_bPadWalking			= LTFALSE;
     m_bSwimmingOnSurface    = LTFALSE;
     m_bSwimmingJump         = LTFALSE;
     m_bCanSwimJump          = LTFALSE;
@@ -354,6 +359,11 @@ void CMoveMgr::UpdateControlFlags()
 
 	m_dwLastControlFlags = m_dwControlFlags;
 	m_dwControlFlags = 0;
+
+	m_fPadMoveScale   = 1.0f;
+	m_fPadForwardPush = 1.0f;
+	m_fPadStrafePush  = 1.0f;
+	m_bPadWalking     = LTFALSE;
 
 	if (!m_hObject || !g_pInterfaceMgr->AllowCameraMovement()) return;
 
@@ -514,6 +524,56 @@ void CMoveMgr::UpdateNormalControlFlags()
 		!(m_dwLastControlFlags & BC_CFLG_JUMP))
 	{
         g_bJumpRequested = LTTRUE;
+	}
+
+	UpdatePadMove();
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CMoveMgr::UpdatePadMove
+//
+//	PURPOSE:	Move at the speed and in the direction a controller's stick
+//				is tilted
+//
+// ----------------------------------------------------------------------- //
+
+void CMoveMgr::UpdatePadMove()
+{
+	float fStrafe, fBackward;
+	if (!PadGetMove(&fStrafe, &fBackward)) return;
+
+	float fTilt = (float)sqrt(fStrafe*fStrafe + fBackward*fBackward);
+
+	// An axis the stick is not on keeps its full push, for a held key
+	if (fBackward != 0.0f) m_fPadForwardPush = (float)fabs(fBackward) / fTilt;
+	if (fStrafe != 0.0f)   m_fPadStrafePush  = (float)fabs(fStrafe) / fTilt;
+
+	if (fTilt > 1.0f) fTilt = 1.0f;
+	float fMin = GetConsoleFloat("PadMinMoveSpeed", 0.3f);
+	m_fPadMoveScale = fMin + (1.0f - fMin) * fTilt;
+
+	// A light tilt walks even with the run lock on, so footsteps are quiet too
+	if (!(m_dwControlFlags & BC_CFLG_RUN) || (m_dwControlFlags & BC_CFLG_DUCK) ||
+		g_pGameClientShell->IsZoomed()) return;
+
+	float fRun = m_fRunVel, fWalk = m_fWalkVel;
+	if (m_bBodyInLiquid)
+	{
+		fRun = m_fSwimVel;
+		fWalk = m_fSwimVel/2.0f;
+	}
+	else if (m_bBodyOnLadder)
+	{
+		fRun = m_fLadderVel;
+		fWalk = m_fLadderVel/2.0f;
+	}
+
+	if (fWalk > 0.0f && fRun * m_fPadMoveScale <= fWalk)
+	{
+		m_dwControlFlags &= ~BC_CFLG_RUN;
+		m_fPadMoveScale = fRun * m_fPadMoveScale / fWalk;
+		m_bPadWalking = LTTRUE;
 	}
 }
 
@@ -1244,12 +1304,12 @@ void CMoveMgr::UpdateNormalMotion()
 	{
 		if ((m_dwControlFlags & BC_CFLG_FORWARD) || (m_nMouseStrafeFlags & SF_FORWARD))
 		{
-			vAccel += (vForward * fMoveAccel);
+			vAccel += (vForward * (fMoveAccel * m_fPadForwardPush));
 		}
 
 		if ((m_dwControlFlags & BC_CFLG_REVERSE) || (m_nMouseStrafeFlags & SF_BACKWARD))
 		{
-			vAccel -= (vForward * fMoveAccel);
+			vAccel -= (vForward * (fMoveAccel * m_fPadForwardPush));
 		}
 
 
@@ -1281,12 +1341,12 @@ void CMoveMgr::UpdateNormalMotion()
 
 		if ((m_dwControlFlags & BC_CFLG_STRAFE_LEFT) || (m_nMouseStrafeFlags & SF_LEFT))
 		{
-			vAccel -= (vRight * fMoveAccel);
+			vAccel -= (vRight * (fMoveAccel * m_fPadStrafePush));
 		}
 
 		if ((m_dwControlFlags & BC_CFLG_STRAFE_RIGHT) || (m_nMouseStrafeFlags & SF_RIGHT))
 		{
-			vAccel += (vRight * fMoveAccel);
+			vAccel += (vRight * (fMoveAccel * m_fPadStrafePush));
 		}
 	}
 
@@ -2361,6 +2421,8 @@ void CMoveMgr::WritePositionInfo(HMESSAGEWRITE hWrite)
         if (g_pLTClient->IsCommandOn(nCmd))
             dwCommands |= PLAYER_CMD_BIT(nCmd);
     }
+    if (m_bPadWalking)
+        dwCommands |= PLAYER_CMD_BIT(PLAYER_CMD_PADWALK);
     g_pLTClient->WriteToMessageDWord(hWrite, dwCommands);
 }
 
@@ -2422,7 +2484,7 @@ LTFLOAT CMoveMgr::GetMaxVelMag() const
 			}
 		}
 
-		fMaxVel *= fMoveMultiplier;
+		fMaxVel *= fMoveMultiplier * m_fPadMoveScale;
 	}
 
 	return fMaxVel;

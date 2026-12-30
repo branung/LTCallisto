@@ -2,6 +2,7 @@
 #include "GameClientShell.h"
 #include "iltclient.h"
 #include "GameSettings.h"
+#include "PadControls.h"
 #include "stdio.h"
 // Off Windows, Stdafx.h supplies what this file needs from windows.h
 #ifdef _WIN32
@@ -61,6 +62,12 @@ LTBOOL CGameSettings::Init (CLTClient* pClientDE, CGameClientShell* pClientShell
 	else
 	{
 		m_pClientDE->RunConsoleString("soundenable 0");
+	}
+
+	// Before "UseJoystick" is read, because the layout turns it on.
+	if (dwAdvancedOptions & AO_JOYSTICK)
+	{
+		PadApplyLayout(false);
 	}
 
 	if (dwAdvancedOptions & AO_JOYSTICK && UseJoystick())

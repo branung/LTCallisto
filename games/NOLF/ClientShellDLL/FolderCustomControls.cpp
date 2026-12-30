@@ -57,6 +57,35 @@ namespace
 }
 
 
+// A controller's trigger is a slider, but acts as a button when bound with no range
+static LTBOOL IsPadTrigger(uint32 deviceType, uint32 contType, float fRangeLow, float fRangeHigh)
+{
+	return deviceType == DEVICETYPE_JOYSTICK && contType == CONTROLTYPE_SLIDER &&
+		fRangeLow == 0.0f && fRangeHigh == 0.0f;
+}
+
+// The name a player knows a controller's button by ("Button 0" is "A").
+static void GetPadControlName(char *szControl, char *szName, int nNameLen)
+{
+	strncpy(szName, szControl, nNameLen);
+	szName[nNameLen-1] = '\0';
+
+	DeviceObject* pObjects = g_pLTClient->GetDeviceObjects(DEVICETYPE_JOYSTICK);
+	for (DeviceObject* pObj = pObjects; pObj; pObj = pObj->m_pNext)
+	{
+		if (stricmp(szControl, pObj->m_ObjectName) != 0) continue;
+
+		char szDisplay[64] = "";
+		if (g_pLTClient->GetDeviceObjectName(pObj->m_DeviceName, pObj->m_nObjectId, szDisplay, sizeof(szDisplay)) == LT_OK && szDisplay[0])
+		{
+			strncpy(szName, szDisplay, nNameLen);
+			szName[nNameLen-1] = '\0';
+		}
+		break;
+	}
+	if (pObjects) g_pLTClient->FreeDeviceObjects(pObjects);
+}
+
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -196,15 +225,24 @@ void CFolderCustomControls::SetControlText(int nIndex)
 		strcat(strControls,strDeviceNiceName[1]);
 		strcat(strControls," ");
 		strcat(strControls,m_pEntries[nIndex].strControlName[1]);
+		++numControls;
 	}
 
 	if ( _mbstrlen(m_pEntries[nIndex].strControlName[2]) != 0 )
 	{
 		if (numControls)
 			strcat(strControls,", ");
-		strcat(strControls,strDeviceNiceName[2]);
-		strcat(strControls," ");
-		strcat(strControls,m_pEntries[nIndex].strControlName[2]);
+
+		// Only a plain "Button 12" needs the device name in front
+		char szPadName[64];
+		GetPadControlName(m_pEntries[nIndex].strControlName[2], szPadName, sizeof(szPadName));
+		if (stricmp(szPadName, m_pEntries[nIndex].strControlName[2]) == 0 &&
+			strnicmp(szPadName, "Button", 6) == 0)
+		{
+			strcat(strControls,strDeviceNiceName[2]);
+			strcat(strControls," ");
+		}
+		strcat(strControls,szPadName);
 	}
 
 
@@ -363,7 +401,8 @@ void CFolderCustomControls::UnBind(int commandIndex, uint32 deviceType)
 
                     bFound = LTTRUE;
 				}
-				else if (contType == CONTROLTYPE_BUTTON)
+				else if (contType == CONTROLTYPE_BUTTON ||
+					IsPadTrigger(deviceType, contType, pAction->nRangeLow, pAction->nRangeHigh))
 				{
 					char tempStr[256];
 
@@ -433,7 +472,8 @@ void CFolderCustomControls::Bind(int commandIndex, char *lpszControlName, uint32
 
 	// Set the binding
     uint32 contType = GetControlType(deviceType, lpszControlName);
-	if (contType == CONTROLTYPE_BUTTON || contType == CONTROLTYPE_KEY || !strlen(lpszControlName))
+	if (contType == CONTROLTYPE_BUTTON || contType == CONTROLTYPE_KEY ||
+		IsPadTrigger(deviceType, contType, 0.0f, 0.0f) || !strlen(lpszControlName))
 	{
 		if (dev < FOLDER_CONTROLS_NUM_DEVICES)
 			SAFE_STRCPY (m_pEntries[commandIndex].strControlName[dev], lpszControlName);
@@ -565,7 +605,8 @@ LTBOOL CFolderCustomControls::Render(HSURFACE hDestSurf)
 				{
 					if (SetCurrentSelection (&m_pInputArray[i]))
 					{
-						if (m_pInputArray[i].m_ControlType == CONTROLTYPE_BUTTON)
+						if (m_pInputArray[i].m_ControlType == CONTROLTYPE_BUTTON &&
+							m_pInputArray[i].m_DeviceType != DEVICETYPE_JOYSTICK)
                             bEatMouseButtonUp = LTTRUE;
                         m_bWaitingForKey = LTFALSE;
                         g_pLTClient->EndDeviceTrack();
@@ -665,6 +706,10 @@ LTBOOL CFolderCustomControls::SetCurrentSelection (DeviceInput* pInput)
 LTBOOL CFolderCustomControls::KeyRemappable (DeviceInput* pInput)
 {
     if (!g_pLTClient) return LTFALSE;
+
+	// Start always opens the menu, so it can't be bound
+	if (pInput->m_DeviceType == DEVICETYPE_JOYSTICK)
+		return stricmp(pInput->m_ControlName, "Button 7") != 0;
 
 
 //*********************************************************************************
@@ -916,7 +961,8 @@ void CFolderCustomControls::FillControlList()
 
                             bFound = LTTRUE;
 						}
-						else if (contType == CONTROLTYPE_BUTTON)
+						else if (contType == CONTROLTYPE_BUTTON ||
+							IsPadTrigger(devType, contType, pAction->nRangeLow, pAction->nRangeHigh))
 						{
 
 							SAFE_STRCPY (m_pEntries[i].strControlName[dev], ptr->strTriggerName);

@@ -47,6 +47,7 @@
 #include <stdio.h>
 #include <chrono>
 #include "NOLFLT2Vars.h"
+#include "PadControls.h"
 #include "picturemouse.h"
 #ifndef _WIN32
 // dladdr, which finds the client shell's path below
@@ -2801,6 +2802,13 @@ void CGameClientShell::CalculateCameraRotation()
     LTFLOAT fYawDelta    = offsets[0] / fVal;
     LTFLOAT fPitchDelta  = offsets[1] / fVal;
 
+	// A controller's look stick turns the view as the mouse does, at a rate...
+
+	float fPadYaw, fPadPitch;
+	bool bPadFixedPitch;
+	PadGetLook(m_fFrameTime, fVal, &fPadYaw, &fPadPitch, &bPadFixedPitch);
+	fYawDelta += fPadYaw;
+
 	m_fYaw += fYawDelta;
 
 	// [kml] 12/26/00 Check varying degrees of strage and look.
@@ -2818,8 +2826,17 @@ void CGameClientShell::CalculateCameraRotation()
 	}
 
 	if (pSettings->MouseLook() || (m_dwPlayerFlags & BC_CFLG_LOOKUP) || (m_dwPlayerFlags & BC_CFLG_LOOKDOWN)
-		|| m_bHoldingMouseLook)
+		|| m_bHoldingMouseLook || fPadPitch != 0.0f || bPadFixedPitch)
     {
+		if (bPadFixedPitch)
+		{
+			m_fPitch = fPadPitch;
+		}
+		else
+		{
+			m_fPitch += fPadPitch;
+		}
+
         if (pSettings->MouseLook() || m_bHoldingMouseLook)
 		{
 			if (pSettings->MouseInvertY())
@@ -4368,6 +4385,29 @@ void CGameClientShell::OnCommandOn(int command)
 		}
 		break;
 
+		case COMMAND_ID_TOGGLE_ZOOM :
+		{
+			// Up a level on each press, and out after the last...
+
+			uint8 nScopeId = m_InterfaceMgr.GetPlayerStats()->GetScope();
+			MOD* pMod = (nScopeId == WMGR_INVALID_ID) ? LTNULL : g_pWeaponMgr->GetMod(nScopeId);
+			if (!pMod) break;
+
+			OnCommandOn((int)m_nZoomView < pMod->nZoomLevel ? COMMAND_ID_ZOOM_IN : COMMAND_ID_ZOOM_OUT);
+		}
+		break;
+
+		case COMMAND_ID_JUMP :
+		{
+			// A controller's A also skips a cinematic...
+
+			if (m_bUsingExternalCamera && PadConnected() && m_InterfaceMgr.GetGameState() != GS_DIALOGUE)
+			{
+				DoActivate(LTFALSE);
+			}
+		}
+		break;
+
 		case COMMAND_ID_TURNAROUND :
 		{
 			m_fYaw += MATH_PI;
@@ -4564,7 +4604,10 @@ void CGameClientShell::OnKeyDown(int key, int rep)
 
 	if (m_bUsingExternalCamera)
 	{
-		if (key == VK_SPACE && m_InterfaceMgr.GetGameState() != GS_DIALOGUE)
+		// A controller's A arrives as Enter while the game's input is off...
+
+		if ((key == VK_SPACE || (key == VK_RETURN && PadConnected())) &&
+			m_InterfaceMgr.GetGameState() != GS_DIALOGUE)
 		{
 			// Send an activate message to stop the cinemaitc...
 
