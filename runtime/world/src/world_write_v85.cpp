@@ -1543,7 +1543,26 @@ void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, c
 		const Block &b = blocks[bi];
 
 		float bmin[3], bmax[3];
-		if (!SubtreeBounds(bi, blocks, bmin, bmax))
+		bool bBounds = SubtreeBounds(bi, blocks, bmin, bmax);
+
+		// The root block holds the sky portals so its bounds cover them too
+		// or the sky is culled when no wall is in view
+		if (bi == 0)
+		{
+			for (size_t i = 0; i < skyPortals.size(); ++i)
+				for (size_t v = 0; v + 2 < skyPortals[i].m_Verts.size(); v += 3)
+				{
+					const float *pVert = &skyPortals[i].m_Verts[v];
+					for (int k = 0; k < 3; ++k)
+					{
+						if (!bBounds || pVert[k] < bmin[k]) bmin[k] = pVert[k];
+						if (!bBounds || pVert[k] > bmax[k]) bmax[k] = pVert[k];
+					}
+					bBounds = true;
+				}
+		}
+
+		if (!bBounds)
 		{
 			// A subtree with no geometry beneath it
 			for (int k = 0; k < 3; ++k) { bmin[k] = -1.0f; bmax[k] = 1.0f; }
