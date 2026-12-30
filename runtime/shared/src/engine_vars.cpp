@@ -344,6 +344,12 @@ int32	g_bLT2SkyObjectAlpha = 0;
 // Saturate doesn't brighten a sky WorldModel, as in LT2. Doubled, a pale sky clips to white
 int32	g_bLT2SkyNoSaturate = 0;
 
+// A dynamic light adds 2c - 255 to the world, scaled by LightSaturate, as in LT2. Jupiter adds the whole colour
+int32	g_bLT2WorldDynLight = 0;
+
+// A rotatable sprite is drawn in the world even when it is FLAG_REALLYCLOSE, as in LT2. NOLF's lighter glow is one
+int32	g_bLT2RotSpriteWorld = 0;
+
 // LT2's circular shadow under a FLAG_SHADOW model that says ShadowEnable, while MaxModelShadows is above 0
 int32	g_bLT2BlobShadows = 0;
 
@@ -835,6 +841,8 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2SpriteBias", &g_bLT2SpriteBias),
 	EV_LONG("LT2SkyObjectAlpha", &g_bLT2SkyObjectAlpha),
 	EV_LONG("LT2SkyNoSaturate", &g_bLT2SkyNoSaturate),
+	EV_LONG("LT2WorldDynLight", &g_bLT2WorldDynLight),
+	EV_LONG("LT2RotSpriteWorld", &g_bLT2RotSpriteWorld),
 	EV_LONG("LT2BlobShadows", &g_bLT2BlobShadows),
 	EV_LONG("LT2WorldModelColor", &g_bLT2WorldModelColor),
 	EV_LONG("LT2ModelEnvMap", &g_bLT2ModelEnvMap),

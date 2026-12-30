@@ -53,6 +53,14 @@ static inline bool d3d_SpriteWantsBias(const SpriteInstance *pInstance)
 	return g_bLT2SpriteBias || !(pInstance->m_Flags & FLAG_REALLYCLOSE);
 }
 
+// Whether a sprite is drawn in camera space. LT2 never does that for a rotatable one
+static inline bool d3d_SpriteInCameraSpace(const SpriteInstance *pInstance)
+{
+	if (g_bLT2RotSpriteWorld && (pInstance->m_Flags & FLAG_ROTATABLESPRITE))
+		return false;
+	return (pInstance->m_Flags & FLAG_REALLYCLOSE) != 0;
+}
+
 // LT2_5SpriteBiasNear: LT 2.5's bias is -2.0, not -20.0
 static inline float d3d_SpritePositionZBias()
 {
@@ -323,7 +331,7 @@ static void d3d_DrawRotatableSprite(const ViewParams& Params, SpriteInstance *pI
 	{
 		// A really-close sprite is drawn in camera space, so its bias runs along the camera's own axes
 		LTVector vBasisPos, vBasisRight, vBasisUp, vBasisForward;
-		if(pInstance->m_Flags & FLAG_REALLYCLOSE)
+		if(d3d_SpriteInCameraSpace(pInstance))
 		{
 			vBasisPos.Init(0.0f, 0.0f, 0.0f);
 			vBasisRight.Init(1.0f, 0.0f, 0.0f);
@@ -581,7 +589,7 @@ void d3d_DrawSprite(const ViewParams& Params, LTObject *pObj)
 
 		//handle reallyclose
 		CReallyCloseData RCData;
-		if(pInstance->m_Flags & FLAG_REALLYCLOSE)
+		if(d3d_SpriteInCameraSpace(pInstance))
 		{
 			d3d_SetReallyClose(&RCData);
 		}
@@ -596,7 +604,7 @@ void d3d_DrawSprite(const ViewParams& Params, LTObject *pObj)
 		}
 
 		//free really close
-		if(pInstance->m_Flags & FLAG_REALLYCLOSE)
+		if(d3d_SpriteInCameraSpace(pInstance))
 		{
 			d3d_UnsetReallyClose(&RCData);
 		}

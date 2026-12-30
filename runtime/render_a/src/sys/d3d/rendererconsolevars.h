@@ -170,6 +170,8 @@ RCONVAR(g_CV_DynamicLight_Backfacing, "DynamicLight_Backfacing", int, 1);
 RCONVAR(g_CV_DynamicLight_Backfacing_Error, "DynamicLight_Backfacing_Error", float, 10.0f);
 RCONVAR(g_CV_DynamicLight_Backfacing_ShowBackFaces, "DynamicLight_Backfacing_ShowBackFaces", int, 0);
 RCONVAR(g_CV_LightAddPoly, "LightAddPoly", float, 1.0f);
+// How strongly a dynamic light lights the world, read under LT2WorldDynLight. The game's config sets it
+RCONVAR(g_CV_LightSaturate, "LightSaturate", float, 1.0f);
 RCONVAR(g_CV_DynamicLight, "DynamicLight", int, 1);
 RCONVAR(g_CV_DynamicLightWorld, "DynamicLightWorld", int, 0);
 

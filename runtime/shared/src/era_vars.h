@@ -156,6 +156,8 @@ extern int32 g_bLT2ModelGlobalRadius;
 extern int32 g_bLT2ModelLights;
 extern int32 g_bLT2SkyObjectAlpha;
 extern int32 g_bLT2SkyNoSaturate;
+extern int32 g_bLT2WorldDynLight;
+extern int32 g_bLT2RotSpriteWorld;
 extern int32 g_bLT2BlobShadows;
 extern int32 g_bLT2SpriteBias;
 extern int32 g_bLT2WorldModelAdditive;

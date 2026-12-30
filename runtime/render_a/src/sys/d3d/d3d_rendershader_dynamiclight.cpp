@@ -28,6 +28,7 @@ Major limitations:
 #include "d3d_rendershader_dynamiclight.h"
 
 #include "common_draw.h"
+#include "era_vars.h"
 
 #include "d3d_texture.h"
 
@@ -263,6 +264,10 @@ void CRenderShader_DynamicLight::SaveState()
 	PD3DDEVICE->GetSamplerState(1, D3DSAMP_ADDRESSV, &m_aSavedStates[eRS_TSS1_AddrV]);
 	PD3DDEVICE->GetTextureStageState(2, D3DTSS_COLOROP, &m_aSavedStates[eRS_TSS2_COp]);
 	PD3DDEVICE->GetTextureStageState(2, D3DTSS_ALPHAOP, &m_aSavedStates[eRS_TSS2_AOp]);
+	PD3DDEVICE->GetTextureStageState(2, D3DTSS_COLORARG1, &m_aSavedStates[eRS_TSS2_CArg1]);
+	PD3DDEVICE->GetTextureStageState(2, D3DTSS_ALPHAARG1, &m_aSavedStates[eRS_TSS2_AArg1]);
+	PD3DDEVICE->GetTextureStageState(2, D3DTSS_ALPHAARG2, &m_aSavedStates[eRS_TSS2_AArg2]);
+	PD3DDEVICE->GetRenderState(D3DRS_BLENDOP, &m_aSavedStates[eRS_BlendOp]);
 
 	PD3DDEVICE->GetIndices(&m_pSavedIB);
 
@@ -299,6 +304,10 @@ void CRenderShader_DynamicLight::ResetStates()
 	PD3DDEVICE->SetSamplerState(1, D3DSAMP_ADDRESSV, m_aSavedStates[eRS_TSS1_AddrV]);
 	PD3DDEVICE->SetTextureStageState(2, D3DTSS_COLOROP, m_aSavedStates[eRS_TSS2_COp]);
 	PD3DDEVICE->SetTextureStageState(2, D3DTSS_ALPHAOP, m_aSavedStates[eRS_TSS2_AOp]);
+	PD3DDEVICE->SetTextureStageState(2, D3DTSS_COLORARG1, m_aSavedStates[eRS_TSS2_CArg1]);
+	PD3DDEVICE->SetTextureStageState(2, D3DTSS_ALPHAARG1, m_aSavedStates[eRS_TSS2_AArg1]);
+	PD3DDEVICE->SetTextureStageState(2, D3DTSS_ALPHAARG2, m_aSavedStates[eRS_TSS2_AArg2]);
+	PD3DDEVICE->SetRenderState(D3DRS_BLENDOP, m_aSavedStates[eRS_BlendOp]);
 
 	PD3DDEVICE->SetRenderState(D3DRS_ZFUNC, m_aSavedStates[eRS_ZFunc]);
 	PD3DDEVICE->SetRenderState(D3DRS_ZWRITEENABLE, m_aSavedStates[eRS_ZWrite]);
@@ -368,7 +377,7 @@ void CRenderShader_DynamicLight::FillTextures()
 	m_pTextureZ->UnlockRect(0);
 }
 
-bool CRenderShader_DynamicLight::SetupLight(const ViewParams *pParams, const DynamicLight *pLight)
+bool CRenderShader_DynamicLight::SetupLight(const ViewParams *pParams, const DynamicLight *pLight, bool bSubtract)
 {
 	if (!m_bBound)
 	{
@@ -378,7 +387,19 @@ bool CRenderShader_DynamicLight::SetupLight(const ViewParams *pParams, const Dyn
 
 	if (m_eLightingMethod == eLight_Unsupported)
 		return false;
-	
+
+	int32 aSigned[3] = { 0, 0, 0 };
+	if (g_bLT2WorldDynLight)
+	{
+		// LT2 adds 2c - 255, scaled by LightSaturate, so a channel below 128 darkens. The two signs take a pass each
+		const int32 nSign = bSubtract ? -1 : 1;
+		aSigned[0] = LTMAX(nSign * (2 * (int32)pLight->m_ColorR - 255), 0);
+		aSigned[1] = LTMAX(nSign * (2 * (int32)pLight->m_ColorG - 255), 0);
+		aSigned[2] = LTMAX(nSign * (2 * (int32)pLight->m_ColorB - 255), 0);
+		if (!aSigned[0] && !aSigned[1] && !aSigned[2])
+			return false;
+	}
+
 	// Set up the generic states
 	SetStates();
 
@@ -388,7 +409,26 @@ bool CRenderShader_DynamicLight::SetupLight(const ViewParams *pParams, const Dyn
 	MatVMul_H(&m_vCurLightPos, &pParams->m_mInvWorld, &pLight->GetPos());
 
 	// Set up the non-generic states
-	PD3DDEVICE->SetRenderState(D3DRS_TEXTUREFACTOR, RGB_MAKE(pLight->m_ColorR, pLight->m_ColorG, pLight->m_ColorB));
+	if (g_bLT2WorldDynLight)
+	{
+		// The factor's alpha carries LightSaturate, which stage 2 multiplies the falloff by and clamps at 1
+		const float fSaturate = LTCLAMP(g_CV_LightSaturate.m_Val, 0.0f, 4.0f);
+		const float fOpScale = (fSaturate <= 1.0f) ? 1.0f : ((fSaturate <= 2.0f) ? 2.0f : 4.0f);
+		const DWORD nAlphaOp = (fSaturate <= 1.0f) ? D3DTOP_MODULATE : ((fSaturate <= 2.0f) ? D3DTOP_MODULATE2X : D3DTOP_MODULATE4X);
+		const uint32 nAlpha = (uint32)(fSaturate / fOpScale * 255.0f + 0.5f);
+
+		PD3DDEVICE->SetRenderState(D3DRS_TEXTUREFACTOR, D3DCOLOR_ARGB(nAlpha, aSigned[0], aSigned[1], aSigned[2]));
+		PD3DDEVICE->SetTextureStageState(2, D3DTSS_COLORARG1, D3DTA_CURRENT);
+		PD3DDEVICE->SetTextureStageState(2, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+		PD3DDEVICE->SetTextureStageState(2, D3DTSS_ALPHAARG1, D3DTA_CURRENT);
+		PD3DDEVICE->SetTextureStageState(2, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
+		PD3DDEVICE->SetTextureStageState(2, D3DTSS_ALPHAOP, nAlphaOp);
+		PD3DDEVICE->SetRenderState(D3DRS_BLENDOP, bSubtract ? D3DBLENDOP_REVSUBTRACT : D3DBLENDOP_ADD);
+	}
+	else
+	{
+		PD3DDEVICE->SetRenderState(D3DRS_TEXTUREFACTOR, RGB_MAKE(pLight->m_ColorR, pLight->m_ColorG, pLight->m_ColorB));
+	}
 
 	// Set up the lighting matrices
 	float fRadiusScale = 1.0f / (pLight->m_LightRadius * 2.0f);

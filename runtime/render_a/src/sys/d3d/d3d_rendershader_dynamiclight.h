@@ -44,7 +44,8 @@ public:
 
 	// Set up the light for a rendering pass
 	// Returns false if rendering is not supported/possible
-	bool SetupLight(const ViewParams *pParams, const DynamicLight *pLight);
+	// bSubtract is LT2WorldDynLight's second pass, for the channels a dim light takes away
+	bool SetupLight(const ViewParams *pParams, const DynamicLight *pLight, bool bSubtract = false);
 
 	// Draw a list of lit triangles
 	// Note : The rendering state must be set up as if this were a call to DrawIndexedPrimitive.
@@ -126,6 +127,10 @@ private:
 		eRS_TSS1_AddrV,
 		eRS_TSS2_COp,
 		eRS_TSS2_AOp,
+		eRS_TSS2_CArg1,
+		eRS_TSS2_AArg1,
+		eRS_TSS2_AArg2,
+		eRS_BlendOp,
 		eRS_NumStates 
 	};
 	DWORD m_aSavedStates[eRS_NumStates];

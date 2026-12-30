@@ -5,6 +5,7 @@
 #define __D3D_RENDERSHADER_BASE_H__
 
 #include "common_draw.h"
+#include "era_vars.h"
 #include "d3d_rendershader.h"
 #include "d3d_renderblock.h"
 #include "d3d_device.h"
@@ -630,9 +631,13 @@ protected:
 	{
 		DrawState::TLightListIterator iEndLight = &cState.m_pLightList[cState.m_nNumLights];
 		DrawState::TLightListIterator iCurLight = cState.m_pLightList;
+		// Under LT2WorldDynLight a light takes a second pass for the channels it darkens
+		const uint32 nPasses = g_bLT2WorldDynLight ? 2 : 1;
 		for (; iCurLight != iEndLight; ++iCurLight)
+		for (uint32 nPass = 0; nPass < nPasses; ++nPass)
 		{
-			CRenderShader_DynamicLight::GetSingleton()->SetupLight(cState.m_pParams, *iCurLight);
+			if (!CRenderShader_DynamicLight::GetSingleton()->SetupLight(cState.m_pParams, *iCurLight, nPass == 1) && g_bLT2WorldDynLight)
+				continue;
 
 			bool bLightBackfacing = g_CV_DynamicLight_Backfacing.m_Val || (((*iCurLight)->m_Flags & FLAG_DONTLIGHTBACKFACING) == 0);
 

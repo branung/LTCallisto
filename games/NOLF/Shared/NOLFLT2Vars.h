@@ -146,6 +146,12 @@ static const LT2Var g_aNOLFLT2Vars[] =
 
     // LT2BlobShadows: the Shadows setting's "Circular"
     { "LT2BlobShadows",            "1", LT2_CLIENT },
+
+    // LT2WorldDynLight: a light adds 2c - 255 to the world, scaled by LightSaturate. Without it the lighter burns the room white
+    { "LT2WorldDynLight",          "1", LT2_CLIENT },
+
+    // LT2RotSpriteWorld: a rotatable sprite is never drawn in camera space. The lighter's glow filled half the screen
+    { "LT2RotSpriteWorld",         "1", LT2_CLIENT },
 };
 
 // The walkers' last three arguments: the set's name, the table and its length
