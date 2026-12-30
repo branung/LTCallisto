@@ -330,6 +330,129 @@ void WorldBsp::Term()
     Clear();
 }
 
+// Reads one vis list, a bit at a time from the low end of each byte
+namespace
+{
+    struct SPVSCursor
+    {
+        const uint8 *m_pData;
+        uint32       m_nBits;
+        uint32       m_nBit;
+
+        bool NextBit()
+        {
+            if (m_nBit >= m_nBits)
+            {
+                // Past the end everything is visible, so bad data never hides anything
+                ++m_nBit;
+                return true;
+            }
+            uint32 i = m_nBit++;
+            return ((m_pData[i >> 3] >> (i & 7)) & 1) != 0;
+        }
+    };
+}
+
+static void pvs_WalkNode(const SVisNode *pNodes, uint32 nNodeCount, int32 nIdx,
+                         SPVSCursor &cur, uint8 *pBits, uint32 nBytes,
+                         uint32 &nMarked)
+{
+    if (nIdx < 0 || (uint32)nIdx >= nNodeCount)
+        return;
+
+    const SVisNode &v = pNodes[nIdx];
+
+    if (v.m_nLeaf != 0xFFFF && cur.NextBit())
+    {
+        uint32 nByte = (uint32)v.m_nLeaf >> 3;
+        if (nByte < nBytes)
+        {
+            uint8 nMask = (uint8)(1 << (v.m_nLeaf & 7));
+            if (!(pBits[nByte] & nMask))
+            {
+                pBits[nByte] |= nMask;
+                ++nMarked;
+            }
+        }
+    }
+
+    if (v.m_Slot0 >= 0 && cur.NextBit())
+        pvs_WalkNode(pNodes, nNodeCount, v.m_Slot0, cur, pBits, nBytes, nMarked);
+
+    if (v.m_Slot1 >= 0 && cur.NextBit())
+        pvs_WalkNode(pNodes, nNodeCount, v.m_Slot1, cur, pBits, nBytes, nMarked);
+}
+
+// The same walk, marking nodes. Returns true when a leaf at or below this node is visible
+static bool pvs_WalkNodeMarking(const SVisNode *pNodes, uint32 nNodeCount, int32 nIdx,
+                                SPVSCursor &cur, uint8 *pBits, uint32 nBytes,
+                                uint32 &nMarked)
+{
+    if (nIdx < 0 || (uint32)nIdx >= nNodeCount)
+        return false;
+
+    const SVisNode &v = pNodes[nIdx];
+    bool bAny = false;
+
+    if (v.m_nLeaf != 0xFFFF && cur.NextBit())
+        bAny = true;
+
+    if (v.m_Slot0 >= 0 && cur.NextBit())
+    {
+        if (pvs_WalkNodeMarking(pNodes, nNodeCount, v.m_Slot0, cur, pBits, nBytes, nMarked))
+            bAny = true;
+    }
+
+    if (v.m_Slot1 >= 0 && cur.NextBit())
+    {
+        if (pvs_WalkNodeMarking(pNodes, nNodeCount, v.m_Slot1, cur, pBits, nBytes, nMarked))
+            bAny = true;
+    }
+
+    if (bAny)
+    {
+        uint32 nByte = (uint32)nIdx >> 3;
+        if (nByte < nBytes)
+        {
+            uint8 nMask = (uint8)(1 << (nIdx & 7));
+            if (!(pBits[nByte] & nMask))
+            {
+                pBits[nByte] |= nMask;
+                ++nMarked;
+            }
+        }
+    }
+    return bAny;
+}
+
+uint32 WorldBsp::PVSMarkVisibleNodes(uint32 nLeaf, uint8 *pBits, uint32 nBytes) const
+{
+    if (!HasPVS() || !pBits || nLeaf >= m_nVisLeaves)
+        return 0;
+
+    const SVisLeaf &lf = m_pVisLeaves[nLeaf];
+    uint32 nMarked = 0;
+
+    for (uint32 k = 0; k < lf.m_nNumLists; ++k)
+    {
+        uint32 nList = lf.m_nFirstList + k;
+        if (nList >= m_nVisLists)
+            break;
+
+        const SVisList &entry = m_pVisLists[nList];
+        if ((uint32)entry.m_nOffset + entry.m_nSize > m_nVisDataSize)
+            continue;
+
+        SPVSCursor cur;
+        cur.m_pData = &m_pVisData[entry.m_nOffset];
+        cur.m_nBits = (uint32)entry.m_nSize * 8;
+        cur.m_nBit  = 0;
+        pvs_WalkNodeMarking(m_pVisNodes, m_nVisNodes, m_nVisRoot, cur, pBits, nBytes, nMarked);
+    }
+
+    return nMarked;
+}
+
 // LT1's descent to a point's leaf
 uint32 WorldBsp::PVSFindLeaf(const LTVector &vPos) const
 {
@@ -367,6 +490,72 @@ uint32 WorldBsp::PVSFindLeaf(const LTVector &vPos) const
     }
 
     return nBest;
+}
+
+// LT2 carries each object down the tree, into every child its sphere touches, and draws it at the first node whose leaf is visible
+static bool pvs_SphereReachesLeafRec(const WorldBsp &bsp, const uint8 *pLeafBits,
+                                     const uint8 *pNodeBits, int32 nIdx,
+                                     const LTVector &vPos, float fRadius, uint32 nDepth)
+{
+    if (nIdx < 0 || (uint32)nIdx >= bsp.m_nVisNodes)
+        return false;
+    if (nDepth > 4096)
+        return true;
+    if (!(pNodeBits[nIdx >> 3] & (1 << (nIdx & 7))))
+        return false;
+
+    const SVisNode &v = bsp.m_pVisNodes[nIdx];
+    if (v.m_nLeaf < bsp.m_nVisLeaves && (pLeafBits[v.m_nLeaf >> 3] & (1 << (v.m_nLeaf & 7))))
+        return true;
+    if (v.m_nBspNode >= bsp.m_nNodes)
+        return true;
+    const WorldPoly *pPoly = bsp.m_Nodes[v.m_nBspNode].GetPoly();
+    if (!pPoly || !pPoly->GetPlane())
+        return true;
+
+    const float fDist = pPoly->GetPlane()->DistTo(vPos);
+    return (fDist < fRadius && pvs_SphereReachesLeafRec(bsp, pLeafBits, pNodeBits, v.m_Slot0,
+                                                        vPos, fRadius, nDepth + 1)) ||
+           (fDist > -fRadius && pvs_SphereReachesLeafRec(bsp, pLeafBits, pNodeBits, v.m_Slot1,
+                                                         vPos, fRadius, nDepth + 1));
+}
+
+bool WorldBsp::PVSSphereReachesLeaf(const LTVector &vPos, float fRadius,
+                                    const uint8 *pLeafBits, const uint8 *pNodeBits) const
+{
+    if (!HasPVS() || !pLeafBits || !pNodeBits)
+        return true;
+    return pvs_SphereReachesLeafRec(*this, pLeafBits, pNodeBits, m_nVisRoot, vPos,
+                                    fRadius + 0.1f, 0);
+}
+
+uint32 WorldBsp::PVSMarkVisibleLeaves(uint32 nLeaf, uint8 *pBits, uint32 nBytes) const
+{
+    if (!HasPVS() || !pBits || nLeaf >= m_nVisLeaves)
+        return 0;
+
+    const SVisLeaf &lf = m_pVisLeaves[nLeaf];
+    uint32 nMarked = 0;
+
+    // Every list, although LT2 reads the later ones only while their portal is open. An extra list only adds leaves
+    for (uint32 k = 0; k < lf.m_nNumLists; ++k)
+    {
+        uint32 nList = lf.m_nFirstList + k;
+        if (nList >= m_nVisLists)
+            break;
+
+        const SVisList &entry = m_pVisLists[nList];
+        if ((uint32)entry.m_nOffset + entry.m_nSize > m_nVisDataSize)
+            continue;
+
+        SPVSCursor cur;
+        cur.m_pData = &m_pVisData[entry.m_nOffset];
+        cur.m_nBits = (uint32)entry.m_nSize * 8;
+        cur.m_nBit  = 0;
+        pvs_WalkNode(m_pVisNodes, m_nVisNodes, m_nVisRoot, cur, pBits, nBytes, nMarked);
+    }
+
+    return nMarked;
 }
 
 HPOLY WorldBsp::MakeHPoly(const Node *pNode) const {

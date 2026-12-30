@@ -12,6 +12,8 @@
 
 #include "counter.h"
 
+#include <vector>
+
 
 //------------------------------------------------------------------
 //------------------------------------------------------------------
@@ -77,9 +79,98 @@ static void d3d_ProcessAttachments(LTObject *pObject, uint32 depth)
 }
 
 
+// LT2WorldPVS: what the camera's leaf can see, worked out again only when the leaf changes.
+// LT2 reads a leaf's later lists only while their portal is open. The client doesn't know that, so all of them are read
+// and at worst something behind a shut door is drawn.
+static const WorldBsp	  *g_pLT2PVSBsp = NULL;		// Set while a scene is being culled
+static std::vector<uint8> g_aLT2PVSLeafBits;
+static std::vector<uint8> g_aLT2PVSNodeBits;
+
+void d3d_LT2PVSEndFrame()
+{
+	g_pLT2PVSBsp = NULL;
+}
+
+void d3d_LT2PVSBeginFrame(const ViewParams &Params)
+{
+	g_pLT2PVSBsp = NULL;
+	CD3D_RenderWorld *pWorld = g_have_world ? g_Device.m_pRenderWorld : NULL;
+	if (!pWorld || !pWorld->HasLeafPolies() || !world_bsp_client)
+		return;
+
+	const WorldBsp *pBsp = NULL;
+	if (g_bLT2WorldPVS)
+	{
+		const uint32 nModels = world_bsp_client->NumWorldModels();
+		for (uint32 i = 0; (i < nModels) && !pBsp; ++i)
+		{
+			const WorldData *pData = world_bsp_client->GetWorldModel(i);
+			const WorldBsp *pTry = pData ? pData->OriginalBSP() : NULL;
+			if (pTry && pTry->HasPVS())
+				pBsp = pTry;
+		}
+	}
+
+	uint32 nLeaf = pBsp ? pBsp->PVSFindLeaf(Params.m_Pos) : kPVSNoLeaf;
+	if ((nLeaf >= (pBsp ? pBsp->m_nVisLeaves : 0)) || !pBsp->m_pVisLeaves[nLeaf].m_nNumLists)
+	{
+		pWorld->SetVisibleLeaves(kPVSNoLeaf, NULL);
+		return;
+	}
+
+	if (pWorld->GetVisibleLeaf() != nLeaf)
+	{
+		CounterFinal cTime(CSTART_MICRO);
+		g_aLT2PVSLeafBits.assign((pBsp->m_nVisLeaves + 7) / 8, 0);
+		g_aLT2PVSNodeBits.assign((pBsp->m_nVisNodes + 7) / 8, 0);
+		const uint32 nSeen = pBsp->PVSMarkVisibleLeaves(nLeaf, &g_aLT2PVSLeafBits[0], (uint32)g_aLT2PVSLeafBits.size());
+		pBsp->PVSMarkVisibleNodes(nLeaf, &g_aLT2PVSNodeBits[0], (uint32)g_aLT2PVSNodeBits.size());
+		pWorld->SetVisibleLeaves(nLeaf, &g_aLT2PVSLeafBits[0]);
+		if (g_bLT2WorldPVS > 1)
+			g_pStruct->ConsolePrint("LT2WorldPVS: camera (%.0f %.0f %.0f) in leaf %u, %u of %u leaves visible, %u us",
+				Params.m_Pos.x, Params.m_Pos.y, Params.m_Pos.z, nLeaf, nSeen, pBsp->m_nVisLeaves,
+				(uint32)cTime.EndMicro());
+	}
+	g_pLT2PVSBsp = pBsp;
+}
+
+// Whether an object reaches a visible leaf. The kinds not tested are always drawn
+static bool d3d_LT2PVSKeepsObject(LTObject *pObject)
+{
+	if (!g_pLT2PVSBsp || (pObject->m_Flags & FLAG_REALLYCLOSE))
+		return true;
+
+	float fRadius = pObject->GetRadius();
+	switch (pObject->m_ObjectType)
+	{
+		case OT_MODEL:
+			if (g_bLT2_5VisOff && (pObject->m_Flags2 & FLAG2_LT2_5VISOFF))
+				return true;
+			// fall through
+		case OT_WORLDMODEL:
+		case OT_CONTAINER:
+		case OT_PARTICLESYSTEM:
+		case OT_POLYGRID:
+			fRadius = LTMAX(fRadius, g_ObjectHandlers[pObject->m_ObjectType].m_GetDims(pObject).Mag());
+			break;
+		case OT_SPRITE:
+			fRadius = LTMAX(fRadius, pObject->ToSprite()->GetRadius());
+			break;
+		default:
+			return true;
+	}
+	return g_pLT2PVSBsp->PVSSphereReachesLeaf(pObject->m_Pos, fRadius,
+		&g_aLT2PVSLeafBits[0], &g_aLT2PVSNodeBits[0]);
+}
+
 // Add the object to its appropriate queue to be rendered later.
 static void d3d_ReallyProcessObject(LTObject *pObject)
 {
+	if (!d3d_LT2PVSKeepsObject(pObject))
+	{
+		IncFrameStat(eFS_ObjectsCulled, 1);
+		return;
+	}
 
 	// Is this object visible?
 	if (g_ObjectHandlers[pObject->m_ObjectType].m_bCheckWorldVisibility &&

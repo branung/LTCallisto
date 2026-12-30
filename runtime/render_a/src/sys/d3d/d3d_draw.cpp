@@ -414,8 +414,13 @@ void d3d_FullDrawScene(const ViewParams& Params, SceneDesc *pDesc)
 	}
 	else 
 	{
+		// LT2WorldPVS: what the camera's leaf can see
+		d3d_LT2PVSBeginFrame(Params);
+
 		// Find out what's visible.
 		d3d_TagVisibleLeaves(Params);
+
+		d3d_LT2PVSEndFrame();
 	}
 
 	// Do all the objects.

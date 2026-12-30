@@ -89,6 +89,24 @@ struct WorldV66ModelPBlocks
 // The last conversion's PBlockTables, moved out. A v56 or v85 world leaves it empty.
 void world_v66_TakePBlocks(std::vector<WorldV66ModelPBlocks> &out);
 
+// Which polygons each VisBSP leaf of a v66/v70 world draws, for LT2WorldPVS.
+// Every polygon of the main render world has a number, and m_TriPoly and m_OccluderPoly give the one each triangle and occluder came from.
+const uint32 kLeafPolyNone = 0xFFFFFFFF;
+
+struct WorldV66LeafPolies
+{
+	WorldV66LeafPolies() : m_nPolies(0) {}
+
+	uint32 m_nPolies;						// How many numbers there are
+	std::vector<uint32> m_LeafFirst;		// Each leaf's first entry in m_LeafPolies, plus a terminator
+	std::vector<uint32> m_LeafPolies;
+	std::vector<uint32> m_TriPoly;			// Per triangle, in block then file order
+	std::vector<uint32> m_OccluderPoly;		// Per occluder, likewise
+};
+
+// The last conversion's leaf polygons, moved out. Empty without a VisBSP.
+void world_v66_TakeLeafPolies(WorldV66LeafPolies &out);
+
 void world_v56_FreeImage(uint8 *pImage);
 
 // LT1CompPos: LT1's compressed world position, over the box of the last v56 world converted.
@@ -116,5 +134,8 @@ bool world_v66_StreamIsLT2(ILTStream *pStream);
 
 // The PBlockTable of the model whose surface block starts at nOffset, owned by the stream, or NULL when it has none
 const WorldV66PBlocks *world_v66_StreamPBlocks(ILTStream *pStream, uint32 nOffset);
+
+// The leaf polygons of a world converted under LT2WorldPVS, owned by the stream, or NULL when it has none
+const WorldV66LeafPolies *world_v66_StreamLeafPolies(ILTStream *pStream);
 
 #endif // __WORLD_CONVERT_H__

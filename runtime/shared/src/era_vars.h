@@ -173,6 +173,7 @@ extern int32 g_bLT2CurAnimTime;
 
 // World loading
 extern int32 g_bLT2SurfaceSprite;
+extern int32 g_bLT2WorldPVS;
 
 // Server
 extern int32 g_bLT2AutoDeactivate;

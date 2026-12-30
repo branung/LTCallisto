@@ -74,6 +74,10 @@ static const LT2Var g_aNOLFLT2Vars[] =
     // Both sides, because the var also makes the world conversion carry the VisBSP's PVS.
     { "LT2AutoDeactivate",         "1", LT2_BOTH },
 
+    // Draw only what the level's visibility data lists for the camera's leaf.
+    // Without it the airliner's cabin shows beside the airliner in M03S01's opening.
+    { "LT2WorldPVS",               "1", LT2_CLIENT },
+
     // LT1 vars whose LT1 behavior is also LT 2.2's. The physics rows are both sides, because each half compiles its own collision code.
     // LT1CarryNoNudge: a rider goes to the mover's position plus its offset
     { "LT1CarryNoNudge",           "1", LT2_BOTH },

@@ -104,20 +104,24 @@ struct SRBGeometryPoly
 // Occluder polygon
 struct SRBOccluder : public SRBGeometryPoly
 {
-	SRBOccluder() : SRBGeometryPoly(), m_nID(0), m_bEnabled(true) {}
+	SRBOccluder() : SRBGeometryPoly(), m_nID(0), m_bEnabled(true), m_bHidden(false) {}
 	SRBOccluder(const SRBOccluder &sOther) :
 		SRBGeometryPoly(sOther),
 		m_nID(sOther.m_nID),
-		m_bEnabled(sOther.m_bEnabled)
+		m_bEnabled(sOther.m_bEnabled),
+		m_bHidden(sOther.m_bHidden)
 	{}
 	SRBOccluder &operator=(const SRBOccluder &sOther) {
 		static_cast<SRBGeometryPoly&>(*this) = sOther;
 		m_nID = sOther.m_nID;
 		m_bEnabled = sOther.m_bEnabled;
+		m_bHidden = sOther.m_bHidden;
 		return *this;
 	}
 	uint32 m_nID;
 	bool m_bEnabled;
+	// Its polygon isn't drawn (CD3D_RenderBlock::SetVisiblePolies)
+	bool m_bHidden;
 };
 
 // Light group data for the render block
@@ -266,6 +270,13 @@ public:
 	bool SetOccluderEnabled(uint32 nID, bool bEnabled);
 	bool GetOccluderEnabled(uint32 nID, bool *pResult) const;
 
+	// Draw only the triangles whose polygon is set in pPolyBits, or all of them
+	// when it is NULL. pTriPolies and pOccluderPolies say which polygon each
+	// triangle and occluder came from (WorldV66LeafPolies).
+	// Returns true if the drawn indices changed
+	bool SetVisiblePolies(const uint8 *pPolyBits, const uint32 *pTriPolies, const uint32 *pOccluderPolies);
+	uint32 GetTriCount() const { return m_nTriCount; }
+
 	// Lightgroup control
 	void SetLightGroupColor(uint32 nID, const LTVector &vColor);
 
@@ -346,7 +357,9 @@ private:
 
 	// The raw rendering data
 	uint32 m_nTriCount;
-	uint16 *m_aIndices;
+	uint16 *m_aIndices;		// What's drawn: a hidden triangle is three equal indices
+	uint16 *m_aAllIndices;	// Every triangle. The same array until something is hidden
+	bool m_bAllHidden;		// None of the triangles is drawn
 	uint32 m_nVertexCount;
 	SRBVertex *m_aVertices;
 

@@ -466,6 +466,16 @@ public:
     // Whether the world has LT1 vis data. Never true for a Jupiter world
     bool            HasPVS() const { return m_nVisDataSize > 0 && m_nVisNodes > 0; }
 
+    // Mark what a leaf's lists see, one bit per leaf or per vis tree node, and return how many were marked.
+    // The caller clears the bits
+    uint32          PVSMarkVisibleLeaves(uint32 nLeaf, uint8 *pBits, uint32 nBytes) const;
+    uint32          PVSMarkVisibleNodes(uint32 nLeaf, uint8 *pBits, uint32 nBytes) const;
+
+    // LT2's rule for an object: whether its sphere reaches a node whose leaf is visible.
+    // The bits are the two above, for the same leaf
+    bool            PVSSphereReachesLeaf(const LTVector &vPos, float fRadius,
+                                         const uint8 *pLeafBits, const uint8 *pNodeBits) const;
+
     // The leaf a point is in, as LT1 finds it. kPVSNoLeaf without vis data or in solid space
     uint32          PVSFindLeaf(const LTVector &vPos) const;
 

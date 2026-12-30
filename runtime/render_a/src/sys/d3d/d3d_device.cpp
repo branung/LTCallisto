@@ -22,6 +22,7 @@
 #include "lteffectshadermgr.h"
 #include "rendertargetmgr.h"
 #include "d3d_renderworld.h"
+#include "world_convert.h"
 #include "screenglowmgr.h"
 #include "d3d_draw.h"
 #include "rendererconsolevars.h"
@@ -823,7 +824,10 @@ bool CD3D_Device::LoadWorldData(ILTStream *pStream)
 	if (m_pRenderWorld)
 		delete m_pRenderWorld;
 	LT_MEM_TRACK_ALLOC(m_pRenderWorld = new CD3D_RenderWorld,LT_MEM_TYPE_RENDERER);
-	return m_pRenderWorld->Load(pStream);
+	if (!m_pRenderWorld->Load(pStream))
+		return false;
+	m_pRenderWorld->SetLeafPolies(world_v66_StreamLeafPolies(pStream));
+	return true;
 }
 
 

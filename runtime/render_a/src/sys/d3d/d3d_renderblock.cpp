@@ -11,6 +11,7 @@
 #include "d3d_draw.h"
 #include "d3d_renderworld.h"
 #include "d3d_renderblock.h"
+#include "world_convert.h"
 #include "d3d_convar.h"
 #include "dtxmgr.h"
 
@@ -288,6 +289,8 @@ CD3D_RenderBlock::CD3D_RenderBlock() :
 	m_vCenter(0.0f, 0.0f, 0.0f),
 	m_vHalfDims(0.0f, 0.0f, 0.0f),
 	m_aIndices(0),
+	m_aAllIndices(0),
+	m_bAllHidden(false),
 	m_aVertices(0),
 	m_nTriCount(0),
 	m_nVertexCount(0),
@@ -306,6 +309,8 @@ CD3D_RenderBlock::~CD3D_RenderBlock()
 	if (m_bShadersBound)
 		Release();
 
+	if (m_aAllIndices != m_aIndices)
+		delete[] m_aAllIndices;
 	delete[] m_aIndices;
 	delete[] m_aVertices;
 }
@@ -566,6 +571,7 @@ bool CD3D_RenderBlock::Load(ILTStream *pStream)
 	if (m_nTriCount)
 	{
 		LT_MEM_TRACK_ALLOC(m_aIndices = new uint16[m_nTriCount * 3],LT_MEM_TYPE_RENDER_WORLD);
+		m_aAllIndices = m_aIndices;
 
 		// Tracking for the active section vertex span information..
 		TSectionList::iterator iCurSection = m_aSections.begin();
@@ -798,7 +804,7 @@ void CD3D_RenderBlock::GetLightList(const ViewParams& Params, const DynamicLight
 bool CD3D_RenderBlock::DrawAggregateShader(IAggregateShader *pShader)
 {
 	// Make sure we actually have something to render...
-	if (!m_aVertices || !m_aIndices)
+	if (!m_aVertices || !m_aIndices || m_bAllHidden)
 	{
 		return true;
 	}
@@ -837,7 +843,7 @@ void CD3D_RenderBlock::PreDraw(const ViewParams& Params)
 bool CD3D_RenderBlock::Draw(const ViewParams& Params)
 {
 	// Make sure we actually have something to render...
-	if (!m_aVertices || !m_aIndices)
+	if (!m_aVertices || !m_aIndices || m_bAllHidden)
 	{
 		return true;
 	}
@@ -920,8 +926,8 @@ bool CD3D_RenderBlock::BuildChromaKeyLightmapped()
 	{
 		for (uint32 nVert = 0; nVert < 3; ++nVert)
 		{
-			const SRBVertex &cTexture = m_aVertices[m_aIndices[aTextureTris[nTri] + nVert]];
-			const SRBVertex &cLightmap = m_aVertices[m_aIndices[aLightmapTris[nTri] + nVert]];
+			const SRBVertex &cTexture = m_aVertices[m_aAllIndices[aTextureTris[nTri] + nVert]];
+			const SRBVertex &cLightmap = m_aVertices[m_aAllIndices[aLightmapTris[nTri] + nVert]];
 			if ((cTexture.m_vPos.x != cLightmap.m_vPos.x) ||
 				(cTexture.m_vPos.y != cLightmap.m_vPos.y) ||
 				(cTexture.m_vPos.z != cLightmap.m_vPos.z))
@@ -1096,9 +1102,9 @@ void CD3D_RenderBlock::GetTriVertexColors(uint32 nBaseIndex, LTRGB aColors[3]) c
 {
 	// The triangle index array
 	uint32 nTriIndices[3];
-	nTriIndices[0] = m_aIndices[nBaseIndex];
-	nTriIndices[1] = m_aIndices[nBaseIndex + 1];
-	nTriIndices[2] = m_aIndices[nBaseIndex + 2];
+	nTriIndices[0] = m_aAllIndices[nBaseIndex];
+	nTriIndices[1] = m_aAllIndices[nBaseIndex + 1];
+	nTriIndices[2] = m_aAllIndices[nBaseIndex + 2];
 
 	// Get the initial values
 	for (uint32 nInitLoop = 0; nInitLoop < 3; ++nInitLoop)
@@ -1615,9 +1621,9 @@ uint32 CD3D_RenderBlock::IntersectRay(const SRay &sRay, TIntersectionList &sResu
 	uint32 nIndexLoop;
 	for (nIndexLoop = 0; nIndexLoop < nIndexCount; nIndexLoop += 3)
 	{
-		LTVector vPt0 = m_aVertices[m_aIndices[nIndexLoop]].m_vPos;
-		LTVector vPt1 = m_aVertices[m_aIndices[nIndexLoop + 1]].m_vPos;
-		LTVector vPt2 = m_aVertices[m_aIndices[nIndexLoop + 2]].m_vPos;
+		LTVector vPt0 = m_aVertices[m_aAllIndices[nIndexLoop]].m_vPos;
+		LTVector vPt1 = m_aVertices[m_aAllIndices[nIndexLoop + 1]].m_vPos;
+		LTVector vPt2 = m_aVertices[m_aAllIndices[nIndexLoop + 2]].m_vPos;
 
 		float fTime, fU, fV;
 		if (!IntersectTri(sRay, vPt0, vPt1, vPt2, fTime, fU, fV))
@@ -1679,7 +1685,7 @@ void CD3D_RenderBlock::DebugTri(const SIntersection &sIntersect, float fX, float
 	// Hand it off to the shader for the actual drawing
 	m_pWorld->GetShader(pSection->m_eBoundShader)->DebugTri(
 		m_aShaderIndices[pSection->m_eBoundShader],
-		*pSection, sIntersect.m_nTriIndex * 3, m_aIndices, m_aVertices, fX, fY, fSizeX, fSizeY);
+		*pSection, sIntersect.m_nTriIndex * 3, m_aAllIndices, m_aVertices, fX, fY, fSizeX, fSizeY);
 }
 
 // Note : Currently, this doesn't do a very accurate job of clipping, and can end up with the entire
@@ -1815,9 +1821,9 @@ void CD3D_RenderBlock::GetIntersectInfo(const SIntersection &sIntersect,
 {
 	uint32 nTriBaseIndex = sIntersect.m_nTriIndex * 3;
 
-	const SRBVertex &sVert0 = m_aVertices[m_aIndices[nTriBaseIndex]];
-	const SRBVertex &sVert1 = m_aVertices[m_aIndices[nTriBaseIndex + 1]];
-	const SRBVertex &sVert2 = m_aVertices[m_aIndices[nTriBaseIndex + 2]];
+	const SRBVertex &sVert0 = m_aVertices[m_aAllIndices[nTriBaseIndex]];
+	const SRBVertex &sVert1 = m_aVertices[m_aAllIndices[nTriBaseIndex + 1]];
+	const SRBVertex &sVert2 = m_aVertices[m_aAllIndices[nTriBaseIndex + 2]];
 
 	// Get the normals
 	if (pResult_InterpNormal)
@@ -1950,6 +1956,54 @@ void CD3D_RenderBlock::GetIntersectInfo(const SIntersection &sIntersect,
 				LTLERP((float)aVertexColors[0].a, (float)aVertexColors[2].a, sIntersect.m_fV));
 		}
 	}
+}
+
+bool CD3D_RenderBlock::SetVisiblePolies(const uint8 *pPolyBits, const uint32 *pTriPolies, const uint32 *pOccluderPolies)
+{
+	for (uint32 nOccluder = 0; nOccluder < m_aOccluders.size(); ++nOccluder)
+	{
+		const uint32 nPoly = pOccluderPolies[nOccluder];
+		m_aOccluders[nOccluder].m_bHidden = pPolyBits && (nPoly != kLeafPolyNone) &&
+			!(pPolyBits[nPoly >> 3] & (1 << (nPoly & 7)));
+	}
+
+	if (!m_aIndices)
+		return false;
+
+	if (m_aAllIndices == m_aIndices)
+	{
+		if (!pPolyBits)
+			return false;
+		uint16 *pAll;
+		LT_MEM_TRACK_ALLOC(pAll = new uint16[m_nTriCount * 3], LT_MEM_TYPE_RENDER_WORLD);
+		if (!pAll)
+			return false;
+		memcpy(pAll, m_aIndices, m_nTriCount * 3 * sizeof(uint16));
+		m_aAllIndices = pAll;
+	}
+
+	bool bChanged = false;
+	uint32 nShown = 0;
+	for (uint32 nTri = 0; nTri < m_nTriCount; ++nTri)
+	{
+		const uint32 nPoly = pTriPolies[nTri];
+		const bool bShow = !pPolyBits || (nPoly == kLeafPolyNone) ||
+			((pPolyBits[nPoly >> 3] & (1 << (nPoly & 7))) != 0);
+		const uint16 *pFrom = &m_aAllIndices[nTri * 3];
+		uint16 *pTo = &m_aIndices[nTri * 3];
+		const uint16 nSecond = bShow ? pFrom[1] : pFrom[0];
+		const uint16 nThird = bShow ? pFrom[2] : pFrom[0];
+		if (bShow)
+			++nShown;
+		if ((pTo[1] != nSecond) || (pTo[2] != nThird))
+		{
+			pTo[1] = nSecond;
+			pTo[2] = nThird;
+			bChanged = true;
+		}
+	}
+	m_bAllHidden = (nShown == 0);
+	return bChanged;
 }
 
 bool CD3D_RenderBlock::SetOccluderEnabled(uint32 nID, bool bEnabled)

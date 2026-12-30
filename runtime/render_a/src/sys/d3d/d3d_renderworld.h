@@ -17,6 +17,7 @@ class SharedTexture;
 class IAggregateShader;
 class CRBSection;
 class CRenderShader;
+struct WorldV66LeafPolies;
 
 class CD3D_RenderWorld
 {
@@ -29,6 +30,16 @@ public:
 	// Initialize the frame state for the world (i.e. go find all the valid occluders)
 	// Note : You must call this before calling IsAABBVisible for the frame, or it won't work
 	void StartFrame(const ViewParams& pParams);
+
+	// The polygons each VisBSP leaf draws (LT2WorldPVS), copied from the stream.
+	// Kept only if it describes exactly the triangles that were loaded
+	void SetLeafPolies(const WorldV66LeafPolies *pPolies);
+	bool HasLeafPolies() const { return m_pLeafPolies != 0; }
+	// Draw only what the leaves set in pLeafBits list, for a camera in nLeaf;
+	// everything when pLeafBits is NULL. Nothing is redone while nLeaf stays the same
+	void SetVisibleLeaves(uint32 nLeaf, const uint8 *pLeafBits);
+	// The leaf of the last call, 0xFFFFFFFF while everything is drawn
+	uint32 GetVisibleLeaf() const { return m_nVisibleLeaf; }
 
 	// Set bTransformed to true if this world is not using an identity transform
 	void Draw(const ViewParams& Params, bool bTransformed = false);
@@ -114,6 +125,11 @@ private:
 	uint32 m_nOccludeCollectTime;
 
 	bool m_bBlocksDirty;
+
+	// Which polygons are drawn (SetVisibleLeaves)
+	WorldV66LeafPolies *m_pLeafPolies;
+	std::vector<uint8> m_aPolyBits;
+	uint32 m_nVisibleLeaf;
 
 	// Our list of shaders (Plus extra space for the invalid ID/ number constant)
 	CRenderShader *m_aShaders[k_eShader_Num + 2];

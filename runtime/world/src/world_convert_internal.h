@@ -170,6 +170,7 @@ struct Leaf
 	uint16 m_nCount;
 	uint16 m_nAlias;
 	std::vector<LeafList> m_Lists;
+	std::vector<uint16> m_PolyRefs; // v66/v70 only: a {world model, polygon} pair for each polygon drawn while the leaf is visible
 };
 
 struct Node

@@ -188,7 +188,11 @@ static bool ReadWorldModelV66(Reader &r, WorldModel &m, bool bV70)
 		}
 		uint32 nPolys = r.U32(); // v56 reads a uint16 here
 		if (nPolys > 0x400000) return false;
-		r.Skip(nPolys * 4);
+		const uint8 *pRefs = (nPolys < (1u << 24)) ? r.Raw(nPolys * 4) : NULL;
+		if (!pRefs) return false;
+		leaf.m_PolyRefs.resize((size_t)nPolys * 2);
+		if (nPolys)
+			memcpy(&leaf.m_PolyRefs[0], pRefs, (size_t)nPolys * 4);
 		r.Skip(4);
 		if (r.Bad()) return false;
 	}

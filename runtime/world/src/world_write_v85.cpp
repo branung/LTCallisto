@@ -194,6 +194,14 @@ void OccluderCandidate(const std::vector<const float *> &pts, PolyOcc *pOut)
 }
 
 
+// A drawn polygon: its model's place in the list being drawn, then its index there.
+// BuildLeafPolies turns it into a WorldV66LeafPolies number.
+uint32 LocalPolyId(size_t nModel, size_t nPoly)
+{
+    return (nModel < 0xFFF && nPoly < 0x100000) ? (uint32)((nModel << 20) | nPoly)
+                                                : kLeafPolyNone;
+}
+
 struct Section
 {
 	// Texture effect name synthesised from an LT1 surface effect (empty for none)
@@ -205,6 +213,7 @@ struct Section
 	std::vector<uint32> m_PolyStarts;	// Index into m_Polys, plus a terminator
 	std::vector<PolyLM> m_PolyLMs;		// Parallel to the polys
 	std::vector<PolyOcc> m_PolyOcc;		// Parallel to the polys
+	std::vector<uint32> m_PolyIds;		// Parallel to the polys, from LocalPolyId
 
 	// Part of the section's key so every polygon in a section agrees about it
 	bool m_bSkypan;
@@ -470,6 +479,7 @@ void BuildSections(const std::vector<const WorldModel *> &models, WorldV56TexDim
 			sec.m_PolyStarts.push_back((uint32)sec.m_Polys.size());
 			sec.m_Polys.insert(sec.m_Polys.end(), verts.begin(), verts.end());
 			sec.m_PolyLMs.push_back(lm);
+			sec.m_PolyIds.push_back(LocalPolyId(mi, pi));
 
 			// An occluder is only built from a polygon the renderer draws opaque
 			PolyOcc occ;
@@ -509,6 +519,7 @@ struct BlockLMPoly
 {
 	std::vector<RenderVert> m_Verts;
 	PolyLM m_LM;
+	uint32 m_nPolyId;
 };
 
 // One rectangle of one light group's share of a lightmap section, in the shape SRBLightGroup::SSubLM::Load reads:
@@ -578,6 +589,7 @@ struct BlockOccluder
 	std::vector<float> m_Verts; // xyz triples
 	float m_Normal[3];
 	float m_Dist;
+	uint32 m_nPolyId;
 };
 
 struct Block
@@ -587,6 +599,7 @@ struct Block
 	std::vector<uint8> m_SecShaders;				// Parallel to m_SecNames
 	std::vector<std::string> m_SecEffects;			// Parallel (empty = none)
 	std::vector<std::vector<uint32> > m_SecTris;	// Triples (flattened)
+	std::vector<std::vector<uint32> > m_SecTriIds;	// One LocalPolyId per triangle
 	std::vector<SecLM> m_SecLMs;					// Parallel (empty = none)
 
 	// Part of a section's key but never written. 
@@ -599,6 +612,7 @@ struct Block
 	// Copies of every SkyPan polygon in the block.
 	// Turned into one kShaderSkypan section after assembly
 	std::vector<std::vector<RenderVert> > m_SkypanPolys;
+	std::vector<uint32>                m_SkypanIds;  // parallel to it
 	std::vector<BlockOccluder> m_Occluders; // Chosen after assembly
 	float m_Min[3], m_Max[3];
 
@@ -924,7 +938,7 @@ void BuildBlockBasePassSections(Block &b)
 		uint32 nPageH = NextPow2(page.m_nUsedH ? page.m_nUsedH : 1);
 		if (nPageH > kLMPageMaxH) nPageH = kLMPageMaxH;
 
-		std::vector<uint32> tris;
+		std::vector<uint32> tris, triIds;
 		for (size_t k = 0; k < page.m_Placed.size(); ++k)
 		{
 			const Placement &pl = page.m_Placed[k];
@@ -942,6 +956,7 @@ void BuildBlockBasePassSections(Block &b)
 			}
 			for (uint32 t = 1; t + 1 < (uint32)lp.m_Verts.size(); ++t)
 			{
+				triIds.push_back(lp.m_nPolyId);
 				tris.push_back(nBase);
 				tris.push_back(nBase + t);
 				tris.push_back(nBase + t + 1);
@@ -989,6 +1004,7 @@ void BuildBlockBasePassSections(Block &b)
 		b.m_SecEffects.push_back(std::string()); // Lightmap pass never pans
 		b.m_SecSkypan.push_back(0);
 		b.m_SecTris.push_back(tris);
+		b.m_SecTriIds.push_back(triIds);
 		b.m_SecLMs.push_back(out);
 	}
 
@@ -996,7 +1012,7 @@ void BuildBlockBasePassSections(Block &b)
 	// The base UV carries the world X and Z unscaled, and the renderer applies LT1's divide and scroll as a texture transform.
 	if (!b.m_SkypanPolys.empty())
 	{
-		std::vector<uint32> tris;
+		std::vector<uint32> tris, triIds;
 		for (size_t k = 0; k < b.m_SkypanPolys.size(); ++k)
 		{
 			const std::vector<RenderVert> &pv = b.m_SkypanPolys[k];
@@ -1010,6 +1026,7 @@ void BuildBlockBasePassSections(Block &b)
 			}
 			for (uint32 t = 1; t + 1 < (uint32)pv.size(); ++t)
 			{
+				triIds.push_back(b.m_SkypanIds[k]);
 				tris.push_back(nBase);
 				tris.push_back(nBase + t);
 				tris.push_back(nBase + t + 1);
@@ -1031,6 +1048,7 @@ void BuildBlockBasePassSections(Block &b)
 		b.m_SecEffects.push_back(std::string());	// The pan is the effect
 		b.m_SecSkypan.push_back(0);					// Identity only (not reread)
 		b.m_SecTris.push_back(tris);
+		b.m_SecTriIds.push_back(triIds);
 		b.m_SecLMs.push_back(SecLM());
 	}
 }
@@ -1199,7 +1217,8 @@ uint32 TreeLeaves(uint32 nTotalCost, uint32 nMaxBlockVerts)
 
 // Serialise one CD3D_RenderWorld:
 // Its blocks, then its nested world models
-void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, const std::vector<const WorldModel *> &nested, WorldV56TexDimsFn pTexDims, void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts, const char *pszLabel)
+// pTriIds and pOccIds take each written triangle's and occluder's LocalPolyId, in the order CD3D_RenderWorld::Load reads them.
+void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, const std::vector<const WorldModel *> &nested, WorldV56TexDimsFn pTexDims, void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts, const char *pszLabel, std::vector<uint32> *pTriIds = NULL, std::vector<uint32> *pOccIds = NULL)
 {
 	std::vector<Section> sections;
 	std::vector<SkyPortal> skyPortals;
@@ -1300,6 +1319,7 @@ void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, c
 					cur.m_SecShaders.push_back(sec.m_nShader);
 					cur.m_SecSkypan.push_back(sec.m_bSkypan ? 1 : 0);
 					cur.m_SecTris.resize(cur.m_SecTris.size() + 1);
+					cur.m_SecTriIds.resize(cur.m_SecTriIds.size() + 1);
 					secPolys.resize(secPolys.size() + 1);
 				}
 				secPolys[nSec].push_back(g[gi]);
@@ -1334,6 +1354,7 @@ void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, c
 
 					for (uint32 k = 1; k + 1 < nCount2; ++k)
 					{
+						cur.m_SecTriIds[nSec].push_back(sec.m_PolyIds[bp.m_nPoly]);
 						cur.m_SecTris[nSec].push_back(nBase);
 						cur.m_SecTris[nSec].push_back(nBase + k);
 						cur.m_SecTris[nSec].push_back(nBase + k + 1);
@@ -1345,10 +1366,12 @@ void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, c
 						BlockLMPoly &lp = cur.m_LMPolys.back();
 						lp.m_Verts.assign(sec.m_Polys.begin() + nStart, sec.m_Polys.begin() + nEnd);
 						lp.m_LM = lm;
+						lp.m_nPolyId = sec.m_PolyIds[bp.m_nPoly];
 					}
 
 					if (sec.m_bSkypan)
 					{
+						cur.m_SkypanIds.push_back(sec.m_PolyIds[bp.m_nPoly]);
 						cur.m_SkypanPolys.resize(cur.m_SkypanPolys.size() + 1);
 						cur.m_SkypanPolys.back().assign( sec.m_Polys.begin() + nStart, sec.m_Polys.begin() + nEnd);
 					}
@@ -1385,6 +1408,7 @@ void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, c
 					}
 					for (int k = 0; k < 3; ++k) bo.m_Normal[k] = po.m_Normal[k];
 					bo.m_Dist = po.m_Dist;
+					bo.m_nPolyId = sec.m_PolyIds[bp.m_nPoly];
 				}
 			}
 		}
@@ -1403,7 +1427,7 @@ void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, c
 			std::vector<std::string> effects;
 			std::vector<uint8> shaders;
 			std::vector<uint8> skypan;
-			std::vector<std::vector<uint32> > tris;
+			std::vector<std::vector<uint32> > tris, triIds;
 			for (size_t k = 0; k < b.m_SecNames.size(); ++k)
 			{
 				if (b.m_SecTris[k].empty()) continue;
@@ -1412,6 +1436,7 @@ void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, c
 				shaders.push_back(b.m_SecShaders[k]);
 				skypan.push_back(b.m_SecSkypan[k]);
 				tris.push_back(b.m_SecTris[k]);
+				triIds.push_back(b.m_SecTriIds[k]);
 			}
 
 			b.m_SecNames = names;
@@ -1419,6 +1444,7 @@ void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, c
 			b.m_SecShaders = shaders;
 			b.m_SecSkypan = skypan; // Stays parallel - nothing reads it past here
 			b.m_SecTris = tris;
+			b.m_SecTriIds = triIds;
 
 			if (!names.empty())
 				bAnySections = true;
@@ -1575,6 +1601,8 @@ void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, c
 		for (size_t i = 0; i < b.m_SecTris.size(); ++i)
 		{
 			const std::vector<uint32> &t = b.m_SecTris[i];
+			if (pTriIds)
+				pTriIds->insert(pTriIds->end(), b.m_SecTriIds[i].begin(), b.m_SecTriIds[i].end());
 			for (size_t k = 0; k + 2 < t.size(); k += 3)
 			{
 				w.U32(t[k]); w.U32(t[k + 1]); w.U32(t[k + 2]);
@@ -1600,6 +1628,8 @@ void EmitRenderWorld(Writer &w, const std::vector<const WorldModel *> &models, c
 			w.V3(bo.m_Normal);
 			w.F32(bo.m_Dist);
 			w.U32((uint32)oi);
+			if (pOccIds)
+				pOccIds->push_back(bo.m_nPolyId);
 		}
 
 		// Per block light groups, in the shape operator>>(ILTStream &, SRBLightGroup &) reads:
@@ -2200,6 +2230,58 @@ void worldconv::StampWholeModelTranslucency(SourceWorld &src)
 }
 
 
+// The last v66 conversion's leaf polygons, for world_v66_TakeLeafPolies
+static WorldV66LeafPolies s_LeafPolies;
+
+// Fill s_LeafPolies from the VisBSP's lists. root is the models the main render world draws, and each gets a run of numbers.
+// A list entry naming any other model is left out, because the port draws that model as an object.
+static void BuildLeafPolies(const SourceWorld &src, const std::vector<const WorldModel *> &root,
+							std::vector<uint32> &triIds, std::vector<uint32> &occIds)
+{
+	s_LeafPolies = WorldV66LeafPolies();
+	const WorldModel *pVis = NULL;
+	for (size_t i = 0; i < src.m_Models.size() && !pVis; ++i)
+		if (src.m_Models[i].m_bLT25Vis)
+			pVis = &src.m_Models[i];
+	if (!pVis)
+		return;
+
+	WorldV66LeafPolies &g = s_LeafPolies;
+	std::vector<uint32> rootBase(root.size(), kLeafPolyNone);
+	std::vector<uint32> fileBase(src.m_Models.size(), kLeafPolyNone);
+	for (size_t r = 0; r < root.size(); ++r)
+	{
+		rootBase[r] = g.m_nPolies;
+		fileBase[(size_t)(root[r] - &src.m_Models[0])] = g.m_nPolies;
+		g.m_nPolies += (uint32)root[r]->m_Polies.size();
+	}
+
+	g.m_LeafFirst.reserve(pVis->m_Leaves.size() + 1);
+	for (size_t i = 0; i < pVis->m_Leaves.size(); ++i)
+	{
+		g.m_LeafFirst.push_back((uint32)g.m_LeafPolies.size());
+		const std::vector<uint16> &refs = pVis->m_Leaves[i].m_PolyRefs;
+		for (size_t k = 0; k + 1 < refs.size(); k += 2)
+		{
+			if (refs[k] < fileBase.size() && fileBase[refs[k]] != kLeafPolyNone &&
+				refs[k + 1] < src.m_Models[refs[k]].m_Polies.size())
+				g.m_LeafPolies.push_back(fileBase[refs[k]] + refs[k + 1]);
+		}
+	}
+	g.m_LeafFirst.push_back((uint32)g.m_LeafPolies.size());
+
+	std::vector<uint32> *lists[2] = { &triIds, &occIds };
+	for (int l = 0; l < 2; ++l)
+		for (size_t i = 0; i < lists[l]->size(); ++i)
+		{
+			uint32 &id = (*lists[l])[i];
+			if (id != kLeafPolyNone)
+				id = rootBase[id >> 20] + (id & 0xFFFFF);
+		}
+	g.m_TriPoly.swap(triIds);
+	g.m_OccluderPoly.swap(occIds);
+}
+
 // The v56 and v66 readers meet here, and everything after is shared
 LTRESULT worldconv::BuildV85ImageFromSource(const SourceWorld &src, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims, void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts)
 {
@@ -2344,7 +2426,9 @@ LTRESULT worldconv::BuildV85ImageFromSource(const SourceWorld &src, uint8 **ppIm
 			else if (all[i]->m_sName.compare(0, 3, "#$#") != 0)
 				root.push_back(all[i]);
 		}
-		EmitRenderWorld(w, root, nested, pTexDims, pUser, pWarn, pWarnUser, nMaxBlockVerts, "");
+		std::vector<uint32> triIds, occIds;
+		EmitRenderWorld(w, root, nested, pTexDims, pUser, pWarn, pWarnUser, nMaxBlockVerts, "", &triIds, &occIds);
+		BuildLeafPolies(src, root, triIds, occIds);
 	}
 
 	// The world level light groups the loader pairs with the per block ones: a name and color each, then a light grid fix-up.
@@ -2395,4 +2479,10 @@ void world_v66_TakePBlocks(std::vector<WorldV66ModelPBlocks> &out)
 {
 	out.swap(worldconv::g_PBlocks);
 	worldconv::g_PBlocks.clear();
+}
+
+void world_v66_TakeLeafPolies(WorldV66LeafPolies &out)
+{
+	std::swap(out, s_LeafPolies);
+	s_LeafPolies = WorldV66LeafPolies();
 }

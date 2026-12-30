@@ -31,6 +31,7 @@ public:
 
 	CRenderShader_Base() :
 		m_pIB(NULL),
+		m_bDynamicIB(false),
 		m_aVBs(0),
 		m_nTotalTriCount(0),
 		m_nTotalVertexCount(0),
@@ -63,6 +64,7 @@ public:
 		}
 
 		m_pIB = 0;
+		m_bDynamicIB = false;
 	}
 
 	// Preview a renderblock
@@ -303,6 +305,46 @@ public:
 
 		// Remember that we've added this section
 		++m_nCurSection;
+	}
+
+	// The render blocks changed which of their triangles are drawn.
+	// The whole buffer is rewritten, so it can be discarded rather than waited for
+	virtual void RefreshIndices()
+	{
+		// Nothing bound yet: Lock and AddSection will read the new indices
+		if (!m_pIB || m_bLocked || !m_nTotalTriCount)
+			return;
+
+		FinalizeUnlock();
+
+		if (!m_bDynamicIB)
+		{
+			IDirect3DIndexBuffer9 *pNewIB = NULL;
+			if (FAILED(PD3DDEVICE->CreateIndexBuffer(m_nTotalTriCount * 3 * sizeof(uint16),
+				D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &pNewIB)))
+				return;
+			m_pIB->Release();
+			m_pIB = pNewIB;
+			m_bDynamicIB = true;
+		}
+
+		uint16 *pOut;
+		if (FAILED(m_pIB->Lock(0, 0, (void **)&pOut, D3DLOCK_DISCARD)))
+			return;
+
+		typename TSectionList::const_iterator iCurSection = m_aSections.begin();
+		for (; iCurSection != m_aSections.end(); ++iCurSection)
+		{
+			const CInternalSection &cSection = *iCurSection;
+			if (!cSection.m_pOriginalIndices)
+				continue;
+			const uint32 nCount = cSection.m_nTriCount * 3;
+			for (uint32 nIndex = 0; nIndex < nCount; ++nIndex)
+				pOut[cSection.m_nStartIndex + nIndex] =
+					(uint16)(cSection.m_pOriginalIndices[nIndex] + cSection.m_nOriginalVertexOffset);
+		}
+
+		m_pIB->Unlock();
 	}
 
 	// Unlock (AddSection is done being called)
@@ -1050,6 +1092,7 @@ protected:
 	{
 		CInternalSection() :
 			CShaderSection(),
+			m_pOriginalIndices(NULL),
 			m_pTextureEffect(NULL),
 			m_bQueuedForRender(false),
 			m_bSectionBreak(false)
@@ -1069,6 +1112,7 @@ protected:
 			m_nStartVertex(cOther.m_nStartVertex),
 			m_nEndVertex(cOther.m_nEndVertex),
 			m_nVertexCount(cOther.m_nVertexCount),
+			m_pOriginalIndices(NULL),
 			m_pTextureEffect(cOther.m_pTextureEffect),
 			m_bQueuedForRender(false),
 			m_bSectionBreak(false)
@@ -1266,6 +1310,8 @@ protected:
 	};
 
 	IDirect3DIndexBuffer9 *m_pIB;
+	// Set once RefreshIndices has made m_pIB one it can rewrite without waiting
+	bool m_bDynamicIB;
 	uint32 m_nTotalTriCount;
 	typedef std::vector<IDirect3DVertexBuffer9*> TVBList;
 	TVBList m_aVBs;

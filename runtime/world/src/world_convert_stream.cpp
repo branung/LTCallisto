@@ -64,6 +64,9 @@ public:
 	// Its world models' PBlockTables
 	std::vector<WorldV66ModelPBlocks> m_PBlocks;
 
+	// LT2WorldPVS: which polygons each leaf draws
+	WorldV66LeafPolies m_LeafPolies;
+
 private:
 
 	virtual ~CWorldV56Stream() { delete[] m_pData; }
@@ -336,7 +339,20 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen)
 	CWorldV56Stream *pStream = new CWorldV56Stream(pImage, nImageSize);
 	pStream->m_bLT2Source = bV66;
 	world_v66_TakePBlocks(pStream->m_PBlocks);
+	{
+		// Taken either way, so nothing of it outlives the conversion
+		WorldV66LeafPolies polies;
+		world_v66_TakeLeafPolies(polies);
+		if (g_bLT2WorldPVS)
+			std::swap(pStream->m_LeafPolies, polies);
+	}
 	return pStream;
+}
+
+const WorldV66LeafPolies *world_v66_StreamLeafPolies(ILTStream *pStream)
+{
+	CWorldV56Stream *p = dynamic_cast<CWorldV56Stream *>(pStream);
+	return (p && p->m_LeafPolies.m_LeafFirst.size() > 1) ? &p->m_LeafPolies : LTNULL;
 }
 
 bool world_v66_StreamIsLT2(ILTStream *pStream)

@@ -175,6 +175,10 @@ public:
 
 void d3d_TagVisibleLeaves(const ViewParams& Params);
 
+// LT2WorldPVS. Brackets d3d_TagVisibleLeaves
+void d3d_LT2PVSBeginFrame(const ViewParams& Params);
+void d3d_LT2PVSEndFrame();
+
 VisibleSet* d3d_GetVisibleSet();
 
 #endif  // __TAGNODES_H__

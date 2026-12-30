@@ -521,6 +521,10 @@ uint32 CRenderShader_DynamicLight::DrawTris(
 	const uint16 *pEndIndex = &pIndices[nNumTris * 3];
 	for (; pIndices != pEndIndex; pIndices += 3)
 	{
+		// Skip what CD3D_RenderBlock::SetVisiblePolies took out
+		if (pIndices[0] == pIndices[1] && pIndices[1] == pIndices[2])
+			continue;
+
 		// Get the vertex positions
 		const SRBVertex &v0 = *GetVertexIndex(pVertices, nVertexStride, pIndices[0]);
 		const SRBVertex &v1 = *GetVertexIndex(pVertices, nVertexStride, pIndices[1]);

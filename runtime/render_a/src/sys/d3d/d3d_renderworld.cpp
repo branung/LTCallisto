@@ -26,6 +26,7 @@
 #include "d3d_draw.h"
 
 #include "strtools.h"
+#include "world_convert.h"
 
 #include <vector>
 #include <deque>
@@ -36,7 +37,9 @@ CD3D_RenderWorld::CD3D_RenderWorld() :
 	m_pRenderBlocks(0),
 	m_nRenderBlockCount(0),
 	m_nOccludeCollectTime(0),
-	m_bBlocksDirty(true)
+	m_bBlocksDirty(true),
+	m_pLeafPolies(0),
+	m_nVisibleLeaf(0xFFFFFFFF)
 {
 	for (uint32 nShaderLoop = 0; nShaderLoop < k_eShader_Num + 2; ++nShaderLoop)
 		m_aShaders[nShaderLoop] = 0;
@@ -50,6 +53,7 @@ CD3D_RenderWorld::~CD3D_RenderWorld()
 
 	Release();
 	delete[] m_pRenderBlocks;
+	delete m_pLeafPolies;
 
 	TWorldModelMap::iterator iCurWorldModel = m_aWorldModels.begin();
 	for (; iCurWorldModel != m_aWorldModels.end(); ++iCurWorldModel)
@@ -186,6 +190,71 @@ bool CD3D_RenderWorld::Load(ILTStream *pStream)
 	return bResult;
 }
 
+void CD3D_RenderWorld::SetLeafPolies(const WorldV66LeafPolies *pPolies)
+{
+	if (!pPolies)
+		return;
+
+	uint32 nTris = 0, nOccluders = 0;
+	for (uint32 nBlock = 0; nBlock < m_nRenderBlockCount; ++nBlock)
+	{
+		nTris += m_pRenderBlocks[nBlock].GetTriCount();
+		nOccluders += m_pRenderBlocks[nBlock].GetNumOccluders();
+	}
+	if ((nTris != pPolies->m_TriPoly.size()) || (nOccluders != pPolies->m_OccluderPoly.size()))
+	{
+		g_pStruct->ConsolePrint("LT2WorldPVS: the leaf lists don't match this world's render blocks; drawing everything");
+		return;
+	}
+
+	LT_MEM_TRACK_ALLOC(m_pLeafPolies = new WorldV66LeafPolies(*pPolies), LT_MEM_TYPE_RENDER_WORLD);
+}
+
+void CD3D_RenderWorld::SetVisibleLeaves(uint32 nLeaf, const uint8 *pLeafBits)
+{
+	if (!m_pLeafPolies)
+		return;
+	if (!pLeafBits)
+		nLeaf = 0xFFFFFFFF;
+	if (nLeaf == m_nVisibleLeaf)
+		return;
+	m_nVisibleLeaf = nLeaf;
+
+	const WorldV66LeafPolies &cPolies = *m_pLeafPolies;
+	if (pLeafBits)
+	{
+		m_aPolyBits.assign((cPolies.m_nPolies + 7) / 8 + 1, 0);
+		for (uint32 nCur = 0; nCur + 1 < cPolies.m_LeafFirst.size(); ++nCur)
+		{
+			if (!(pLeafBits[nCur >> 3] & (1 << (nCur & 7))))
+				continue;
+			for (uint32 nEntry = cPolies.m_LeafFirst[nCur]; nEntry < cPolies.m_LeafFirst[nCur + 1]; ++nEntry)
+			{
+				const uint32 nPoly = cPolies.m_LeafPolies[nEntry];
+				m_aPolyBits[nPoly >> 3] |= (uint8)(1 << (nPoly & 7));
+			}
+		}
+	}
+
+	bool bChanged = false;
+	uint32 nTri = 0, nOccluder = 0;
+	for (uint32 nBlock = 0; nBlock < m_nRenderBlockCount; ++nBlock)
+	{
+		CD3D_RenderBlock &cBlock = m_pRenderBlocks[nBlock];
+		if (cBlock.SetVisiblePolies(pLeafBits ? &m_aPolyBits[0] : NULL,
+			cPolies.m_TriPoly.data() + nTri, cPolies.m_OccluderPoly.data() + nOccluder))
+			bChanged = true;
+		nTri += cBlock.GetTriCount();
+		nOccluder += cBlock.GetNumOccluders();
+	}
+
+	if (!bChanged)
+		return;
+	for (uint32 nShader = 0; nShader < k_eShader_Num; ++nShader)
+		if (m_aShaders[nShader])
+			m_aShaders[nShader]->RefreshIndices();
+}
+
 void CD3D_RenderWorld::GetRBChildrenSorted(const ViewParams& Params, CD3D_RenderBlock *pCurBlock, CD3D_RenderBlock *&pChild1, CD3D_RenderBlock *&pChild2)
 {
 	ASSERT(CD3D_RenderBlock::GetNumChildren() == 2);
@@ -320,7 +389,7 @@ void CD3D_RenderWorld::GetFrameOccluders(const ViewParams& Params)
 			SRBOccluder &sOccluderPoly = pCurBlock->GetOccluder(nCurOccluder);
 
 			// Skip occluders that aren't enabled
-			if (!sOccluderPoly.m_bEnabled)
+			if (!sOccluderPoly.m_bEnabled || sOccluderPoly.m_bHidden)
 				continue;
 
 			cOccludee.InitPolyWorld(sOccluderPoly, true);

@@ -411,6 +411,11 @@ int32	g_bLT2CurAnimTime = 0;
 // keeps its PVS, which means it must be set before the world loads, on both sides
 int32	g_bLT2AutoDeactivate = 0;
 
+// Draw only the polygons and objects the VisBSP lists for the camera's leaf, as LT2's renderer does, even where more is in plain view.
+// A camera outside every leaf draws everything. It needs the PVS LT2AutoDeactivate makes the conversion keep, so both are set
+// before the world loads. 2 also prints each change of leaf. Client only
+int32	g_bLT2WorldPVS = 0;
+
 // A model with FLAG_ANIMTRANSITION holds a newly set animation for that animation's own interpolation time, which the v12
 // converter then writes into the model. LT1AnimTransition's gate without its ModelTransitionMS fallback. Both sides
 int32	g_bLT2AnimTransition = 0;
@@ -861,6 +866,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2CurAnim", &g_bLT2CurAnim),
 	EV_LONG("LT2CurAnimTime", &g_bLT2CurAnimTime),
 	EV_LONG("LT2AutoDeactivate", &g_bLT2AutoDeactivate),
+	EV_LONG("LT2WorldPVS", &g_bLT2WorldPVS),
 	EV_LONG("LT2AnimTransition", &g_bLT2AnimTransition),
 	EV_LONG("LT2AnimTransitionBit7", &g_bLT2AnimTransitionBit7),
 	EV_LONG("LT2AnimInfoByOrder", &g_bLT2AnimInfoByOrder),

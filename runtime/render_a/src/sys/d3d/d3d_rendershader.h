@@ -34,6 +34,8 @@ public:
 	virtual void AddSection(const CRBSection &cSection, const uint16 *aIndices, const SRBVertex *aVertices, const SRBVertex *aSrcVertices) {}
 	// Unlock (AddSection is done being called)
 	virtual void Unlock() {}
+	// Copy every section's indices out again (the world changed which are drawn)
+	virtual void RefreshIndices() {}
 	// Clear the rendering data
 	virtual void Clear() {}
 	// Flush any pending rendering
