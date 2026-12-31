@@ -73,8 +73,8 @@
 
         DWORD           m_KeyDowns[MAX_KEYBUFFER];
         DWORD           m_KeyUps[MAX_KEYBUFFER];
-		int             m_SDLDowns[SDL_NUM_SCANCODES]; //sent to CClientMgr::ForwardMessagesToScript
-		int             m_SDLUps[SDL_NUM_SCANCODES]; //sent to CClientMgr::ForwardMessagesToScript
+		struct { int m_nScancode; bool m_bDown; } m_SDLKeys[MAX_KEYBUFFER]; //sent to CClientMgr::ForwardMessagesToScript, in order
+		DWORD           m_nSDLKeys;
 		int             m_SDLInputs[SDL_NUM_SCANCODES]; //sent to CClientMgr::ProcessAllInput
 		int				m_mousedown[3];  // Left, right, middle
 		int				m_mouserel[2];
@@ -148,8 +148,11 @@ uint16 dsi_NumKeyUps();
 uint32 dsi_GetKeyDown(uint32 i);
 uint32 dsi_GetKeyDownRep(uint32 i);
 uint32 dsi_GetKeyUp(uint32 i);
-int dsi_GetSDLDown(uint32 i);
-int dsi_GetSDLUp(uint32 i);
+// The frame's key presses and releases in the order they happened, for
+// CClientMgr::ForwardMessagesToScript
+void dsi_AddSDLKey(int nScancode, bool bDown);
+uint32 dsi_NumSDLKeys();
+int dsi_GetSDLKey(uint32 i, bool *pDown);
 int dsi_GetSDLInput(uint32 i);
 int dsi_GetSDLMouseDown(uint32 i);
 void dsi_ClearKeyDowns();

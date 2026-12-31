@@ -689,14 +689,46 @@ uint32 dsi_GetKeyUp(uint32 i) {
     return g_ClientGlob.m_KeyUps[i];
 }
 
-int dsi_GetSDLDown(uint32 i)
+// A key already queued the same way is not queued again, so a held key's
+// repeats stay one press a frame.
+void dsi_AddSDLKey(int nScancode, bool bDown)
 {
-	return g_ClientGlob.m_SDLDowns[i];
+	for (int i = (int)g_ClientGlob.m_nSDLKeys - 1; i >= 0; i--)
+	{
+		if (g_ClientGlob.m_SDLKeys[i].m_nScancode != nScancode)
+			continue;
+		if (g_ClientGlob.m_SDLKeys[i].m_bDown == bDown)
+			return;
+		break;
+	}
+	if (g_ClientGlob.m_nSDLKeys >= MAX_KEYBUFFER)
+		return;
+	g_ClientGlob.m_SDLKeys[g_ClientGlob.m_nSDLKeys].m_nScancode = nScancode;
+	g_ClientGlob.m_SDLKeys[g_ClientGlob.m_nSDLKeys].m_bDown = bDown;
+	g_ClientGlob.m_nSDLKeys++;
 }
 
-int dsi_GetSDLUp(uint32 i)
+uint32 dsi_NumSDLKeys()
 {
-	return g_ClientGlob.m_SDLUps[i];
+	return g_ClientGlob.m_nSDLKeys;
+}
+
+int dsi_GetSDLKey(uint32 i, bool *pDown)
+{
+	*pDown = g_ClientGlob.m_SDLKeys[i].m_bDown;
+	return g_ClientGlob.m_SDLKeys[i].m_nScancode;
+}
+
+// Drops the queue's presses or its releases and keeps the others' order
+static void dsi_ClearSDLKeys(bool bDown)
+{
+	uint32 nKept = 0;
+	for (uint32 i = 0; i < g_ClientGlob.m_nSDLKeys; i++)
+	{
+		if (g_ClientGlob.m_SDLKeys[i].m_bDown != bDown)
+			g_ClientGlob.m_SDLKeys[nKept++] = g_ClientGlob.m_SDLKeys[i];
+	}
+	g_ClientGlob.m_nSDLKeys = nKept;
 }
 
 // Key state set synchronously by client_input() as each SDL event is polled,
@@ -712,21 +744,13 @@ int dsi_GetSDLMouseDown(uint32 i)
 }
 
 void dsi_ClearKeyDowns() {
-	size_t i;
     g_ClientGlob.m_nKeyDowns=0;
-	for (i = 0; i < SDL_NUM_SCANCODES; i++)
-	{
-		g_ClientGlob.m_SDLDowns[i] = 0;
-	}
+	dsi_ClearSDLKeys(true);
 }
 
 void dsi_ClearKeyUps() {
-	size_t i;
 	g_ClientGlob.m_nKeyUps=0;
-	for (i = 0; i < SDL_NUM_SCANCODES; i++)
-	{
-		g_ClientGlob.m_SDLUps[i] = 0;
-	}
+	dsi_ClearSDLKeys(false);
 }
 
 void dsi_ClearKeyMessages() {

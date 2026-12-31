@@ -1071,7 +1071,7 @@ void client_input(SDL_Event e)
 #endif
 		vkey = sdl2_keycode_to_vkey(e.key.keysym.sym);
 		scancode = SDL_GetScancodeFromKey(e.key.keysym.sym);
-		g_ClientGlob.m_SDLDowns[scancode] = 1;
+		dsi_AddSDLKey(scancode, true);
 		g_ClientGlob.m_SDLInputs[scancode] = 1;
 		if (e.key.repeat == 0)
 			s_aKeyNew[scancode] = true;
@@ -1087,7 +1087,7 @@ void client_input(SDL_Event e)
 	else if( e.type == SDL_KEYUP )
 	{
 		scancode = SDL_GetScancodeFromKey(e.key.keysym.sym);
-		g_ClientGlob.m_SDLUps[scancode] = 1;
+		dsi_AddSDLKey(scancode, false);
 		if (s_aKeyNew[scancode])
 			s_aKeyLateUp[scancode] = true;
 		else

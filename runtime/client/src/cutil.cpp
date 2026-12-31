@@ -179,16 +179,17 @@ void CClientMgr::ForwardMessagesToScript()
 
 	if (i_client_shell != NULL)
 	{
-		for (i=0; i < SDL_NUM_SCANCODES; i++)
+		// In the order they were pressed. By scancode, two letters typed
+		// within one frame could change places.
+		for (i=0; i < (int)dsi_NumSDLKeys(); i++)
 		{
-			if (dsi_GetSDLDown(i))
-			{
-				i_client_shell->OnKeyDown(cutil_ShellKey(i), 0);
-			}
-			if (dsi_GetSDLUp(i))
-			{
-				i_client_shell->OnKeyUp(cutil_ShellKey(i));
-			}
+			bool bDown;
+			const int nScancode = dsi_GetSDLKey(i, &bDown);
+
+			if (bDown)
+				i_client_shell->OnKeyDown(cutil_ShellKey(nScancode), 0);
+			else
+				i_client_shell->OnKeyUp(cutil_ShellKey(nScancode));
 		}
 
 		// A game controller in the menus, delivered as key presses and never

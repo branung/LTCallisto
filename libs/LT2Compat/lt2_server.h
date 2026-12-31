@@ -144,6 +144,17 @@ public:
     //! The one argument form above hides Jupiter's three argument one, and NOLF calls both
     using ILTServer::GetObjectName;
 
+    //! LT2's GetClientPing answered in seconds and Jupiter's in milliseconds, and LT2 games send ping * 1000.
+    //! const, so it hides the engine's virtual. An override would never be called, since the object is the engine's own.
+    LTRESULT GetClientPing(HCLIENT hClient, float &ping) const
+    {
+        ILTServer *pBase = static_cast<ILTServer*>(const_cast<CLTServer*>(this));
+        LTRESULT dr = pBase->GetClientPing(hClient, ping);
+        if (dr == LT_OK)
+            ping *= 0.001f;
+        return dr;
+    }
+
     //! LT2's HandleToObject and CreateObject answered the game's BaseClass*, which old code assigns without a cast.
     //! This converts to whatever object pointer it is assigned to. MM9's prefix renames its calls to these.
     struct LT2ObjectPtr
