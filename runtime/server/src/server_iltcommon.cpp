@@ -82,6 +82,25 @@ protected:
 };
 instantiate_interface(CLTLT2WorldServer, ILTLT2World, Server);
 
+// ILTTalon over the server's world, for Might and Magic
+#include "talon_impl.h"
+class CLTTalonServer : public CLTTalonImpl
+{
+public:
+    declare_interface(CLTTalonServer);
+    virtual LTRESULT StopAllSounds() { return LT_UNSUPPORTED; }
+    virtual LTAnimTracker *GetKeyTracker() { return LTNULL; }
+protected:
+    virtual WorldTree *Tree() { return world_bsp_server->ServerTree(); }
+    virtual uint32 NumModels()
+    {
+        if (!world_bsp_server->IsLoaded()) return 0;
+        return world_bsp_server->NumWorldModels();
+    }
+    virtual const WorldData *Model(uint32 i) { return world_bsp_server->GetWorldModel(i); }
+};
+instantiate_interface(CLTTalonServer, ILTTalon, Server);
+
 
 ILTModel *CLTCommonServer::GetILTModel() {
     return ilt_model_server;

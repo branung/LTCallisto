@@ -2797,6 +2797,9 @@ int64 g_nClientClockOffsetMS = 0;
 
 uint32 g_Ticks_UpdateObjects;
 
+// The tracker whose string key the client shell is being told of, NULL otherwise. ILTTalon answers it
+LTAnimTracker *g_pClientKeyTracker = LTNULL;
+
 static void ClientStringKeyCallback(LTAnimTracker *pTracker, AnimKeyFrame *pFrame)
 {
     ArgList argList;
@@ -2818,12 +2821,15 @@ static void ClientStringKeyCallback(LTAnimTracker *pTracker, AnimKeyFrame *pFram
     parse.Init(pFrame->m_pString);
     argList.argv = parse.m_Args;
 
+    LTAnimTracker *pOuterTracker = g_pClientKeyTracker;
+    g_pClientKeyTracker = pTracker;
     while (parse.Parse()) {
         if (parse.m_nArgs > 0) {
             argList.argc = parse.m_nArgs;
             i_client_shell->OnModelKey(pInst, &argList);
         }
     }
+    g_pClientKeyTracker = pOuterTracker;
 }
 
 

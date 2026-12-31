@@ -76,6 +76,26 @@ protected:
 };
 instantiate_interface(CLTLT2WorldClient, ILTLT2World, Client);
 
+// ILTTalon over the client's world, for Might and Magic. Its world models only while a client shell is running
+#include "talon_impl.h"
+extern LTAnimTracker *g_pClientKeyTracker;		// clientmgr.cpp
+class CLTTalonClient : public CLTTalonImpl
+{
+public:
+    declare_interface(CLTTalonClient);
+    virtual LTRESULT StopAllSounds() { return GetClientILTSoundMgrImpl()->StopAllSounds(); }
+    virtual LTAnimTracker *GetKeyTracker() { return g_pClientKeyTracker; }
+protected:
+    virtual WorldTree *Tree() { return world_bsp_client->ClientTree(); }
+    virtual uint32 NumModels()
+    {
+        if (!g_pClientMgr->m_pCurShell || !world_bsp_client->IsLoaded()) return 0;
+        return world_bsp_client->NumWorldModels();
+    }
+    virtual const WorldData *Model(uint32 i) { return world_bsp_client->GetWorldModel(i); }
+};
+instantiate_interface(CLTTalonClient, ILTTalon, Client);
+
 ILTModel *CLTCommonClient::GetILTModel() {
     return ilt_model_client;
 }
