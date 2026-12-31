@@ -574,6 +574,12 @@ static void sm_SaveObjectData(LTObject *pObj, ILTStream *pStream, uint32 dwParam
         GS_STREAM_WRITE(skyIndex);
     }
 
+    // The LithTech 1.5 group words, written only when set
+    if (pObj->m_InternalFlags & IFLAG_SURFACECLIPTO)
+        GS_STREAM_WRITE(pObj->m_nSurfaceClipTo);
+    if (pObj->m_InternalFlags & IFLAG_OBJECTCLIP)
+        GS_STREAM_WRITE(pObj->m_nObjectClip);
+
     // Save client data.
     uint8 bHasClient = !!pObj->sd->m_pClient;
     GS_STREAM_WRITE(bHasClient);
@@ -835,6 +841,11 @@ static LTRESULT sm_CreateNextObject(ILTStream *pStream,
             RETURN_ERROR_PARAM(1, sm_CreateNextObject, LT_CANTRESTOREOBJECT, className);
         }
     }
+
+    if (tempInternalFlags & IFLAG_SURFACECLIPTO)
+        GS_STREAM_READ(pObj->m_nSurfaceClipTo);
+    if (tempInternalFlags & IFLAG_OBJECTCLIP)
+        GS_STREAM_READ(pObj->m_nObjectClip);
 
     MoveState moveState;
 	moveState.Setup(world_bsp_server->ServerTree(), g_pServerMgr->m_MoveAbstract, pObj, pObj->m_BPriority);

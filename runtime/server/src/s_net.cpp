@@ -553,7 +553,7 @@ void WriteAnimInfo(ModelInstance *pInst, CPacket_Write &cPacket)
 bool FillPacketFromInfo(Client *pClient, LTObject *pObj, ObjInfo *pInfo, CPacket_Write &cPacket)
 {
     // Does the client's object want its rotations sent?
-    uint16 changeFlags = pInfo->m_ChangeFlags;
+    uint16 changeFlags = (uint16)pInfo->m_ChangeFlags;
     if (!(pClient->m_ClientFlags & CFLAG_SENDCOBJROTATION) && pClient->m_pObject == pObj)
         changeFlags &= ~(CF_ROTATION|CF_SNAPROTATION);
 
@@ -609,23 +609,34 @@ bool FillPacketFromInfo(Client *pClient, LTObject *pObj, ObjInfo *pInfo, CPacket
     }
 
 	// Don't send the dims for objects that don't care about that.
-	if ((changeFlags & CF_DIMS) && ((pObj->m_Flags2 & FLAG2_SERVERDIMS) == 0))
+	const bool bNetDims = g_bLT1_5NetDims && pObj->IsNetDimsType();
+	if ((changeFlags & CF_DIMS) && ((pObj->m_Flags2 & FLAG2_SERVERDIMS) == 0) && !bNetDims)
 	{
 		changeFlags &= ~CF_DIMS;
 	}
 	 
-	if (!changeFlags)
+	// LT1_5ObjectGroups: the clip words go out in the prediction cap's place
+	const bool bClipFlags = g_bLT1_5ObjectGroups && (pInfo->m_ChangeFlags & CF_CLIPFLAGS);
+	if (!changeFlags && !bClipFlags)
         return false;
 
+	uint16 nWireFlags = changeFlags;
+	if (g_bLT1_5ObjectGroups)
+	{
+		nWireFlags &= ~CF_POSITION_PREDICTIONCAP;
+		if (bClipFlags)
+			nWireFlags |= CF_WIRE_CLIPFLAGS;
+	}
+
     // Write the header.
-    if (changeFlags & CF_OTHERFLAGMASK)
+    if ((nWireFlags & CF_OTHERFLAGMASK) || bClipFlags)
     {
-		cPacket.Writeuint8((uint8)(changeFlags | CF_OTHER));
-		cPacket.Writeuint8((uint8)(changeFlags >> 8));
+		cPacket.Writeuint8((uint8)(nWireFlags | CF_OTHER));
+		cPacket.Writeuint8((uint8)(nWireFlags >> 8));
     }
     else
     {
-		cPacket.Writeuint8((uint8)changeFlags);
+		cPacket.Writeuint8((uint8)nWireFlags);
     }
 
     // Write the object ID
@@ -710,8 +721,15 @@ bool FillPacketFromInfo(Client *pClient, LTObject *pObj, ObjInfo *pInfo, CPacket
     if (changeFlags & CF_FLAGS)
     {
 		cPacket.Writeuint32(pObj->m_Flags & ClientFlagMask());	// 32 bits (see clientflagmask.h)
-		cPacket.Writeuint32(pObj->m_Flags2);	// 32 bits, because the port's own FLAG2 bits sit above 15
+		cPacket.Writeuint32(pObj->m_Flags2 & ~(uint32)FLAG2_KISSCLIPTONONE);	// 32 bits, because the port's own FLAG2 bits sit above 15
 		cPacket.Writeuint32(pObj->m_UserFlags);
+    }
+
+    // 0xFFFF stands for a word that was never set
+    if (bClipFlags)
+    {
+		cPacket.Writeuint16((pObj->m_InternalFlags & IFLAG_OBJECTCLIP) ? pObj->m_nObjectClip : (uint16)0xFFFF);
+		cPacket.Writeuint16((pObj->m_InternalFlags & IFLAG_SURFACECLIPTO) ? pObj->m_nSurfaceClipTo : (uint16)0xFFFF);
     }
 
     if (changeFlags & CF_RENDERINFO)
@@ -824,7 +842,21 @@ bool FillPacketFromInfo(Client *pClient, LTObject *pObj, ObjInfo *pInfo, CPacket
 	if (changeFlags & CF_DIMS)
 	{
 		// Write the dims
-		cPacket.WriteLTVector(pObj->GetDims());
+		if (bNetDims)
+		{
+			// KISS sends how far the box reaches down and up each axis, whole units in a byte each
+			const LTVector vDims = pObj->GetDims();
+			for (int nSide = 0; nSide < 2; ++nSide)
+			{
+				cPacket.Writeuint8((uint8)(int32)vDims.x);
+				cPacket.Writeuint8((uint8)(int32)vDims.y);
+				cPacket.Writeuint8((uint8)(int32)vDims.z);
+			}
+		}
+		else
+		{
+			cPacket.WriteLTVector(pObj->GetDims());
+		}
 	}
 
     return true;

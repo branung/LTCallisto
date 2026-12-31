@@ -147,7 +147,7 @@ void PhysicsUpdateObject(LTObject *pObj)
         pObj->m_Acceleration.Init();
 
     // Call MoveObject() for it automatically if tried to move at all.
-    if (dr.MagSqr() > 0.0001f)
+    if (dr.MagSqr() > (g_bLT2FrameMoveMin ? 0.001f : 0.0001f))
     {
         const LTVector P1 = pObj->GetPos() + dr;
 
@@ -227,6 +227,10 @@ LTRESULT sm_UpdateInBspStatus(LTObject *pObject)
     {
         if (!pObject->IsInWorldTree())
         {
+            // LT1_5SphereOrder: KISS links an object with a sphere worked out just before,
+            // and the first one Jupiter files still has the constructor's
+            if (g_bLT1_5SphereOrder && !HasWorldModel(pObject))
+                pObject->UpdateBBox(pObject->GetPos(), pObject->GetDims());
             world_bsp_server->ServerTree()->InsertObject(pObject);
         }
     }
@@ -242,6 +246,14 @@ LTRESULT sm_UpdateInBspStatus(LTObject *pObject)
 uint32 sm_GetNewObjectChangeFlags(LTObject *pObject)
 {
     uint32 changeFlags = CF_NEWOBJECT | CF_TELEPORT;
+
+    // LT1_5NetDims: a new object's box always goes with it
+    if (g_bLT1_5NetDims && pObject->IsNetDimsType())
+        changeFlags |= CF_DIMS;
+
+    // LT1_5ObjectGroups: so do its clip words when either was set
+    if (g_bLT1_5ObjectGroups && (pObject->m_InternalFlags & (IFLAG_OBJECTCLIP | IFLAG_SURFACECLIPTO)))
+        changeFlags |= CF_CLIPFLAGS;
 
     if (!pObject->m_Rotation.IsIdentity())
     {
@@ -556,6 +568,8 @@ LTRESULT LoadObjects(ILTStream *pStream, const char *pWorldName, bool bAllObject
                         GenericProp cRotationProp(*(LTVector*)(&(*aPropData.begin())), propCode);
                         if (g_bLT2_5LoadPrecision)
                             gr_EulerToRotationLT2_5Load(cRotationProp.m_Vec, &cRotationProp.m_Rotation);
+                        else if (g_bLT1Rotation)
+                            gr_EulerToRotation(cRotationProp.m_Vec, &cRotationProp.m_Rotation);
                         else
                             cRotationProp.m_Rotation = LTRotation(VEC_EXPAND(cRotationProp.m_Vec));
                         createStruct.m_cProperties.AddProp(propName, cRotationProp);
@@ -795,6 +809,14 @@ bool CanOptimizeObject(LTObject *pObj)
         if (!(pObj->m_Flags & nMask))
             return true;
         return (pObj->m_Flags & FLAG_FORCEOPTIMIZEOBJECT) != 0;
+    }
+
+    // LT1's mask keeps FLAG_GOTHRUWORLD, which every container has, and FLAG_RAYHIT whatever else is set
+    if (g_bLT1ContainerQuery)
+    {
+        if (!pObj->sd->m_cSpecialEffectMsg.Empty() || (pObj->m_Flags & FLAG_RAYHIT))
+            return false;
+        return (pObj->m_Flags & FLAG_FORCEOPTIMIZEOBJECT) || !(pObj->m_Flags & (FLAG_OPTIMIZEMASK | FLAG_GOTHRUWORLD));
     }
 
     return (pObj->m_Flags & FLAG_FORCEOPTIMIZEOBJECT) || 

@@ -217,6 +217,8 @@ void CDemoPlaybackLT1::Begin()
 	SetClock(m_fT0);
 	// The first frame is timed from the header's clock
 	g_fDemoClientFrameTime = m_fT0 - m_fHeaderT > 0.0f ? m_fT0 - m_fHeaderT : 0.0f;
+	if (g_bLT1_5DemoFirstAnim)
+		g_nDemoAnimMS = (int32)((double)g_fDemoClientFrameTime * 1000.0);
 }
 
 void CDemoPlaybackLT1::SetClock(float t)

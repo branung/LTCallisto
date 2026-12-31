@@ -79,9 +79,12 @@ struct ObjectCreateStruct;
 #define IFLAG_HASCLIENTREF      (1<<7)  // This object has a client ref pointing to it.
 #define IFLAG_INSKY             (1<<8)  // Is this object in the sky?
 #define IFLAG_MAINWORLDMODEL	(1<<9)	// Is this object the main world model?
+#define IFLAG_SURFACECLIPTO		(1<<10)	// m_nSurfaceClipTo was set
+#define IFLAG_OBJECTCLIP		(1<<11)	// m_nObjectClip was set
 
 #define IFLAG_AUTODEACTIVATED	(1<<13) // LT1AutoDeactivate: the countdown ran out.. so no update, animation or physics until awoken.
 #define IFLAG_LT25DEACTIVATENOW	(1<<14) // LT2AutoDeactivate: the countdown ran out, and the object sleeps at the frame's end unless a client sees it. Not in the inactive mask
+#define IFLAG_LT1UNITBOX		(1<<15)	// LT1_5ClientUnitBox: a client's model the game has given no box
 
 // Just a helper to see if an object is inactive.
 #define IFLAG_INACTIVE_MASK (IFLAG_INACTIVE|IFLAG_INACTIVE_TOUCH|IFLAG_AUTODEACTIVATED)
@@ -201,6 +204,13 @@ public:
 				             FLAG2_LT2_5BLEND));						// or they have a flag set forcing translucency
 	}
 
+	// LT1_5NetDims: is this object's box sent in six bytes?
+	// A sprite, polygrid or light reads its dims as a size, which a byte would cut
+	bool IsNetDimsType() const
+	{
+		return m_ObjectType == OT_MODEL || m_ObjectType == OT_NORMAL;
+	}
+
 	// Determines if this object is paused or not
 	bool IsPaused() const
 	{
@@ -273,6 +283,12 @@ public:
 
     // How much pain (squared) can this object take before the engine tells it?
     float			m_ForceIgnoreLimitSqr;
+
+    // LithTech 1.5's group words, set by ILTPhysics::SetSurfaceClipTo and SetObjectClip:
+    // the groups this object's moves meet, and the groups it is in for other objects' moves.
+    // Read under LT1_5SurfaceGroups, LT1_5ObjectGroups and LT1_5RayCandidates
+    uint16			m_nSurfaceClipTo;
+    uint16			m_nObjectClip;
 
     // Each object can be 'standing on' one object at a time.
     LTObject		*m_pStandingOn;

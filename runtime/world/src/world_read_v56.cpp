@@ -106,9 +106,11 @@ static bool ReadWorldModel(Reader &r, WorldModel &m, bool bV127)
 		if (r.Bad()) return false;
 	}
 
-	// Planes are dropped cuz a plane is derived per polygon on the way out
+	// Planes are kept for LT1FilePlanes, and otherwise a plane is derived per polygon on the way out
 	if (r.Bad() || m.m_nPlanes > 0x400000) return false;
-	r.Skip(m.m_nPlanes * 16);
+	m.m_FilePlanes.resize((size_t)m.m_nPlanes * 4);
+	for (uint32 i = 0; i < m.m_nPlanes * 4 && !r.Bad(); ++i)
+		m.m_FilePlanes[i] = r.F32();
 
 	// Surfaces
 	if (r.Bad() || m.m_nSurfaces > 0x400000) return false;
@@ -124,7 +126,7 @@ static bool ReadWorldModel(Reader &r, WorldModel &m, bool bV127)
 		r.V3(dummy);					// Color
 		s.m_nTexture = r.U16();
 
-		r.U32(); // Plane index
+		s.m_nPlane = r.U32();
 
 		s.m_nFlags = r.U32();
 
@@ -143,7 +145,7 @@ static bool ReadWorldModel(Reader &r, WorldModel &m, bool bV127)
 			s.m_sEffectParams = r.S16();
 		}
 		s.m_nTexFlags = r.U16();
-		if (bV127) r.U16(); // The surface's collision group, not carried
+		if (bV127) s.m_nGroup = r.U16(); // The surface's collision group
 
 		// The lightmap grid rule reads the basis in double, and here it is always the file's own
 		s.m_bLMBasisMissing = false;
@@ -436,7 +438,7 @@ void worldconv::ClearLT1PositionBox()
 }
 
 
-LTRESULT world_v56_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims, void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts)
+LTRESULT world_v56_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims, void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts, bool bFilePlanes)
 {
 	if (!pSrc || !ppImage || !pImageSize) return LT_INVALIDPARAMS;
 
@@ -450,6 +452,10 @@ LTRESULT world_v56_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppI
 	SourceWorld src;
 	if (!ReadV56(pSrc, nSrcSize, src)) return LT_INVALIDFILE;
 	if (src.m_Models.empty()) return LT_INVALIDFILE;
+
+	// The writer derives a plane where a model has none
+	for (size_t i = 0; i < src.m_Models.size() && !bFilePlanes; ++i)
+		src.m_Models[i].m_FilePlanes.clear();
 
 	StampWholeModelTranslucency(src);
 

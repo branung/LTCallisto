@@ -216,6 +216,11 @@
 
 #define CF_DIMS			(1<<15)	// The object changed dims
 
+// LT1_5ObjectGroups: the object's group words changed. Above the 16 bits an update carries,
+// so it goes out in the place of CF_POSITION_PREDICTIONCAP, which no client reads
+#define CF_CLIPFLAGS		(1<<17)
+#define CF_WIRE_CLIPFLAGS	CF_POSITION_PREDICTIONCAP
+
 // Used by the server to see if any of the CF_OTHER-relevant flags are set.
 #define CF_OTHERFLAGMASK	(CF_ATTACHMENTS | CF_TELEPORT | CF_SNAPROTATION | CF_FILENAMES | CF_DIMS )
 

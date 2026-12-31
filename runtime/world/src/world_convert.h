@@ -33,8 +33,10 @@ typedef void (*WorldV56WarnFn)(const char *pszMessage, void *pUser);
 // Converts a whole v56 or v127 world into the v85 image the engine loads.
 // The caller owns *ppImage and frees it with world_v56_FreeImage.
 // pTexDims may be NULL, in which case every texture is treated as 128x128
+// bFilePlanes is the LT1FilePlanes var: polygon planes are the file's own.
 LTRESULT world_v56_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims, 
-    void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts = kWorldV56MaxBlockVerts);
+    void *pUser, WorldV56WarnFn pWarn, void *pWarnUser, uint32 nMaxBlockVerts = kWorldV56MaxBlockVerts,
+    bool bFilePlanes = false);
 
 // LithTech 2.x worlds (DAT v66)
 // Only the reader differs, the v85 synthesis is the one v56 uses.
@@ -92,6 +94,17 @@ struct WorldV66ModelPBlocks
 // The last conversion's PBlockTables, moved out. A v56 or v85 world leaves it empty.
 void world_v66_TakePBlocks(std::vector<WorldV66ModelPBlocks> &out);
 
+// A v127 model's surface group words, one for each surface, keyed like WorldV66ModelPBlocks.
+// A model whose words are all 0xFFFF has no entry
+struct WorldV56ModelGroups
+{
+	uint32 m_nOffset;
+	std::vector<uint16> m_Groups;
+};
+
+// The last conversion's group words, moved out. Any world but a v127 one leaves it empty
+void world_v56_TakeSurfaceGroups(std::vector<WorldV56ModelGroups> &out);
+
 // Which polygons each VisBSP leaf of a v66/v70 world draws, for LT2WorldPVS.
 // Every polygon of the main render world has a number, and m_TriPoly and m_OccluderPoly give the one each triangle and occluder came from.
 const uint32 kLeafPolyNone = 0xFFFFFFFF;
@@ -137,6 +150,10 @@ bool world_v66_StreamIsLT2(ILTStream *pStream);
 
 // The PBlockTable of the model whose surface block starts at nOffset, owned by the stream, or NULL when it has none
 const WorldV66PBlocks *world_v66_StreamPBlocks(ILTStream *pStream, uint32 nOffset);
+
+// The group words of the model whose surface block starts at nOffset, owned by the stream,
+// or NULL when it has none or doesn't have nCount surfaces
+const uint16 *world_v56_StreamSurfaceGroups(ILTStream *pStream, uint32 nOffset, uint32 nCount);
 
 // The leaf polygons of a world converted under LT2WorldPVS, owned by the stream, or NULL when it has none
 const WorldV66LeafPolies *world_v66_StreamLeafPolies(ILTStream *pStream);

@@ -23,6 +23,7 @@ define_holder(IWorldSharedBSP, world_bsp_shared);
 float g_SkyMinX, g_SkyMinY, g_SkyMaxX, g_SkyMaxY;
 
 extern void d3d_DrawSkyObjects(const ViewParams& SkyParams); // Renderer-specific sky drawing stuff..
+extern void d3d_MirrorSkySnapshot(const ViewParams& SkyParams);
 
 void d3d_DrawSkyExtents(const ViewParams& Params, float fMinX, float fMinY, float fMaxX, float fMaxY)
 {
@@ -52,6 +53,9 @@ void d3d_DrawSkyExtents(const ViewParams& Params, float fMinX, float fMinY, floa
 	d3d_SetD3DTransformStates(SkyParams);
 
 	d3d_DrawSkyObjects(SkyParams);
+
+	// LT1_5Mirrors keeps a copy of the main frame's sky
+	d3d_MirrorSkySnapshot(SkyParams);
 
 	d3d_SetD3DTransformStates(Params);
 

@@ -1438,7 +1438,8 @@ void CClientMgr::ProcessAllInput(bool bForceClear) {
     if (!m_bInputState || (bForceClear || dsi_IsConsoleUp()))
     {
         memset((void*)pCurSlot, 0, MAX_CLIENT_COMMANDS);
-        memset((void*)m_AxisOffsets, 0, sizeof(m_AxisOffsets));
+        if (!g_bLT1_5InputOffAxes)
+            memset((void*)m_AxisOffsets, 0, sizeof(m_AxisOffsets));
     }
 
     // A demo's recorded input replaces the devices
@@ -2572,6 +2573,10 @@ LTRESULT CClientMgr::AddObjectToClientWorld(uint16 objectID,
         om_DestroyObject(&m_ObjectMgr, pObject);
         return dResult;
     }
+
+    // LT1_5ClientUnitBox: until the game sets the box of a model it made
+    if (g_bLT1_5ClientUnitBox && objectID == OBJID_CLIENTCREATED && pObject->m_ObjectType == OT_MODEL)
+        pObject->m_InternalFlags |= IFLAG_LT1UNITBOX;
 
     // Setup its object ID and other data.
     pObject->m_ObjectID = objectID;

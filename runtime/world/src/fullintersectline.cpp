@@ -12,6 +12,11 @@
 #include "syscounter.h"
 #include "intersect_line.h"
 #include "era_vars.h"
+#include "era/lt1_5/object_clip.h"
+#include "era/lt1/lt1_bsp_filing.h"
+#include "world_tree.h"
+#include <algorithm>
+#include <vector>
 
 
 
@@ -150,8 +155,26 @@ bool i_BoundingBoxTest(const LTVector& Point1, const LTVector& Point2, const LTO
 {
     float t;
     float testCoords[2];
-	const LTVector& min = pServerObj->GetBBoxMin();
-	const LTVector& max = pServerObj->GetBBoxMax();
+	const bool bUnit = (pServerObj->m_InternalFlags & IFLAG_LT1UNITBOX) != 0;
+	const LTVector vUnit(1.0f, 1.0f, 1.0f);
+	const LTVector min = bUnit ? pServerObj->GetPos() - vUnit : pServerObj->GetBBoxMin();
+	const LTVector max = bUnit ? pServerObj->GetPos() + vUnit : pServerObj->GetBBoxMax();
+
+	// LT1_5IntersectInside: a start counts as inside only when it is at least 1/32 in, tested before the faces.
+	// The normal is the ray's direction
+	if (g_bLT1_5IntersectInside && g_bCheckIfFromPointIsInsideObject)
+	{
+		const float fIn = 0.03125f;
+		if (Point1.x + fIn < max.x && Point1.y + fIn < max.y && Point1.z + fIn < max.z &&
+			Point1.x - fIn > min.x && Point1.y - fIn > min.y && Point1.z - fIn > min.z)
+		{
+			*pIntersectPt = Point1;
+			pIntersectPlane->m_Normal = Point2 - Point1;
+			pIntersectPlane->m_Normal.Normalize();
+			pIntersectPlane->m_Dist = Point1.Mag();
+			return true;
+		}
+	}
 
     // Left/Right.
     if (Point1.x < min.x) 
@@ -217,7 +240,7 @@ bool i_BoundingBoxTest(const LTVector& Point1, const LTVector& Point2, const LTO
 	// If we get here and our hackish backwards compatibility flag is set, we need to check
 	// to see if Point1 is completely inside the dims.  The above checks don't catch this case...
 
-	if (g_bCheckIfFromPointIsInsideObject)
+	if (g_bCheckIfFromPointIsInsideObject && !g_bLT1_5IntersectInside)
 	{
 		if ( (min.x <= Point1.x && Point1.x <= max.x) &&
 			 (min.y <= Point1.y && Point1.y <= max.y) &&
@@ -505,7 +528,8 @@ inline bool i_HandlePossibleIntersection(const LTVector& Point1, const LTVector&
     if (i_QuickSphereTest(pServerObj)) 
 	{
         // Ok, filter if necessary.
-        if (g_pCurQuery->m_FilterFn && 
+        // LT1_5RayCandidates: the filter is never asked about the world
+        if (g_pCurQuery->m_FilterFn && !(g_bLT1_5RayCandidates && pServerObj->IsMainWorldModel()) &&
             !g_pCurQuery->m_FilterFn((HOBJECT)pServerObj, g_pCurQuery->m_pUserData))
         {
             // They said to ignore it..
@@ -582,6 +606,122 @@ inline bool i_HandlePossibleIntersection(const LTVector& Point1, const LTVector&
 }
 
 
+// LT1_5RayVisit: the BSP nodes this query's walk touches, on the tree LT1 files its objects in
+static const WorldBsp *g_pVisitBsp = LTNULL;
+static std::vector<uint32> g_VisitStamps;
+static uint32 g_nVisitStamp = 0;    // This walk's first stamp. A node's stamp is its place in the walk
+static uint32 g_nVisitNext = 0;
+
+// The objects the walk meets, tested when it is over (i_TestVisited)
+struct SVisited
+{
+    LTObject *m_pObj;
+    uint32 m_nNode, m_nFiled;
+};
+static std::vector<SVisited> g_Visited;
+
+static void i_VisitNode(const Node *pNode, void *)
+{
+    g_VisitStamps[pNode - g_pVisitBsp->m_Nodes] = g_nVisitNext++;
+}
+
+static bool i_FindMainWorld(WorldTreeObj *pObj, void *pUser)
+{
+    LTObject *pObject = (LTObject*)pObj;
+    if (pObj->GetObjType() != WTObj_DObject || !pObject->IsMainWorldModel())
+        return false;
+    *(LTObject**)pUser = pObject;
+    return true;
+}
+
+static void i_BeginVisit(WorldTree *pWorldTree, IntersectQuery *pQuery)
+{
+    g_pVisitBsp = LTNULL;
+    if (!g_bLT1_5RayVisit || !g_bProcessObjects)
+        return;
+    LTObject *pMain = LTNULL;
+    pWorldTree->IntersectSegment(&pQuery->m_From, &pQuery->m_To, i_FindMainWorld, &pMain);
+    const WorldBsp *pBsp = pMain ? pMain->ToWorldModel()->m_pOriginalBsp : LTNULL;
+    if (!pBsp || !pBsp->m_pVisNodes || pBsp->m_nVisRoot < 0)
+        return;
+    g_pVisitBsp = pBsp;
+    if (g_VisitStamps.size() < pBsp->m_nNodes)
+        g_VisitStamps.assign(pBsp->m_nNodes, 0);
+    if (g_nVisitNext > 0x7fffffff)
+    {
+        g_VisitStamps.assign(g_VisitStamps.size(), 0);
+        g_nVisitNext = 0;
+    }
+    g_nVisitStamp = ++g_nVisitNext;
+    g_Visited.clear();
+    if (pQuery->m_Flags & INTERSECT_HPOLY)
+    {
+        LTVector vHit;
+        IntersectRequest req;
+        req.m_pPoints[0] = &pQuery->m_From;
+        req.m_pPoints[1] = &pQuery->m_To;
+        req.m_pIPos = &vHit;
+        req.m_pQuery = pQuery;
+        req.m_pWorldBsp = pBsp;
+        IntersectLineNodeLT1_5(pBsp->GetRootNode(), &req, i_VisitNode, LTNULL);
+    }
+    else
+        VisitLineLT1_5(pBsp->GetRootNode(), pQuery->m_From, pQuery->m_To, i_VisitNode, LTNULL);
+}
+
+// Did the walk reach the node the object is filed at, and in which place?
+// An object that isn't solid may be filed where it last was when solid, so it is taken after the others
+static bool i_Visited(const LTObject *pObj, uint32 &nOrder)
+{
+    nOrder = 0xffffffff;
+    if (!(pObj->m_Flags & FLAG_SOLID))
+        return true;
+    const int32 nVis = lt1filing::FindMinimumNode(g_pVisitBsp, pObj->GetPos(), lt1filing::Radius(pObj));
+    if (nVis < 0)
+        return false;
+    const uint32 nNode = g_pVisitBsp->m_pVisNodes[nVis].m_nBspNode;
+    if (nNode >= g_pVisitBsp->m_nNodes)
+        return true;
+    nOrder = g_VisitStamps[nNode];
+    return nOrder >= g_nVisitStamp;
+}
+
+static bool i_MetBefore(const SVisited &a, const SVisited &b)
+{
+    if (a.m_nNode != b.m_nNode)
+        return a.m_nNode < b.m_nNode;
+    return a.m_nFiled > b.m_nFiled;     // Most recently filed first
+}
+
+// The first of two hits at one distance is kept, so the order counts: models as the walk met them,
+// then world models from last to first, whose box must be hit too, then the world
+static void i_TestVisited()
+{
+    const LTVector &vFrom = g_pCurQuery->m_From, &vTo = g_pCurQuery->m_To;
+    std::sort(g_Visited.begin(), g_Visited.end(), i_MetBefore);
+    LTObject *pMain = LTNULL;
+    size_t i;
+    for (i = 0; i < g_Visited.size(); ++i)
+    {
+        LTObject *pObj = g_Visited[i].m_pObj;
+        if (pObj->IsMainWorldModel())
+            pMain = pObj;
+        else if (!HasWorldModel(pObj))
+            i_HandlePossibleIntersection(vFrom, vTo, pObj);
+    }
+    for (i = g_Visited.size(); i > 0; --i)
+    {
+        LTObject *pObj = g_Visited[i - 1].m_pObj;
+        LTVector vPt;
+        LTPlane plane;
+        if (!pObj->IsMainWorldModel() && HasWorldModel(pObj) && i_BoundingBoxTest(vFrom, vTo, pObj, &vPt, &plane))
+            i_HandlePossibleIntersection(vFrom, vTo, pObj);
+    }
+    if (pMain)
+        i_HandlePossibleIntersection(vFrom, vTo, pMain);
+}
+
+
 // Finds intersections a slower way, but fills in hWorldPoly.
 static void i_FindIntersectionsHPoly(const WorldBsp *pWorldBsp, const Node **pNodeIntersectionPtr, 
     LTVector *pIntersectionPosPtr, float *pDistSqrPtr, HPOLY *hWorldPoly, 
@@ -596,7 +736,8 @@ static void i_FindIntersectionsHPoly(const WorldBsp *pWorldBsp, const Node **pNo
     req.m_pWorldBsp  = pWorldBsp;
 
     // LT1IntersectPoly: LT1's own polygon walk, with its 0.1 plane tolerance, for a ray with INTERSECT_HPOLY
-    LTBOOL bHit = g_bLT1IntersectPoly ? IntersectLineNodeLT1(pWorldBsp->GetRootNode(), &req)
+    LTBOOL bHit = g_bLT1_5RayVisit ? IntersectLineNodeLT1_5(pWorldBsp->GetRootNode(), &req, LTNULL, LTNULL)
+                                      : g_bLT1IntersectPoly ? IntersectLineNodeLT1(pWorldBsp->GetRootNode(), &req)
                                       : IntersectLineNode(pWorldBsp->GetRootNode(), &req);
     if (bHit)
 	{
@@ -640,11 +781,28 @@ static bool i_ISCallback(WorldTreeObj *pObj, void *pCBUser)
     ASSERT(pObj->GetObjType() == WTObj_DObject);
     LTObject *pObject = (LTObject*)pObj;
     
-    if (pObject->m_Flags & (FLAG_RAYHIT|FLAG_SOLID) || g_bProcessNonSolid) 
+    // LT1_5RayCandidates: KISS has no FLAG_RAYHIT
+    if (pObject->m_Flags & (g_bLT1_5RayCandidates ? FLAG_SOLID : (FLAG_RAYHIT|FLAG_SOLID)) || g_bProcessNonSolid) 
 	{
         // Honor the INTERSECT_OBJECTS flag (or lack thereof...)
         if (!g_bProcessObjects && !pObject->IsMainWorldModel()) 
 		{
+            return false;
+        }
+
+        // An object in none of the query's groups isn't met
+        if (g_bLT1_5RayCandidates && (g_pCurQuery->m_nSurfaceGroup & 0x7fff) && !pObject->IsMainWorldModel() &&
+            !(ObjectClipOf(pObject) & g_pCurQuery->m_nSurfaceGroup & 0x7fff))
+		{
+            return false;
+        }
+
+        // The objects at the nodes the walk touched are tested after it, in its order
+        if (g_pVisitBsp)
+		{
+            SVisited met = { pObject, 0, pObject->m_nLT1FileStamp };
+            if (pObject->IsMainWorldModel() || i_Visited(pObject, met.m_nNode))
+                g_Visited.push_back(met);
             return false;
         }
 
@@ -710,7 +868,10 @@ bool i_IntersectSegment(IntersectQuery *pQuery, IntersectInfo *pInfo, WorldTree 
     }
 
     // Start at the world tree.
+    i_BeginVisit(pWorldTree, pQuery);
     pWorldTree->IntersectSegment((LTVector*)&pQuery->m_From, (LTVector*)&pQuery->m_To, i_ISCallback, LTNULL);
+    if (g_pVisitBsp)
+        i_TestVisited();
 
     // If an object was hit, use it!
     if (g_pIntersection) 

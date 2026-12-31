@@ -14,6 +14,7 @@
 
 #include "de_world.h"
 #include "collision.h"
+#include "collision_lt1.h"
 #include "de_objects.h"
 #include "impl_common.h"
 #include "intersect_line.h"
@@ -561,56 +562,7 @@ bool WorldPolyIntersectsAABB
 	// LT1 clips the polygon against the box's six faces, counting a point inside only past 0.001.
 	// So a polygon lying exactly on a face is a miss, where the test below counts it as a hit
 	if (g_bLT1PolyTest)
-	{
-		// Each clip adds at most one vertex per crossing, and overflow answers "intersects", the safe side
-		LTVector aBufA[48], aBufB[48];
-		LTVector *pIn = aBufA, *pOut = aBufB;
-		uint32 nIn = poly.GetNumVertices();
-		if (nIn > 48)
-			return true;
-		for (uint32 nV = 0; nV < nIn; nV++)
-			pIn[nV] = poly.GetVertex(nV);
-
-		// Six half spaces, +x >= Min.x, -x >= -Max.x and so on, each with LT1's 0.001 inset
-		for (uint32 nPlane = 0; nPlane < 6; nPlane++)
-		{
-			const uint32 nAxis = nPlane >> 1;
-			const float fSign = (nPlane & 1) ? -1.0f : 1.0f;
-			const float fDist = (nPlane & 1) ? -( (nAxis == 0) ? box.Max.x : (nAxis == 1) ? box.Max.y : box.Max.z )
-			                                 :  ( (nAxis == 0) ? box.Min.x : (nAxis == 1) ? box.Min.y : box.Min.z );
-
-			uint32 nOut = 0;
-			for (uint32 nV = 0; nV < nIn; nV++)
-			{
-				const LTVector &vCur = pIn[nV];
-				const LTVector &vPrev = pIn[(nV + nIn - 1) % nIn];
-				const float fCur  = fSign * ((nAxis == 0) ? vCur.x  : (nAxis == 1) ? vCur.y  : vCur.z) - fDist;
-				const float fPrev = fSign * ((nAxis == 0) ? vPrev.x : (nAxis == 1) ? vPrev.y : vPrev.z) - fDist;
-				const bool bCurIn  = fCur  > 0.001f;
-				const bool bPrevIn = fPrev > 0.001f;
-
-				if (bCurIn != bPrevIn)
-				{
-					const float fT = fPrev / (fPrev - fCur);
-					if (nOut < 48)
-						pOut[nOut++] = vPrev + (vCur - vPrev) * fT;
-				}
-				if (bCurIn)
-				{
-					if (nOut < 48)
-						pOut[nOut++] = vCur;
-				}
-			}
-
-			if (nOut == 0)
-				return false; // Clipped away: no intersection
-
-			LTVector *pSwap = pIn; pIn = pOut; pOut = pSwap;
-			nIn = nOut;
-		}
-
-		return true; // Survived all six half spaces
-	}
+		return LT1ClipPolyToBox( poly, box );
 	if (g_bLT2_5PolyTest)
 		return DHPolyIntersectsAABB( poly, box );
 
@@ -1013,7 +965,8 @@ static bool ClipBoxIntoTree2
 			if( state1 == Intersect )
 			{
 				// Have we run into it from the side?
-				if( WorldPolyIntersectsAABB( whole_sphere, *pRoot->m_pPoly, box ) )
+				if( SurfaceGroupMeets( request, pRoot->m_pPoly ) &&
+					WorldPolyIntersectsAABB( whole_sphere, *pRoot->m_pPoly, box ) )
 				{
 					if( bPushOffIntersecting )
 					{
@@ -1136,7 +1089,8 @@ static bool ClipBoxIntoTree2
 		}
 		else
 		{
-			if( (state1 == FrontSide) && WorldPolyIntersectsAABB( whole_sphere, *pRoot->m_pPoly, box ) )
+			if( (state1 == FrontSide) && SurfaceGroupMeets( request, pRoot->m_pPoly ) &&
+				WorldPolyIntersectsAABB( whole_sphere, *pRoot->m_pPoly, box ) )
 			{
 				MoveToFrontside( P0, pRoot, pInfo, cp, request, P1 );
 
@@ -2257,7 +2211,8 @@ static bool StairStep_Segment
 			{
 				const LTVector fullVel = request.m_pObject->m_Velocity + pInfo->m_VelOffset;
 
-				if( fullVel.Dot(pRoot->GetPlane()->m_Normal) <= 0.0f )
+				if( fullVel.Dot(pRoot->GetPlane()->m_Normal) <= 0.0f &&
+					SurfaceGroupMeets( request, pRoot->m_pPoly ) )
 				{
 					// Does it really intersect?
 					float fMaxY;
@@ -2840,12 +2795,51 @@ static void DoPointCollision
 
 	pInfo->m_FinalPos = request.m_NewPos;
 
+	// KISS's point mover: one crossing found by LT1.5's segment walk, and the end is placed 1/32 in front of the plane.
+	// A mover that slides is pushed along the normal, and any other stops on the line of its move
+	if (g_bLT1_5CollideWithWorld && request.m_nSurfaceGroup >= 0)
+	{
+		if (!request.m_nSurfaceGroup)
+			return;
+
+		IntersectQuery q;
+		q.m_nSurfaceGroup = (uint16)request.m_nSurfaceGroup;
+		IntersectRequest req;
+		req.m_pPoints[0] = &request.m_OriginalPos;
+		req.m_pPoints[1] = &pInfo->m_FinalPos;
+		req.m_pIPos = &iPos;
+		req.m_pQuery = &q;
+		if (!IntersectLineNodeLT1_5(request.m_pWorld->GetRootNode(), &req, LTNULL, LTNULL))
+			return;
+
+		++pInfo->m_nHits;
+		DoObjectCollisionResponse(request, pInfo, req.m_pNodeHit);
+
+		// KISS sums each dot product z, y, x
+		const LTVector &n = req.m_pNodeHit->GetPlane()->m_Normal;
+		const float fPlane = req.m_pNodeHit->GetPlane()->m_Dist;
+		LTVector &e = pInfo->m_FinalPos;
+		const LTVector &s = request.m_OriginalPos;
+		if (request.m_bSlide)
+		{
+			e += n * (0.03125f - ((n.z * e.z + n.y * e.y + n.x * e.x) - fPlane));
+		}
+		else
+		{
+			const LTVector v = e - s;
+			const float t = ((fPlane + 0.03125f) - (n.z * s.z + n.y * s.y + n.x * s.x)) /
+				(v.x * n.x + v.y * n.y + v.z * n.z);
+			e = s + v * t;
+		}
+		return;
+	}
+
 	// LT1PointCollide: LT1's leaf walk/search finds a possible hit, which counts if the end is less than 0.01 in front of its plane or behind it,
 	// and LT1's polygon check finds a solid polygon crossed from the front.
 	// The end is then placed 0.1 in front of the plane: along the normal if the mover slides, back along the move if not.
 	// Both checks only count a plane as crossed if the ends are at least 0.1 to either side of it,
 	// so a fast mover crossing a floor at a shallow angle can pass through it, matching LT1's behavior
-	if (g_bLT1PointCollide)
+	if (g_bLT1PointCollide && request.m_nSurfaceGroup < 0)
 	{
 		for (i = 0; i < 40; i++)
 		{
@@ -2901,12 +2895,36 @@ static void DoPointCollision
 		bContinue = false;
 
 		// Do a fast test to see if we hit anything.
-		pNode = IntersectLine(	request.m_pWorld->GetRootNode(), 
-								&request.m_OriginalPos,
-								&pInfo->m_FinalPos,
-								&iPos,
-								&iPlane
-								);
+		if (request.m_nSurfaceGroup < 0)
+		{
+			pNode = IntersectLine(	request.m_pWorld->GetRootNode(), 
+									&request.m_OriginalPos,
+									&pInfo->m_FinalPos,
+									&iPos,
+									&iPlane
+									);
+		}
+		else
+		{
+			// The same walk, which passes the surfaces the mover shares no group with
+			pNode = LTNULL;
+			if (request.m_nSurfaceGroup != 0)
+			{
+				IntersectQuery q;
+				q.m_Flags = INTERSECT_HPOLY;
+				q.m_nSurfaceGroup = (uint16)request.m_nSurfaceGroup;
+				IntersectRequest req;
+				req.m_pPoints[0] = &request.m_OriginalPos;
+				req.m_pPoints[1] = &pInfo->m_FinalPos;
+				req.m_pIPos = &iPos;
+				req.m_pQuery = &q;
+				if (IntersectLineNode(request.m_pWorld->GetRootNode(), &req))
+				{
+					iPlane = *req.m_pNodeHit->GetPlane();
+					pNode = req.m_pNodeHit;
+				}
+			}
+		}
 
 		if( pNode )
 		{
@@ -2949,6 +2967,7 @@ void CollideWithWorld
 	pInfo->m_vForce.Init();
 	pInfo->m_VelOffset.Init();
 	pInfo->m_nHits = 0;
+	pInfo->m_bSteppedUp = false;
 
 	// LT1's accumulated plane table
 	// It's on the stack so a nested call gets it's own
@@ -3015,10 +3034,10 @@ void CollideWithWorld
 	bool bHitStairStep = false;
 	LTVector offset(0,0,0);//used for "stair-stepping"
 
+	// Get the stair height
+	float fStairHeight = 0.0f;
 	if( request.m_pObject->m_Flags & FLAG_STAIRSTEP )
 	{
-		// Get the stair height
-		float fStairHeight;
 		request.m_pAbstract->GetPhysics()->GetStairHeight(fStairHeight);
 		if (fStairHeight < 0.0f)
 			fStairHeight = request.m_Dims.y * 0.5f;
@@ -3032,7 +3051,11 @@ void CollideWithWorld
 		// LT2_5StairBand: Die Hard's fixed band, which asks no stepper
 		if (g_bLT2_5StairBand)
 			fStairHeight = (16.0f + 0.5f) * 0.5f;
-		
+	}
+
+	// LT1_5StairBand: a box shorter than the band would be left with a negative height, so it takes no stair pass
+	if( (request.m_pObject->m_Flags & FLAG_STAIRSTEP) && (!g_bLT1_5StairBand || fStairHeight < request.m_Dims.y) )
+	{
 		// Adjust the bounding box..
 		offset.y = -(request.m_Dims.y - fStairHeight);
 		LTVector dims = request.m_Dims;
@@ -3175,9 +3198,11 @@ static bool CalculateCollisionResponse
 	LTVector frictionZone;
 
 	// *pVelAdd = -N * (V * N)
-	// Die Hard sums the dot product z, y, x
+	// Die Hard sums the dot product z, y, x, and KISS x, z, y
 	if (g_bLT2_5MoverX87)
 		vDotN = (pObjectVel->z * pStopPlane->z + pObjectVel->y * pStopPlane->y) + pObjectVel->x * pStopPlane->x;
+	else if (g_bLT1_5CollideWithWorld)
+		vDotN = (pObjectVel->x * pStopPlane->x + pObjectVel->z * pStopPlane->z) + pObjectVel->y * pStopPlane->y;
 	else
 		vDotN = pStopPlane->Dot(*pObjectVel);
 

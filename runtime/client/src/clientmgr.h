@@ -518,6 +518,9 @@ class CClientMgr {
 
         void ScaleObject(LTObject *pObject, const LTVector *pNewScale);
         void UpdateModelDims(ModelInstance *pInstance);
+
+        // LT1_5NetDims: gives an object the box the server sent
+        void SetNetDims(LTObject *pObject, const LTVector &vDims);
         void RelocateObject(LTObject *pObject);
         void MoveObject(LTObject *pObject, const LTVector *pNewPos, bool bForce);
         void RotateObject(LTObject *pObject, const LTRotation *pNewRot);

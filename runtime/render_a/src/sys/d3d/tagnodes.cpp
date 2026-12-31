@@ -34,6 +34,18 @@ define_holder(IWorldSharedBSP, world_bsp_shared);
 
 VisibleSet g_VisibleSet;
 
+// Set while a mirror gathers its reflection. FLAG2_MIRRORVISIBLE objects are admitted then even when invisible,
+// and FLAG2_KISSNOTINMIRRORS ones are left out
+bool g_bMirrorGather = false;
+
+static inline bool d3d_IsGatherVisible(const LTObject *pObject)
+{
+	if (g_bMirrorGather && (pObject->m_Flags2 & FLAG2_KISSNOTINMIRRORS))
+		return false;
+	return (pObject->m_Flags & FLAG_VISIBLE) ||
+		(g_bMirrorGather && (pObject->m_Flags2 & FLAG2_MIRRORVISIBLE));
+}
+
 static inline bool d3d_ShouldProcessObject(LTObject *pObject)
 {
 	return
@@ -44,7 +56,7 @@ static inline bool d3d_ShouldProcessObject(LTObject *pObject)
 			//this object's group isn't disabled
 			(CObjectGroupMgr::IsObjectGroupEnabled(pObject->m_nRenderGroup) || g_CV_DisableRenderObjectGroups.m_Val) &&
 			//make sure it is visible, or LT2_5VisOff's "visoff", which the gather takes regardless
-			((pObject->m_Flags & FLAG_VISIBLE) ||
+			(d3d_IsGatherVisible(pObject) ||
 			 (g_bLT2_5VisOff && (pObject->m_Flags2 & FLAG2_LT2_5VISOFF))) &&
 			//and not in the sky
 			!(pObject->m_Flags2 & FLAG2_SKYOBJECT);
@@ -239,7 +251,7 @@ void BaseObjectSet::Draw(const ViewParams& Params, DrawObjectFn fn)
 	{
 		pObj = m_pObjects[i];
 
-		assert((pObj->m_Flags & FLAG_VISIBLE) && "Invisible object was queued");
+		assert(d3d_IsGatherVisible(pObj) && "Invisible object was queued");
 		fn(Params, pObj);
 	}
 }
@@ -253,7 +265,7 @@ void BaseObjectSet::Queue(ObjectDrawList& DrawList, const ViewParams& Params, Dr
 	{
 		pObj = m_pObjects[i];
 
-		assert((pObj->m_Flags & FLAG_VISIBLE) && "Invisible object was queued");
+		assert(d3d_IsGatherVisible(pObj) && "Invisible object was queued");
 		DrawList.Add(Params, pObj, DrawFn);
 	}
 }

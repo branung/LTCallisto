@@ -84,7 +84,7 @@ struct ObjInfo
 {
 	// The change flags -- controls what will be sent to the client on each update.
 	// Change flags are defined in serverobj.h.
-	uint16			m_ChangeFlags;
+	uint32			m_ChangeFlags;
 	
 	// Used for soundtracks...
 	uint8			m_nSoundFlags;

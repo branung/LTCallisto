@@ -1725,6 +1725,7 @@ public:
         m_Flags = 0;
         m_FilterFn = 0;
         m_PolyFilterFn = 0;
+        m_nSurfaceGroup = 0;
 		m_FilterActualIntersectFn = 0;
 		m_pActualIntersectUserData = LTNULL;
         m_pUserData = LTNULL;
@@ -1777,6 +1778,12 @@ then it will ignore the poly and continue on.
 Passed into pUserData of m_Filter function.
 */
     void *m_pUserData;
+
+/*!
+KISS's group word for the query. With INTERSECT_HPOLY, a world polygon that shares
+no group with it is ignored. 0 ignores nothing, and only v127 worlds have groups.
+*/
+    uint16 m_nSurfaceGroup;
 
 /*!
 Passed into pUserDaga of m_FilterActualIntersectFn function
@@ -2165,6 +2172,15 @@ DECompat maps LT1's FLAG_ENVIRONMENTMAP onto this bit.
     //! every visibility test: it is kept on the world tree's always visible list, the gather takes it, and a model
     //! isn't culled by its radius. Only read under LT2_5VisOff.
    FLAG2_LT2_5VISOFF		=		(1<<16),
+
+    //! KISS's mirror marks. The object is drawn only in mirrors, is drawn in both, or is left out of them.
+    //! Only read under LT1_5Mirrors.
+   FLAG2_MIRRORBRUSH		=		(1<<17),
+   FLAG2_MIRRORVISIBLE		=		(1<<18),
+   FLAG2_KISSNOTINMIRRORS	=		(1<<19),
+
+    //! The mover meets nothing, the world included. Never sent to clients.
+   FLAG2_KISSCLIPTONONE		=		(1<<20),
 
 };
 

@@ -139,6 +139,7 @@ LTRESULT CLTPhysicsClient::SetObjectDims(HOBJECT hObj, LTVector *pNewDims, uint3
 
     // Not allowed to change a WorldModel's dimensions!
     if (pObj->m_ObjectType != OT_CONTAINER && pObj->m_ObjectType != OT_WORLDMODEL) {
+        pObj->m_InternalFlags &= ~IFLAG_LT1UNITBOX;
         moveState.Setup(pWorldTree, g_pClientMgr->m_MoveAbstract, pObj, pObj->m_BPriority);
         if (ChangeObjectDimensions(&moveState, newDims, !!(flags & SETDIMS_PUSHOBJECTS))) {
             return LT_OK;

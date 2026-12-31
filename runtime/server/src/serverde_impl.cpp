@@ -47,6 +47,8 @@
 
 //server file mgr.
 #include "server_filemgr.h"
+
+#include <vector>
 static IServerFileMgr *server_filemgr;
 define_holder(IServerFileMgr, server_filemgr);
 
@@ -1529,6 +1531,11 @@ bool si_CastRay(IntersectQuery *pQuery, IntersectInfo *pInfo)
 }
 
 
+// Puts a sphere's objects in the order of KISS's walk (LT1_5SphereOrder). In era/lt1/moveobject.cpp
+int32 era_lt1_5_OrderSphere(MoveAbstract *pAbstract, const LTVector &vCenter, float fRadius,
+	LTObject **ppObjects, int32 nObjects);
+
+
 void SphereFindCallback(WorldTreeObj *pObj, void *pCBUser)
 {
 	if (pObj->GetObjType() != WTObj_DObject)
@@ -1536,6 +1543,11 @@ void SphereFindCallback(WorldTreeObj *pObj, void *pCBUser)
 
     SphereFindStruct *pStruct	= (SphereFindStruct*)pCBUser;
     LTObject *pServerObj		= (LTObject*)pObj;
+
+	// LT1SphereNoWorld
+	if (g_bLT1SphereNoWorld && pServerObj->IsMainWorldModel())
+		return;
+
 	float fFullRadius			= pServerObj->GetRadius() + pStruct->m_SphereTouchRadius;
 
     LTVector vecTo				= pServerObj->GetPos() - *pStruct->m_pSphereTouchPos;
@@ -1552,6 +1564,51 @@ void SphereFindCallback(WorldTreeObj *pObj, void *pCBUser)
 	pLink->m_pNext = pStruct->m_pSphereTouchList->m_pFirstLink;
 	pStruct->m_pSphereTouchList->m_pFirstLink = pLink;
 	++pStruct->m_pSphereTouchList->m_nInList;
+}
+
+
+// Fills a sphere's object list for LT1_5SphereOrder. A list is built from its head,
+// so its order is the reverse of the order the objects are found in
+static void FindSphereObjectsLT1_5(SphereFindStruct *pStruct)
+{
+	// KISS files a world model under the sphere of its brushes and Jupiter under the box it was compiled with, and only
+	// the first reaches some of them, so every object is asked
+	LTLink *pListHead = &g_pServerMgr->m_Objects.m_Head;
+	for (LTLink *pCur = pListHead->m_pNext; pCur != pListHead; pCur = pCur->m_pNext)
+	{
+		LTObject *pObj = (LTObject*)pCur->m_pData;
+		if (!CanOptimizeObject(pObj))
+			SphereFindCallback(pObj, pStruct);
+	}
+
+	ObjectList *pList = pStruct->m_pSphereTouchList;
+	if (!pList->m_pFirstLink)
+		return;
+
+	std::vector<LTObject*> aObjs;
+	for (ObjectLink *pLink = pList->m_pFirstLink; pLink; pLink = pLink->m_pNext)
+		aObjs.push_back(HandleToServerObj(pLink->m_hObject));
+
+	const int32 nObjs = era_lt1_5_OrderSphere(g_pServerMgr->m_MoveAbstract, *pStruct->m_pSphereTouchPos,
+		pStruct->m_SphereTouchRadius, &aObjs[0], (int32)aObjs.size());
+
+	ObjectLink **ppLink = &pList->m_pFirstLink;
+	for (int32 i = nObjs - 1; i >= 0; --i)
+	{
+		(*ppLink)->m_hObject = ServerObjToHandle(aObjs[i]);
+		ppLink = &(*ppLink)->m_pNext;
+	}
+
+	// An object KISS's walk doesn't reach is dropped, and its link goes back
+	ObjectLink *pLeft = *ppLink;
+	*ppLink = LTNULL;
+	while (pLeft)
+	{
+		ObjectLink *pNext = pLeft->m_pNext;
+		sb_Free(&g_pServerMgr->m_ObjectLinkBank, pLeft);
+		pLeft = pNext;
+	}
+	pList->m_nInList = nObjs;
 }
 
 
@@ -1576,7 +1633,10 @@ ObjectList* si_FindObjectsTouchingSphere(const LTVector *pPosition, float radius
 	LTVector boxMin = *pPosition - LTVector(radius, radius, radius);
 	LTVector boxMax = *pPosition + LTVector(radius, radius, radius);
 
-	world_bsp_server->ServerTree()->FindObjectsInBox(&boxMin, &boxMax, SphereFindCallback, &theStruct);
+	if (g_bLT1_5SphereOrder)
+		FindSphereObjectsLT1_5(&theStruct);
+	else
+		world_bsp_server->ServerTree()->FindObjectsInBox(&boxMin, &boxMax, SphereFindCallback, &theStruct);
 
 	g_SphereFindTicks += cnt_EndCounter(cntTicks);
 

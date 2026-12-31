@@ -1995,8 +1995,9 @@ static void BuildLT1LightGrid(double kLightGridCell, double kLightGridMargin, bo
 // The last conversion's PBlockTables, for world_v66_TakePBlocks
 static std::vector<WorldV66ModelPBlocks> g_PBlocks;
 
-// Serialize one world model in the v85 WorldBSP layout.
-// A v66 source passes its own flags and recenter decisionm, v56 derives both from bRoot.
+// The last conversion's surface group words, for world_v56_TakeSurfaceGroups
+static std::vector<WorldV56ModelGroups> g_SurfaceGroups;
+
 // A mirror surface's flags. KISS marks one with surface bit 19 and an effect named "mirror", whose parameters are the options.
 // Jupiter has its own mirror flag, bit 23, and the options go in the free top byte.
 static uint32 MirrorOptionBits(const Surface &s)
@@ -2025,6 +2026,8 @@ static uint32 MirrorOptionBits(const Surface &s)
 	return (nOptions << 24) | (1u << 23);
 }
 
+// Serialize one world model in the v85 WorldBSP layout.
+// A v66 source passes its own flags and recenter decisionm, v56 derives both from bRoot.
 void WriteWorldModel(Writer &w, const WorldModel &m, const std::string &sName, bool bRoot,
 	bool bUseOverrides = false, uint32 nFlags = 0, bool bRecentre = false)
 {
@@ -2047,7 +2050,7 @@ void WriteWorldModel(Writer &w, const WorldModel &m, const std::string &sName, b
 	{
 		std::vector<const float *> pts;
 		const Poly &p = m.m_Polies[i];
-		// LT2FilePlanes: the file's own plane, when the surface names a valid one
+		// LT1FilePlanes, LT2FilePlanes: the file's own plane, when the surface names a valid one
 		if (!m.m_FilePlanes.empty() && p.m_nSurface < m.m_Surfaces.size())
 		{
 			const size_t nPlane = m.m_Surfaces[p.m_nSurface].m_nPlane;
@@ -2198,6 +2201,20 @@ void WriteWorldModel(Writer &w, const WorldModel &m, const std::string &sName, b
 		g_PBlocks.back().m_PBlocks = m.m_PBlocks;
 	}
 
+	// So do its surfaces' group words
+	bool bGroups = false;
+	for (size_t i = 0; i < m.m_Surfaces.size() && !bGroups; ++i)
+		bGroups = m.m_Surfaces[i].m_nGroup != 0xFFFF;
+	if (bGroups)
+	{
+		g_SurfaceGroups.push_back(WorldV56ModelGroups());
+		WorldV56ModelGroups &groups = g_SurfaceGroups.back();
+		groups.m_nOffset = (uint32)w.Size();
+		groups.m_Groups.reserve(m.m_Surfaces.size());
+		for (size_t i = 0; i < m.m_Surfaces.size(); ++i)
+			groups.m_Groups.push_back(m.m_Surfaces[i].m_nGroup);
+	}
+
 	// Surfaces: SDiskSurface is flags, texture, textureFlags
 	for (size_t i = 0; i < m.m_Surfaces.size(); ++i)
 	{
@@ -2335,6 +2352,7 @@ LTRESULT worldconv::BuildV85ImageFromSource(const SourceWorld &src, uint8 **ppIm
 	*ppImage = NULL;
 	*pImageSize = 0;
 	g_PBlocks.clear();
+	g_SurfaceGroups.clear();
 
 	if (src.m_Models.empty()) return LT_INVALIDFILE;
 
@@ -2526,6 +2544,12 @@ void world_v66_TakePBlocks(std::vector<WorldV66ModelPBlocks> &out)
 {
 	out.swap(worldconv::g_PBlocks);
 	worldconv::g_PBlocks.clear();
+}
+
+void world_v56_TakeSurfaceGroups(std::vector<WorldV56ModelGroups> &out)
+{
+	out.swap(worldconv::g_SurfaceGroups);
+	worldconv::g_SurfaceGroups.clear();
 }
 
 void world_v66_TakeLeafPolies(WorldV66LeafPolies &out)

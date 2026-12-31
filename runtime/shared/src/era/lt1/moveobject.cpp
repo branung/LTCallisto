@@ -126,6 +126,7 @@ namespace
 		void Enter(State *pState)
 		{
 			pState->SetupCall();
+			pState->m_bStoodAtEntry = pState->m_pObj->m_pNodeStandingOn != LTNULL;
 		}
 
 		void Detach(Obj *p)
@@ -217,6 +218,7 @@ namespace
 			request.m_pObject = pMover;
 			request.m_bSlide = bSlide;
 			request.m_nRestart = 0;
+			request.m_bStairArmed = pState->m_bStoodAtEntry;
 
 			::CollideWithWorld(request, &info);
 			vEnd = info.m_FinalPos;
@@ -365,6 +367,32 @@ namespace
 			}
 		}
 
+		// Puts candidates Jupiter's tree found in the order an LT1.5 walk meets them: the sphere picks the sides, a node's
+		// own objects come first, and the main world stays ahead of them all. One LT1 wouldn't file is dropped.
+		// The server's lists keep the newest filed object first, and the client's the oldest
+		int32 OrderAsFiled(const WorldBsp *pBsp, const LTVector &vCenter, float fRadius,
+			LTObject **ppObjects, int32 nObjects, bool bBackFirst)
+		{
+			std::vector<LTObject *> cands;
+			int nOut = 0;
+			for (int32 i = 0; i < nObjects; ++i)
+			{
+				if (ppObjects[i]->IsMainWorldModel())
+					ppObjects[nOut++] = ppObjects[i];
+				else
+					cands.push_back(ppObjects[i]);
+			}
+
+			std::vector<Filed> filed;
+			File(pBsp, cands, filed);
+			for (size_t i = 0; i < filed.size(); ++i)
+				if (!filed[i].m_pObj->sd)
+					filed[i].m_nStamp = ~filed[i].m_nStamp;
+			std::sort(filed.begin(), filed.end(), FiledBefore);
+			Recurse(pBsp, filed, pBsp->m_nVisRoot, vCenter, fRadius, ppObjects, nOut, nObjects, 0, bBackFirst);
+			return nOut;
+		}
+
 		// RecurseAndCollideWorldModel's walk (SERVER 0x6d3cc), flattened: the
 		// objects filed in each node the model's sphere reaches, the node's own
 		// first, then the front side, then the back
@@ -460,7 +488,7 @@ namespace
 		}
 
 		static void Recurse(const WorldBsp *pBsp, const std::vector<Filed> &filed, int32 nIdx,
-			const LTVector &vPos, float fRadius, Obj **ppOut, int &n, int nMax, int nDepth)
+			const LTVector &vPos, float fRadius, Obj **ppOut, int &n, int nMax, int nDepth, bool bBackFirst = false)
 		{
 			while (nIdx >= 0 && (uint32)nIdx < pBsp->m_nVisNodes && nDepth < 4096)
 			{
@@ -478,8 +506,8 @@ namespace
 					nIdx = v.m_Slot1;
 				else
 				{
-					Recurse(pBsp, filed, v.m_Slot1, vPos, fRadius, ppOut, n, nMax, nDepth + 1);
-					nIdx = v.m_Slot0;
+					Recurse(pBsp, filed, bBackFirst ? v.m_Slot0 : v.m_Slot1, vPos, fRadius, ppOut, n, nMax, nDepth + 1, bBackFirst);
+					nIdx = bBackFirst ? v.m_Slot1 : v.m_Slot0;
 				}
 				++nDepth;
 			}
@@ -496,6 +524,29 @@ namespace
 		}
 	};
 
+}
+
+// LT1_5MoveOrder: a move's candidates, back side first. The mover takes them from the last
+int32 era_lt1_5_OrderCandidates(MoveState *pState, const LTVector &vStart, const LTVector &vDelta,
+	LTObject **ppObjects, int32 nObjects)
+{
+	const WorldBsp *pBsp = Tree(!!pState->m_bServer);
+	if (!pBsp)
+		return nObjects;
+	JupiterEngine e(pState->m_pAbstract);
+	return e.OrderAsFiled(pBsp, vStart + vDelta * 0.5f, vDelta.Mag() * 0.5f + pState->m_pObj->GetDims().Mag(),
+		ppObjects, nObjects, true);
+}
+
+// LT1_5SphereOrder: the objects in a sphere, front side first
+int32 era_lt1_5_OrderSphere(MoveAbstract *pAbstract, const LTVector &vCenter, float fRadius,
+	LTObject **ppObjects, int32 nObjects)
+{
+	const WorldBsp *pBsp = Tree(true);
+	if (!pBsp || nObjects <= 0)
+		return nObjects;
+	JupiterEngine e(pAbstract);
+	return e.OrderAsFiled(pBsp, vCenter, fRadius, ppObjects, nObjects, false);
 }
 
 bool era_lt1_MoveObject(MoveState *pState, const LTVector &vNewPos, uint32 flags)

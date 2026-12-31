@@ -7,6 +7,7 @@
 #include "impl_common.h"
 #include "ltsysoptim.h"
 #include "clientmgr.h"
+#include "era/lt1_5/object_clip.h"
 
 //---------------------------------------------------------------------------//
 
@@ -104,6 +105,56 @@ LTRESULT ILTPhysics::GetAcceleration(HOBJECT hObj, LTVector *pAccel)
 {
 	CHECK_PARAMS(hObj && pAccel, CommonLT::GetAcceleration);
 	*pAccel = HObjToLTObj(hObj)->m_Acceleration;
+	return LT_OK;
+}
+
+
+LTRESULT ILTPhysics::SetSurfaceClipTo(HOBJECT hObj, uint32 nWord)
+{
+	CHECK_PARAMS(hObj, ILTPhysics::SetSurfaceClipTo);
+	if (nWord == 0xffffffff)
+	{
+		hObj->m_nSurfaceClipTo = 0;
+		hObj->m_InternalFlags &= ~IFLAG_SURFACECLIPTO;
+	}
+	else
+	{
+		hObj->m_nSurfaceClipTo = (uint16)(nWord & 0x7fff);
+		hObj->m_InternalFlags |= IFLAG_SURFACECLIPTO;
+	}
+	return LT_OK;
+}
+
+
+LTRESULT ILTPhysics::SetObjectClip(HOBJECT hObj, uint32 nWord)
+{
+	CHECK_PARAMS(hObj, ILTPhysics::SetObjectClip);
+	if (nWord == 0xffffffff)
+	{
+		hObj->m_nObjectClip = 0;
+		hObj->m_InternalFlags &= ~IFLAG_OBJECTCLIP;
+	}
+	else
+	{
+		hObj->m_nObjectClip = (uint16)(nWord & 0x7fff);
+		hObj->m_InternalFlags |= IFLAG_OBJECTCLIP;
+	}
+	return LT_OK;
+}
+
+
+LTRESULT ILTPhysics::GetObjectClip(HOBJECT hObj, uint32 *pWord)
+{
+	CHECK_PARAMS(hObj && pWord, ILTPhysics::GetObjectClip);
+	*pWord = (uint32)ObjectClipOf(hObj);
+	return LT_OK;
+}
+
+
+LTRESULT ILTPhysics::GetSurfaceClipTo(HOBJECT hObj, uint32 *pWord)
+{
+	CHECK_PARAMS(hObj && pWord, ILTPhysics::GetSurfaceClipTo);
+	*pWord = (uint32)ObjectClipToOf(hObj);
 	return LT_OK;
 }
 

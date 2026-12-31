@@ -173,6 +173,10 @@ bool CD3D_Device::ReleaseDevObjects(bool bFullRelease)
 	//free the screen glow's resources
 	CScreenGlowMgr::GetSingleton().FreeDeviceObjects();
 
+	// Free the mirrors' render targets
+	extern void d3d_FreeMirrorTargets();
+	d3d_FreeMirrorTargets();
+
 	// free the vertex shaders
 	LTVertexShaderMgr::GetSingleton().FreeDeviceObjects();
 	LT2ModelLight_FreeDeviceObjects();

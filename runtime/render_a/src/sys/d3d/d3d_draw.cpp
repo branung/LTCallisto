@@ -434,6 +434,11 @@ void d3d_FullDrawScene(const ViewParams& Params, SceneDesc *pDesc)
 		uint32 nTextureSize = g_CV_ScreenGlowTextureSize.m_Val;
 		CScreenGlowMgr::GetSingleton().RenderScreenGlow(nTextureSize, nTextureSize, *pDesc);
 	}
+
+	// LT1_5Mirrors: last of the scene, because each reflection gathers and lights its own objects
+	extern void d3d_DrawMirrors(const ViewParams& Params);
+	d3d_DrawMirrors(Params);
+
 	d3d_DrawLightScalePoly(pDesc->m_GlobalLightScale, Params.m_Rect);	// Multiply by the global light scale
 	d3d_DrawLightAddPoly(pDesc->m_GlobalLightAdd, Params.m_Rect);		// Add the global light add.
 

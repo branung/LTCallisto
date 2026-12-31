@@ -230,6 +230,7 @@ public:
         m_Flags			= 0;
         m_TextureFlags	= 0;
         m_iTexture		= 0;
+        m_nGroup		= 0xffff;
     }
 
     uint32			GetFlags() const				{return m_Flags;}
@@ -241,6 +242,7 @@ public:
     uint32			m_Flags;			// Flags on this surface.  
     uint16			m_TextureFlags;		// Texture flags from the DTX file.
     uint16			m_iTexture;			// Index into the world's texture list.
+    uint16			m_nGroup;			// The v127 surface group word, or 0xffff, which is in every group
 };
 
 // World vertex.

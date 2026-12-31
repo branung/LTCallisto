@@ -17,6 +17,7 @@
 #include "fullintersectline.h"
 #include "era_vars.h"
 #include "era/era.h"
+#include "era/lt1_5/object_clip.h"
 
 extern int32 g_CV_NewPlayerPhysics;	// Use the new player physics
 
@@ -152,6 +153,13 @@ inline void SetObjectBoundingBox(LTObject *pObj, LTBOOL bTransformWorldModel)
 }
 
 
+// LT1_5SurfaceGroups: the surface groups an object's moves meet, or -1 for every surface
+static inline int32 SurfaceClipToOf(const LTObject *pObj)
+{
+	return g_bLT1_5SurfaceGroups ? ObjectClipToOf(pObj) : -1;
+}
+
+
 //collides the object against the BSP.
 //returns LTTRUE if its path was diverted.
 static bool CollideAgainstWorld
@@ -184,11 +192,19 @@ static bool CollideAgainstWorld
 		request.m_OriginalPos	= P0;
 		request.m_NewPos		= P1;
 		request.m_Dims			= pObj->GetDims();
+		if (pObj->m_InternalFlags & IFLAG_LT1UNITBOX)
+			request.m_Dims.Init(1.0f, 1.0f, 1.0f);
 		request.m_pObject		= pObj;
 		request.m_bSlide		= bSlide;
 		request.m_nRestart		= pState->m_nRestart;
+		request.m_nSurfaceGroup	= SurfaceClipToOf(pObj);
+		request.m_bStairArmed	= pState->m_bStoodAtEntry;
 
 		CollideWithWorld( request, &info );
+
+		// KISS's client reads whether its player stepped up from bit 0 of the user flags
+		if (g_bLT1_5CollideWithWorld && !pState->m_bServer && request.m_bStairArmed && (pObj->m_Flags & FLAG_STAIRSTEP))
+			pObj->m_UserFlags = info.m_bSteppedUp ? (pObj->m_UserFlags | 1) : (pObj->m_UserFlags & ~1u);
 
 		// Copy the final position to the object's position.
 		P1 = info.m_FinalPos;
@@ -216,7 +232,8 @@ static bool CollideAgainstWorld
 			{
 				//if the object has the flag indicating that it wants touch notifications
 				//send on the notification
-				if(pObj->m_Flags & FLAG_TOUCH_NOTIFY)
+				// LT1WorldTouchAny: LT1 tells it whatever the flag says
+				if((pObj->m_Flags & FLAG_TOUCH_NOTIFY) || g_bLT1WorldTouchAny)
 				{
 					// LT1WorldTouchPos: LT1 collides into the mover's own position, so its touch handler sees where it was stopped. 
 					// Jupiter only applies the stopped position after the whole move, so the mover is placed there for the call.
@@ -236,7 +253,8 @@ static bool CollideAgainstWorld
 
 			//the touch notification should be recipricated to the object that it collided
 			//with if it wishes to receive touch notifications
-			if(pObj2!=NULL && forceMagSqr >= pObj2->m_ForceIgnoreLimitSqr)
+			// LT1WorldTouchAny: LT1 doesn't tell a world or world model
+			if(pObj2!=NULL && !g_bLT1WorldTouchAny && forceMagSqr >= pObj2->m_ForceIgnoreLimitSqr)
 			{
 				if(pObj2->m_Flags & FLAG_TOUCH_NOTIFY)
 				{
@@ -502,6 +520,10 @@ void DoNonsolidCollision(MoveAbstract *pAbstract, LTObject *pObj1, LTObject *pOb
 
 
 // Collides the two solid objects using WorldModel physics for the one that is a WorldModel.
+// How far a pushed object must still be inside the mover to be crushed
+static inline float PushRetest() { return g_bLT1_5CollideWithWorld ? 0.03125f : 0.1f; }
+
+
 static LTBOOL DoSolidWMCollision
 (
 	MoveState*	pState,
@@ -515,6 +537,7 @@ static LTBOOL DoSolidWMCollision
 	LTBOOL bWorldModel;
 	MoveState moveState;
 	LTVector minBox, maxBox;
+	const float fRetest = PushRetest();
 
 	bCollision = false;
 
@@ -554,20 +577,20 @@ static LTBOOL DoSolidWMCollision
 				// by the blocker.  Only consider it crushing if there is significant penetration, otherwise
 				// it's just date-crushing.
 				minBox = pTestObj->m_MinBox;
-				minBox.x += 0.1f;
-				minBox.y += 0.1f;
-				minBox.z += 0.1f;
+				minBox.x += fRetest;
+				minBox.y += fRetest;
+				minBox.z += fRetest;
 				
 				maxBox = pTestObj->m_MaxBox;
-				maxBox.x -= 0.1f;
-				maxBox.y -= 0.1f;
-				maxBox.z -= 0.1f;
+				maxBox.x -= fRetest;
+				maxBox.y -= fRetest;
+				maxBox.z -= fRetest;
 
 				if( DoObjectsIntersect( pState->m_pObj, pTestObj, 
 					&pState->m_pObj->m_MinBox, &pState->m_pObj->m_MaxBox, 
 					&minBox, &maxBox, 
 					pState->m_pObj->GetPos(), pState->m_pObj->GetPos(), 
-					0.1f, &bWorldModel) )
+					fRetest, &bWorldModel) )
 				{
 					// Still intersecting.. send a crush message to pTestObj.
 					pState->m_pAbstract->DoCrush(pTestObj, pState->m_pObj);
@@ -619,14 +642,14 @@ static LTBOOL DoSolidWMCollision
 				MoveObject( &moveState, pos1, MO_DETACHSTANDING | MO_SETCHANGEFLAG | MO_MOVESTANDINGONS );
 
 				minBox = pTestObj->m_MinBox;
-				minBox.x += 0.1f;
-				minBox.y += 0.1f;
-				minBox.z += 0.1f;
+				minBox.x += fRetest;
+				minBox.y += fRetest;
+				minBox.z += fRetest;
 				
 				maxBox = pTestObj->m_MaxBox;
-				maxBox.x -= 0.1f;
-				maxBox.y -= 0.1f;
-				maxBox.z -= 0.1f;
+				maxBox.x -= fRetest;
+				maxBox.y -= fRetest;
+				maxBox.z -= fRetest;
 
 				// If they're still intersecting, go to the below area where the pusher is stopped
 				// by the blocker.  Only consider it crushing if there is significant penetration, otherwise
@@ -639,7 +662,7 @@ static LTBOOL DoSolidWMCollision
 										&maxBox,
 										pState->m_pObj->GetPos(),
 										pState->m_pObj->GetPos(),
-										0.1f,
+										fRetest,
 										&bWorldModel ) )
 				{
 					// Still intersecting.. send a crush message to pTestObj.
@@ -778,7 +801,7 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 		if(bDHBoxTest ? DHBoxesOverlap(pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox,
 				pTestObj->m_MinBox, pTestObj->m_MaxBox, -1.0f) :
 			DoBoxesIntersect( pState->m_pObj->m_MinBox, pState->m_pObj->m_MaxBox, 
-			pTestObj->m_MinBox, pTestObj->m_MaxBox, 0.1f ))
+			pTestObj->m_MinBox, pTestObj->m_MaxBox, PushRetest() ))
 		{
 			// Still intersecting.. send a crush message to pTestObj.
 			pState->m_pAbstract->DoCrush(pTestObj, pState->m_pObj);
@@ -1111,6 +1134,12 @@ inline LTBOOL MaybeCollide(MoveState *pState, LTObject *pTestObj)
 		return LTFALSE;
 	}
 
+	// A KISS mover that clips to nothing
+	if(pState->m_pObj->m_Flags2 & FLAG2_KISSCLIPTONONE)
+	{
+		return LTFALSE;
+	}
+
 	// Honor FLAG2_SPECIALNONSOLID
 	if((pState->m_pObj->m_Flags2 & FLAG2_SPECIALNONSOLID) && (pTestObj->m_Flags2 & FLAG2_SPECIALNONSOLID))
 	{
@@ -1227,6 +1256,31 @@ inline LTBOOL MaybeCollide(MoveState *pState, LTObject *pTestObj)
 }
 
 
+// Set by MoveObject for the move under way, under LT1NonPhysicalWorldOnly: did the mover start it with neither
+// FLAG_SOLID nor FLAG_TOUCH_NOTIFY? Asked once, because a touch along the way can clear the flags
+static bool s_bNonPhysicalMove = false;
+
+
+// Is this object out of the mover's way? True for one the mover shares no group with (LT1_5ObjectGroups),
+// and for every object but the main world while s_bNonPhysicalMove is set
+static bool EraSkipsCandidate(const MoveState *pState, const LTObject *pObject)
+{
+	if (pObject->IsMainWorldModel())
+		return false;
+	if (s_bNonPhysicalMove)
+		return true;
+	return g_bLT1_5ObjectGroups && pObject->m_ObjectType != OT_CONTAINER &&
+		!(ObjectClipToOf(pState->m_pObj) & ObjectClipOf(pObject) & 0x7fff);
+}
+
+
+// LT1ContainerQuery: a container is entered by its type, whatever its flags
+static inline bool IsLT1ServerContainer(const MoveState *pState, const LTObject *pObject)
+{
+	return g_bLT1ContainerQuery && pState->m_bServer && pObject->m_ObjectType == OT_CONTAINER;
+}
+
+
 // Called by WorldTree::FindObjectsInBox.
 static void FindObjectsCB(WorldTreeObj *pTreeObj, void *pCBUser)
 {
@@ -1246,7 +1300,10 @@ static void FindObjectsCB(WorldTreeObj *pTreeObj, void *pCBUser)
 			return;
 
 		// Check for no possible collisions between these objects...
-		if(!IsPhysical(pObject->m_Flags, pArray->m_pState->m_bServer) && !( pObject->m_Flags & FLAG_TOUCHABLE ))
+		if(!IsPhysical(pObject->m_Flags, pArray->m_pState->m_bServer) && !( pObject->m_Flags & FLAG_TOUCHABLE ) &&
+			!IsLT1ServerContainer(pArray->m_pState, pObject))
+			return;
+		if(EraSkipsCandidate(pArray->m_pState, pObject))
 			return;
 
 		// [RP]
@@ -1266,12 +1323,20 @@ static void FindObjectsCB(WorldTreeObj *pTreeObj, void *pCBUser)
 		if(pObject == pArray->m_pState->m_pObj)
 			return;
 
-		if(!IsPhysical(pObject->m_Flags, pArray->m_pState->m_bServer) && !( pObject->m_Flags & FLAG_TOUCHABLE ))
+		if(!IsPhysical(pObject->m_Flags, pArray->m_pState->m_bServer) && !( pObject->m_Flags & FLAG_TOUCHABLE ) &&
+			!IsLT1ServerContainer(pArray->m_pState, pObject))
+			return;
+		if(EraSkipsCandidate(pArray->m_pState, pObject))
 			return;
 
 		pArray->m_nOverflow++;
 	}
 }
+
+
+// Puts a move's candidates in the order of KISS's walk (LT1_5MoveOrder). In era/lt1/moveobject.cpp
+int32 era_lt1_5_OrderCandidates(MoveState *pState, const LTVector &vStart, const LTVector &vDelta,
+	LTObject **ppObjects, int32 nObjects);
 
 
 static void DetectAndProcessCollisions
@@ -1307,6 +1372,10 @@ static void DetectAndProcessCollisions
 	{
 		pState->m_pWorldTree->FindObjectsInBox(&pState->m_vMoveMin, &pState->m_vMoveMax,
 			FindObjectsCB, &objectArray);
+
+		if (g_bLT1_5MoveOrder)
+			objectArray.m_nObjects = era_lt1_5_OrderCandidates(pState, startPos, pState->m_vDeltaPos,
+				objectArray.m_pObjects, objectArray.m_nObjects);
 	}
 
 	if(objectArray.m_nOverflow > 0)
@@ -1325,7 +1394,8 @@ static void DetectAndProcessCollisions
 	// LT1 collides with the objects and then the world
 	LTObject *pMainWorldCand = LTNULL;
 	LTBOOL bWorldWalked = LTFALSE;
-	if (g_bLT1WorldAfterObjects || g_bLT1WorldOnce)
+	const bool bWorldOnce = g_bLT1WorldOnce || g_bLT1_5CollideWithWorld;
+	if (g_bLT1WorldAfterObjects || bWorldOnce)
 	{
 		for (i = 0; i < objectArray.m_nObjects; ++i)
 		{
@@ -1342,7 +1412,7 @@ static void DetectAndProcessCollisions
 		pTestObj = objectArray.m_pObjects[i];
 
 		// LT1 walks the main world once, after this loop. Here a world hit would restart the scan and walk it again
-		if (g_bLT1WorldOnce && pTestObj->IsMainWorldModel())
+		if (bWorldOnce && pTestObj->IsMainWorldModel())
 			continue;
 		if (pTestObj->IsMainWorldModel())
 			bWorldWalked = LTTRUE;
@@ -1388,10 +1458,24 @@ static void DetectAndProcessCollisions
 
 	// The loop ended after an object moved the box and before the main world was reached again,
 	// or LT1WorldOnce left the world out of it. LT1 always tests the main world after the objects. This is that test
-	if (pMainWorldCand && (g_bLT1WorldOnce || (g_bLT1WorldAfterObjects && !bWorldWalked)))
+	if (pMainWorldCand && (bWorldOnce || (g_bLT1WorldAfterObjects && !bWorldWalked)))
 	{
 		pState->m_nRestart = 0;
-		MaybeCollide(pState, pMainWorldCand);
+		if (g_bLT1_5CollideWithWorld)
+		{
+			// KISS's walk takes every mover that meets the world, with no overlap test before it
+			if (!(pState->m_pObj->m_Flags & FLAG_GOTHRUWORLD) && !(pState->m_pObj->m_Flags2 & FLAG2_KISSCLIPTONONE))
+			{
+				LTBOOL bCollide;
+				pState->m_vDestPos = pState->m_pObj->GetPos();
+				if (DoSolidWMCollision(pState, pMainWorldCand, pState->m_vStartPos, pState->m_vDestPos, bCollide))
+					pState->m_pObj->SetPos(pState->m_vDestPos);
+			}
+		}
+		else
+		{
+			MaybeCollide(pState, pMainWorldCand);
+		}
 		SetObjectBoundingBox(pState->m_pObj, LTTRUE);
 		pState->m_vDestPos = pState->m_pObj->GetPos();
 		pState->m_vDeltaPos = pState->m_vDestPos - startPos;
@@ -1738,6 +1822,7 @@ void MoveObject
 	}
 
 	pState->SetupCall();
+	pState->m_bStoodAtEntry = pState->m_pObj->m_pNodeStandingOn != LTNULL;
 
 	// Don't move again if we're already moving.  Make sure we're moveable.
 	if( (( pState->m_pObj->m_InternalFlags & IFLAG_MOVING ) || !pState->m_pObj->IsMoveable()) )
@@ -1813,6 +1898,10 @@ void MoveObject
 	{
 		pWasStandingOnObj = LTNULL;
 	}
+
+	// LT1_5CarryWorldModelsOnly: a player or monster leaves what stands on it behind
+	if (g_bLT1_5CarryWorldModelsOnly && pState->m_pObj->m_ObjectType != OT_WORLDMODEL)
+		flags &= ~MO_MOVESTANDINGONS;
 
 	nNumObjectsStanding = -1;
 	if(flags & MO_MOVESTANDINGONS)
@@ -1894,7 +1983,11 @@ void MoveObject
 			SetObjectBoundingBox(pState->m_pObj, LTTRUE);
 
 			// Collide it with other objects.
+			const bool bNonPhysicalSaved = s_bNonPhysicalMove;
+			s_bNonPhysicalMove = g_bLT1NonPhysicalWorldOnly && pState->m_bServer &&
+				!IsPhysical(pState->m_pObj->m_Flags, pState->m_bServer);
 			DetectAndProcessCollisions(pState, startPos, pState->m_pObj->GetPos());
+			s_bNonPhysicalMove = bNonPhysicalSaved;
 		}
 	}
 	else
@@ -1973,6 +2066,9 @@ LTBOOL ChangeObjectDimensions(MoveState *pState, LTVector &newDims, LTBOOL bColl
 	LTBOOL bRet;
 	LTObject *pObj;
 	float distSqr;
+
+	// The object has a box of its own from here on (LT1_5ClientUnitBox)
+	pState->m_pObj->m_InternalFlags &= ~IFLAG_LT1UNITBOX;
 
 	// The era set's resize
 	if (EraChangeObjectDimensionsFn pEraDims = era_Get().m_pChangeObjectDimensions)

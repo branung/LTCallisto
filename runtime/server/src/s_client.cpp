@@ -495,7 +495,7 @@ LTRESULT sm_UpdatePuttingInWorld(Client *pClient)
 			LTObject *pObj = (LTObject*)pCur->m_pData;
 			
 			ObjInfo *pInfo = &pClient->m_ObjInfos[pObj->m_ObjectID];
-			pInfo->m_ChangeFlags = (uint16)sm_GetNewObjectChangeFlags(pObj);
+			pInfo->m_ChangeFlags = sm_GetNewObjectChangeFlags(pObj);
 		}
 
 
@@ -1141,7 +1141,7 @@ void WriteObjectRemoves(UpdateInfo *pInfo, SentList *pPrevList)
 				if (pRecord->m_nRecordType == RECORDTYPE_LTOBJECT)
 				{
 					pInfo->m_pClient->m_ObjInfos[*pCurID].m_ChangeFlags = 
-						(uint16)sm_GetNewObjectChangeFlags((LTObject *)pRecord->m_pRecordData);
+						sm_GetNewObjectChangeFlags((LTObject *)pRecord->m_pRecordData);
 				}
 				else
 				{

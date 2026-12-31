@@ -501,6 +501,25 @@ static LTRESULT UnpackObjectChange( CClientShell *pShell,
         pObject->m_UserFlags = cPacket.Readuint32();
     }
 
+    // LT1_5ObjectGroups: 0xFFFF stands for a word that was never set
+    if (g_bLT1_5ObjectGroups && (changeFlags & CF_WIRE_CLIPFLAGS))
+    {
+        const uint16 nClip = cPacket.Readuint16();
+        const uint16 nClipTo = cPacket.Readuint16();
+        pObject->m_InternalFlags &= ~(IFLAG_OBJECTCLIP | IFLAG_SURFACECLIPTO);
+        pObject->m_nObjectClip = pObject->m_nSurfaceClipTo = 0;
+        if (nClip != 0xFFFF)
+        {
+            pObject->m_nObjectClip = nClip;
+            pObject->m_InternalFlags |= IFLAG_OBJECTCLIP;
+        }
+        if (nClipTo != 0xFFFF)
+        {
+            pObject->m_nSurfaceClipTo = nClipTo;
+            pObject->m_InternalFlags |= IFLAG_SURFACECLIPTO;
+        }
+    }
+
     if (changeFlags & CF_RENDERINFO) 
 	{
         pObject->m_ColorR		= cPacket.Readuint8();
@@ -607,7 +626,23 @@ static LTRESULT UnpackObjectChange( CClientShell *pShell,
 
 	if (changeFlags & CF_DIMS)
 	{
-		pObject->SetDims(cPacket.ReadLTVector());
+		if (g_bLT1_5NetDims && pObject->IsNetDimsType())
+		{
+			// How far the box reaches down each axis, then up
+			LTVector vDown, vUp;
+			vDown.x = (float)cPacket.Readuint8();
+			vDown.y = (float)cPacket.Readuint8();
+			vDown.z = (float)cPacket.Readuint8();
+			vUp.x = (float)cPacket.Readuint8();
+			vUp.y = (float)cPacket.Readuint8();
+			vUp.z = (float)cPacket.Readuint8();
+			pObject->cd.m_ClientFlags |= CF_DONTSETDIMS;
+			g_pClientMgr->SetNetDims(pObject, (vUp + vDown) * 0.5f);
+		}
+		else
+		{
+			pObject->SetDims(cPacket.ReadLTVector());
+		}
 	}
     
     return LT_OK;

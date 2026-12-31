@@ -58,6 +58,7 @@ const EraImplSet &era_Get();
 
 // The era implementations, one per module under era/
 bool era_lt1_CollideWithWorld(CollideRequest &request, CollideInfo *pInfo);
+bool era_lt1_5_CollideWithWorld(CollideRequest &request, CollideInfo *pInfo);
 bool era_lt2_CollideWithWorld(CollideRequest &request, CollideInfo *pInfo);
 bool era_lt1_CalcMotion(MotionInfo *pInfo, LTObject *pObj, LTVector &dr, LTVector &v, LTVector &a,
 	bool bApplyGravity, float dt);

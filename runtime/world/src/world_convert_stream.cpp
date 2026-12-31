@@ -64,6 +64,9 @@ public:
 	// Its world models' PBlockTables
 	std::vector<WorldV66ModelPBlocks> m_PBlocks;
 
+	// Its world models' surface group words
+	std::vector<WorldV56ModelGroups> m_SurfaceGroups;
+
 	// LT2WorldPVS: which polygons each leaf draws
 	WorldV66LeafPolies m_LeafPolies;
 
@@ -304,7 +307,8 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen)
 	uint8 *pImage = LTNULL;
 	uint32 nImageSize = 0;
 	LTRESULT nResult = bV56
-		? world_v56_BuildV85Image(pRaw, nLen, &pImage, &nImageSize, pOpen ? V56TexDims : LTNULL, (void *)pOpen, V56Warn, LTNULL)
+		? world_v56_BuildV85Image(pRaw, nLen, &pImage, &nImageSize, pOpen ? V56TexDims : LTNULL, (void *)pOpen, V56Warn, LTNULL,
+			kWorldV56MaxBlockVerts, g_bLT1FilePlanes != 0)
 		: world_v66_BuildV85Image(pRaw, nLen, &pImage, &nImageSize, pOpen ? V56TexDims : LTNULL, (void *)pOpen, V56Warn, LTNULL,
 			kWorldV56MaxBlockVerts, g_bLT2_5ObjectLights != 0, g_bLT2AutoDeactivate != 0, g_bLT2_5NoLightGrid != 0,
 			g_bLT2FilePlanes != 0);
@@ -322,7 +326,8 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen)
 			(unsigned)nVersion, (unsigned)nLen, (unsigned)nImageSize, (int)(g_bLT2_5ObjectLights != 0), (int)(g_bLT2AutoDeactivate != 0),
 			(int)(g_bLT2_5NoLightGrid != 0), (int)(g_bLT2FilePlanes != 0));
 	else
-		dsi_ConsolePrint("world_v56: converted a v%u world (%u -> %u bytes)", (unsigned)nVersion, (unsigned)nLen, (unsigned)nImageSize);
+		dsi_ConsolePrint("world_v56: converted a v%u world (%u -> %u bytes, LT1FilePlanes %d)", (unsigned)nVersion, (unsigned)nLen,
+			(unsigned)nImageSize, (int)(g_bLT1FilePlanes != 0));
 
 	{
 		std::vector<WorldV66LightAnim> anims;
@@ -339,6 +344,7 @@ ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen)
 	CWorldV56Stream *pStream = new CWorldV56Stream(pImage, nImageSize);
 	pStream->m_bLT2Source = bV66;
 	world_v66_TakePBlocks(pStream->m_PBlocks);
+	world_v56_TakeSurfaceGroups(pStream->m_SurfaceGroups);
 	{
 		// Taken either way, so nothing of it outlives the conversion
 		WorldV66LeafPolies polies;
@@ -369,6 +375,19 @@ const WorldV66PBlocks *world_v66_StreamPBlocks(ILTStream *pStream, uint32 nOffse
 	{
 		if (p->m_PBlocks[i].m_nOffset == nOffset)
 			return &p->m_PBlocks[i].m_PBlocks;
+	}
+	return LTNULL;
+}
+
+const uint16 *world_v56_StreamSurfaceGroups(ILTStream *pStream, uint32 nOffset, uint32 nCount)
+{
+	CWorldV56Stream *p = dynamic_cast<CWorldV56Stream *>(pStream);
+	if (!p) return LTNULL;
+	for (size_t i = 0; i < p->m_SurfaceGroups.size(); ++i)
+	{
+		const WorldV56ModelGroups &groups = p->m_SurfaceGroups[i];
+		if (groups.m_nOffset == nOffset && groups.m_Groups.size() == nCount && nCount)
+			return &groups.m_Groups[0];
 	}
 	return LTNULL;
 }

@@ -261,7 +261,8 @@ public:
 	void FixupChildren(CD3D_RenderBlock *pBase);
 
 	// Extend the bounds of the on-screen sky bounds using the sky polys
-	void ExtendSkyBounds(const ViewParams& Params, float &fMinX, float &fMinY, float &fMaxX, float &fMaxY) const;
+	void ExtendSkyBounds(const ViewParams& Params, float &fMinX, float &fMinY, float &fMaxX, float &fMaxY,
+		const LTVector *pEye = NULL) const;
 
 	// Occluder access
 	inline uint32 GetNumOccluders() const { return (uint32)(m_aOccluders.size()); }
@@ -282,6 +283,12 @@ public:
 
 	// Memory stats tracking
 	void GetMemStats(CMemStats_World &cMemStats) const;
+
+	// Read only access to the block's geometry, for a caller that draws part of it itself
+	uint32 GetNumSections() const { return (uint32)m_aSections.size(); }
+	const CRBSection &GetSection(uint32 nIndex) const { return m_aSections[nIndex]; }
+	const SRBVertex *GetVertices() const { return m_aVertices; }
+	const uint16 *GetIndices() const { return m_aIndices; }
 private:
 	// Draw the wireframe bounds of the rendering block
 	void DrawWireframeBounds();

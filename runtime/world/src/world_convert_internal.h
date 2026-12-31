@@ -127,10 +127,13 @@ struct Surface
 	// and whether the surface's plane index was out of range
 	double m_LMUd[3], m_LMVd[3];
 	bool m_bLMBasisMissing;
-	uint32 m_nPlane; // v66 and v70: an index into the model's m_FilePlanes
+	uint32 m_nPlane; // An index into the model's m_FilePlanes
 	uint16 m_nTexture;
 	uint32 m_nFlags;
 	uint16 m_nTexFlags;
+
+	// v127: the surface's collision group word. No v85 field holds it, so it goes beside the image
+	uint16 m_nGroup = 0xFFFF;
 
 	// Byte 0 of the field after the flags, which LT1's vis tree builder prunes on
 	uint8 m_nVisPrune;
@@ -217,7 +220,7 @@ struct WorldModel
 	std::vector<Poly> m_Polies;
 	std::vector<Node> m_Nodes;
 	std::vector<float> m_Points; // 3 floats per point
-	std::vector<float> m_FilePlanes; // LT2FilePlanes: the file's planes, 4 floats each. Empty when they are derived
+	std::vector<float> m_FilePlanes; // LT1FilePlanes, LT2FilePlanes: the file's planes, 4 floats each. Empty when they are derived
 	int32 m_nRootNode;
 
 	// Per poly lightmap pages keyed by polygon index.

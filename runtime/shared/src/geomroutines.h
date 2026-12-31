@@ -98,6 +98,7 @@ void gr_SetupRotationAroundVector(LTMatrix *pMat, LTVector v, float angle);
 
 // LT2_5RotationX87: Die Hard's MatMul, its products summed in Die Hard's order
 void MatMulLT2_5(LTMatrix *pOut, const LTMatrix *pA, const LTMatrix *pB);
+void gr_RotateAroundAxisLT1(LTRotation *pRot, const LTVector &vAxis, float fAngle);
 
 // LT2_5LoadPrecision: Die Hard's SetupEuler and GetRotationVectors at 53 bits
 void gr_EulerToRotationLT2_5Load(const LTVector &vAngles, LTRotation *pRot);
@@ -105,6 +106,9 @@ void gr_GetRotationVectorsLT2_5Load(const LTRotation *pRot, LTVector *pRight, LT
 
 // LT2_5NodeEval: Die Hard's quat_Slerp
 void quat_SlerpLT2_5(float *pDest, const float *pQ1, const float *pQ2, float t);
+void quat_SlerpLT1_5(float *pDest, const float *pQ1, const float *pQ2, float t);
+void quat_ConvertToMatrixLT1_5(const float *q, float m[4][4]);
+void quat_ConvertFromMatrixLT1_5(float *q, const float m[4][4]);
 
 // Setup a world model transform.  Since WorldModel transforms need to take the
 // world's translation into account, this routine simplifies building its

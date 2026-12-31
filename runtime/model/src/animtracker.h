@@ -23,6 +23,7 @@
 #define AT_REMOVE		(1<<4)	// Flag used by the client side networking to remove unused trackers, very short term and
 								// should never be left set outside of scope of unpacking trackers from the
 								// network
+#define AT_ANIMDONESENT	(1<<5)	// ThirdLawAnimDone: this animation's end was already sent
 
 // ------------------------------------------------------------ //
 // Functions.

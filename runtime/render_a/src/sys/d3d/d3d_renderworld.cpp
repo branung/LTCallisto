@@ -32,6 +32,7 @@
 #include <deque>
 #include <stack>
 #include "era_vars.h"
+#include "rendererconsolevars.h"
 
 CD3D_RenderWorld::CD3D_RenderWorld() :
 	m_pRenderBlocks(0),
@@ -39,7 +40,8 @@ CD3D_RenderWorld::CD3D_RenderWorld() :
 	m_nOccludeCollectTime(0),
 	m_bBlocksDirty(true),
 	m_pLeafPolies(0),
-	m_nVisibleLeaf(0xFFFFFFFF)
+	m_nVisibleLeaf(0xFFFFFFFF),
+	m_bWorldModel(false)
 {
 	for (uint32 nShaderLoop = 0; nShaderLoop < k_eShader_Num + 2; ++nShaderLoop)
 		m_aShaders[nShaderLoop] = 0;
@@ -100,6 +102,11 @@ uint32 CD3D_RenderWorld::GetWMNameHash(const char *pName)
 	return st_GetHashCode(pName);
 }
 
+const CD3D_RenderBlock *CD3D_RenderWorld::GetRenderBlock(uint32 nIndex) const
+{
+	return &m_pRenderBlocks[nIndex];
+}
+
 CD3D_RenderWorld *CD3D_RenderWorld::FindWorldModel(const char *pName)
 {
 	TWorldModelMap::iterator iWorldModel = m_aWorldModels.find(GetWMNameHash(pName));
@@ -158,6 +165,7 @@ bool CD3D_RenderWorld::Load(ILTStream *pStream)
 
 		CD3D_RenderWorld *pNewWorldModel;
 		LT_MEM_TRACK_ALLOC(pNewWorldModel = new CD3D_RenderWorld, LT_MEM_TYPE_RENDER_WORLD);
+		pNewWorldModel->SetIsWorldModel(true);
 		if (!pNewWorldModel->Load(pStream))
 		{
 			ASSERT(!"Error loading world model");
@@ -740,6 +748,17 @@ void CD3D_RenderWorld::Draw(const ViewParams& Params, bool bTransformed)
 			for (; iCurRB != m_aVisibleRBs.end(); ++iCurRB)
 			{
 				(*iCurRB)->ExtendSkyBounds(Params, fSkyMinX, fSkyMinY, fSkyMaxX, fSkyMaxY);
+			}
+
+			// LT1_5Mirrors: LT1.5 draws the sky over a mirror's face, inside the bounds of the sky portals the eye can reach.
+			// The bounds above count every portal in the frustum
+			extern float g_MirrorSkyMinX, g_MirrorSkyMinY, g_MirrorSkyMaxX, g_MirrorSkyMaxY;
+			g_MirrorSkyMinX = g_MirrorSkyMinY = FLT_MAX;
+			g_MirrorSkyMaxX = g_MirrorSkyMaxY = -FLT_MAX;
+			if (g_CV_LT1_5Mirrors.m_Val && ((fSkyMaxX - fSkyMinX) > 0.9f) && ((fSkyMaxY - fSkyMinY) > 0.9f))
+			{
+				for (iCurRB = m_aVisibleRBs.begin(); iCurRB != m_aVisibleRBs.end(); ++iCurRB)
+					(*iCurRB)->ExtendSkyBounds(Params, g_MirrorSkyMinX, g_MirrorSkyMinY, g_MirrorSkyMaxX, g_MirrorSkyMaxY, &Params.m_Pos);
 			}
 
 			// Draw the sky

@@ -893,6 +893,7 @@ ELoadWorldStatus WorldBsp::Load(ILTStream *pStream, bool bUsePlaneTypes)
     // Read in the surfaces.
 	SDiskSurface DiskSurface;
 	const uint32 nSurfacePos = pStream->GetPos();
+	const uint16 *pSurfaceGroups = world_v56_StreamSurfaceGroups(pStream, nSurfacePos, nSurfaces);
     for (i=0; i < nSurfaces; i++)
     {
 		pStream->Read(&DiskSurface, sizeof(DiskSurface));
@@ -901,6 +902,7 @@ ELoadWorldStatus WorldBsp::Load(ILTStream *pStream, bool bUsePlaneTypes)
         m_Surfaces[i].m_Flags			= DiskSurface.m_nFlags;
         m_Surfaces[i].m_iTexture		= DiskSurface.m_nTexture;
         m_Surfaces[i].m_TextureFlags	= DiskSurface.m_nTextureFlags;
+        m_Surfaces[i].m_nGroup			= pSurfaceGroups ? pSurfaceGroups[i] : 0xFFFF;
     }
 
     // Read in all the polies.

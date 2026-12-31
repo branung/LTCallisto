@@ -69,6 +69,7 @@ set(exec_src
 	../shared/src/era/lt1/collidewithworld.cpp
 	../shared/src/era/lt1/calcmotion.cpp
 	../shared/src/era/lt1/moveobject.cpp
+	../shared/src/era/lt1_5/collidewithworld.cpp
 	../shared/src/era/lt2/collidewithworld.cpp
 	../shared/src/era/lt2_5/calcmotion.cpp
 	../shared/src/compress.cpp

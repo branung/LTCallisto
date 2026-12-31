@@ -13,6 +13,7 @@
 #include "bdefs.h"
 #include "geomroutines.h"
 #include "ltsysoptim.h"
+#include "era_vars.h"
 
 // LT2_5RotationX87: SetupEuler, SetupRot, MatrixToRotation and RotateAroundAxis in Die Hard's order of operations
 int32 g_bLT2_5RotationX87 = 0;
@@ -28,6 +29,129 @@ int32 g_bLT2_5NodeEval = 0;
 int32 g_bLT2_5SlerpExe = 0;
 
 
+// LT1Rotation: angles, axes and quaternions are turned into each other in LT1's order of arithmetic, which changes the last
+// bits of a rotation. The templates take the width VC6's compiler kept a value in, float for most of a program and double
+// where the x87 unit was set to 53 bits. Set on both client and server
+int32 g_bLT1Rotation = 0;
+
+static inline bool LT1Rotation53()
+{
+	return g_nLT2_5Fpu53 && g_nLT2_5InServer;
+}
+
+template<class T> static void ScaleTo1(LTVector *v, T fSquares)
+{
+	const T inv = (T)1 / (T)sqrt((double)fSquares);
+	v->x = (float)(v->x * inv);
+	v->y = (float)(v->y * inv);
+	v->z = (float)(v->z * inv);
+}
+
+template<class T> static void GetPerpendicularVectorLT1(const LTVector *v, const LTVector *pRef, LTVector *p)
+{
+	const T vx = v->x, vy = v->y, vz = v->z;
+	*p = *pRef;
+	T dot = (vx * p->x + vy * p->y) + vz * p->z;
+	if (dot > 0.99f || dot < -0.99f)
+	{
+		p->x += 5.0f;
+		p->y += 5.0f;
+		T z = (T)p->z + 5.0f;
+		p->z = (float)z;
+		ScaleTo1<T>(p, (z * z + (T)p->y * p->y) + (T)p->x * p->x);
+		dot = (vy * p->y + vz * p->z) + vx * p->x;
+		if (dot > 0.99f || dot < -0.99f)
+		{
+			const T x = (T)p->x + 5.0f, y = (T)p->y - 2.0f;
+			z = (T)p->z - 5.0f;
+			p->x = (float)x;
+			p->y = (float)y;
+			p->z = (float)z;
+			ScaleTo1<T>(p, (y * y + x * x) + z * z);
+		}
+	}
+	const T t = -((vx * p->x + vz * p->z) + vy * p->y);
+	const T x = (T)(float)(vx * t) + p->x, y = (T)(float)(vy * t) + p->y, z = (T)(float)(vz * t) + p->z;
+	p->x = (float)x;
+	p->y = (float)y;
+	p->z = (float)z;
+	ScaleTo1<T>(p, (z * z + y * y) + x * x);
+}
+
+template<class T> static void BuildFrameOfReferenceLT1(const LTVector *pVec, const LTVector *pUpRef, LTVector *pRight, LTVector *pUp, LTVector *pForward)
+{
+	LTVector ref(0.0f, 1.0f, 0.0f);
+	const LTVector v = *pVec;
+	*pForward = v;
+	ScaleTo1<T>(pForward, ((T)v.x * v.x + (T)v.y * v.y) + (T)v.z * v.z);
+	if (pUpRef)
+	{
+		ref = *pUpRef;
+		ScaleTo1<T>(&ref, ((T)ref.x * ref.x + (T)ref.y * ref.y) + (T)ref.z * ref.z);
+	}
+	GetPerpendicularVectorLT1<T>(pForward, &ref, pUp);
+	pRight->x = (float)((T)pUp->y * pForward->z - (T)pUp->z * pForward->y);
+	pRight->y = (float)((T)pUp->z * pForward->x - (T)pForward->z * pUp->x);
+	pRight->z = (float)((T)pUp->x * pForward->y - (T)pUp->y * pForward->x);
+}
+
+// LT1_5AxisRotation: KISS keeps other values in floats
+template<class T> static void GetPerpendicularVectorLT1_5(const LTVector *v, const LTVector *pRef, LTVector *p)
+{
+	const T vx = v->x, vy = v->y, vz = v->z;
+	*p = *pRef;
+	T dot = (vx * p->x + vy * p->y) + vz * p->z;
+	if (dot > 0.99f || dot < -0.99f)
+	{
+		T x = (T)p->x + 5.0f, z = (T)p->z + 5.0f;
+		p->y += 5.0f;
+		p->z = (float)z;
+		float inv = (float)((T)1 / (T)sqrt((double)((z * z + (T)p->y * p->y) + x * x)));
+		x *= inv;
+		p->x = (float)x;
+		p->y *= inv;
+		p->z *= inv;
+		dot = (vy * p->y + vz * p->z) + x * vx;
+		if (dot > 0.99f || dot < -0.99f)
+		{
+			x += 5.0f;
+			p->y -= 2.0f;
+			z = (T)p->z - 5.0f;
+			p->z = (float)z;
+			inv = (float)((T)1 / (T)sqrt((double)(((T)p->y * p->y + x * x) + z * z)));
+			p->x = (float)(x * inv);
+			p->y *= inv;
+			p->z *= inv;
+		}
+	}
+	const T t = -((vx * p->x + vz * p->z) + vy * p->y);
+	const T z = t * vz + p->z;
+	p->x = (float)((T)(float)(t * vx) + p->x);
+	p->y = (float)((T)(float)(t * vy) + p->y);
+	p->z = (float)z;
+	ScaleTo1<T>(p, (z * z + (T)p->y * p->y) + (T)p->x * p->x);
+}
+
+template<class T> static void BuildFrameOfReferenceLT1_5(const LTVector *pVec, const LTVector *pUpRef, LTVector *pRight, LTVector *pUp, LTVector *pForward)
+{
+	LTVector ref(0.0f, 1.0f, 0.0f);
+	const LTVector v = *pVec;
+	*pForward = v;
+	ScaleTo1<T>(pForward, ((T)v.x * v.x + (T)v.y * v.y) + (T)v.z * v.z);
+	if (pUpRef)
+	{
+		ref = *pUpRef;
+		const T inv = (T)1 / (T)sqrt((double)(((T)ref.z * ref.z + (T)ref.y * ref.y) + (T)ref.x * ref.x));
+		ref.x = (float)(ref.x * inv);
+		ref.y *= (float)inv;
+		ref.z *= (float)inv;
+	}
+	GetPerpendicularVectorLT1_5<T>(pForward, &ref, pUp);
+	pRight->x = (float)((T)pUp->y * pForward->z - (T)pUp->z * pForward->y);
+	pRight->y = (float)((T)pUp->z * pForward->x - (T)pForward->z * pUp->x);
+	pRight->z = (float)((T)pUp->x * pForward->y - (T)pUp->y * pForward->x);
+}
+
 void gr_GetPerpendicularVector(LTVector *pVec, LTVector *pRef, LTVector *pPerp)
 {
 	float dot, t;
@@ -37,6 +161,23 @@ void gr_GetPerpendicularVector(LTVector *pVec, LTVector *pRef, LTVector *pPerp)
 	{
 		tempRef.Init(0, 1, 0);
 		pRef = &tempRef;
+	}
+
+	if (g_bLT1_5AxisRotation)
+	{
+		if (LT1Rotation53())
+			GetPerpendicularVectorLT1_5<double>(pVec, pRef, pPerp);
+		else
+			GetPerpendicularVectorLT1_5<float>(pVec, pRef, pPerp);
+		return;
+	}
+	if (g_bLT1Rotation)
+	{
+		if (LT1Rotation53())
+			GetPerpendicularVectorLT1<double>(pVec, pRef, pPerp);
+		else
+			GetPerpendicularVectorLT1<float>(pVec, pRef, pPerp);
+		return;
 	}
 
 	*pPerp = *pRef;
@@ -78,6 +219,23 @@ void gr_BuildFrameOfReference(LTVector *pVec, LTVector *pUpRef, LTVector *pRight
 {
 	LTVector tempRef;
 
+	if (g_bLT1_5AxisRotation)
+	{
+		if (LT1Rotation53())
+			BuildFrameOfReferenceLT1_5<double>(pVec, pUpRef, pRight, pUp, pForward);
+		else
+			BuildFrameOfReferenceLT1_5<float>(pVec, pUpRef, pRight, pUp, pForward);
+		return;
+	}
+	if (g_bLT1Rotation)
+	{
+		if (LT1Rotation53())
+			BuildFrameOfReferenceLT1<double>(pVec, pUpRef, pRight, pUp, pForward);
+		else
+			BuildFrameOfReferenceLT1<float>(pVec, pUpRef, pRight, pUp, pForward);
+		return;
+	}
+
 	*pForward = *pVec;
 	pForward->Norm();
 
@@ -97,6 +255,47 @@ void gr_BuildFrameOfReference(LTVector *pVec, LTVector *pUpRef, LTVector *pRight
 	*pRight = pForward->Cross(*pUp);
 }
 
+
+template<class T> static void SetupMatrixEulerLT1(const LTVector &v, float mat[4][4])
+{
+	const T yc = (float)cos((double)v.y), ys = (float)sin((double)v.y);
+	const T pc = (float)cos((double)v.x), ps = (float)sin((double)v.x);
+	const T rc = (float)cos((double)v.z);
+	const double rs = sin((double)v.z);
+	const T rsps = (T)(rs * ps), rcps = rc * ps;
+	const T rcpsF = (float)rcps;
+	mat[0][0] = (float)(rsps * ys + rc * yc);
+	mat[0][1] = (float)(rcps * ys - (T)(rs * yc));
+	mat[0][2] = (float)(pc * ys);
+	mat[1][0] = (float)(rs * pc);
+	mat[1][1] = (float)(rc * pc);
+	mat[1][2] = (float)-ps;
+	mat[2][0] = (float)(rsps * yc - rc * ys);
+	mat[2][1] = (float)(rcpsF * yc + (T)(rs * ys));
+	mat[2][2] = (float)(pc * yc);
+	mat[0][3] = mat[1][3] = mat[2][3] = 0.0f;
+	mat[3][0] = mat[3][1] = mat[3][2] = 0.0f;
+	mat[3][3] = 1.0f;
+}
+
+template<class T> static void SetupMatrixEulerLT1_5(const LTVector &v, float mat[4][4])
+{
+	const double yc = cos((double)v.y), ys = sin((double)v.y), ps = sin((double)v.x), rs = sin((double)v.z);
+	const float pc = (float)cos((double)v.x), rc = (float)cos((double)v.z), rsF = (float)rs;
+	const T rsps = (T)(rs * ps), rcps = (T)(rc * ps);
+	mat[0][0] = (float)((T)(rsps * ys) + (T)(rc * yc));
+	mat[0][1] = (float)((T)(rcps * ys) - (T)(rsF * yc));
+	mat[0][2] = (float)(pc * ys);
+	mat[1][0] = (float)((T)rsF * pc);
+	mat[1][1] = (float)((T)rc * pc);
+	mat[1][2] = (float)-ps;
+	mat[2][0] = (float)((T)((float)rsps * yc) - (T)(rc * ys));
+	mat[2][1] = (float)((T)((float)rcps * yc) + (T)(rsF * ys));
+	mat[2][2] = (float)(pc * yc);
+	mat[0][3] = mat[1][3] = mat[2][3] = 0.0f;
+	mat[3][0] = mat[3][1] = mat[3][2] = 0.0f;
+	mat[3][3] = 1.0f;
+}
 
 void gr_SetupMatrixEuler(const LTVector vAngles, float mat[4][4])
 {
@@ -147,6 +346,23 @@ void gr_SetupMatrixEuler(const LTVector vAngles, float mat[4][4])
 		return;
 	}
 
+	if (g_bLT1_5AxisRotation)
+	{
+		if (LT1Rotation53())
+			SetupMatrixEulerLT1_5<double>(vAngles, mat);
+		else
+			SetupMatrixEulerLT1_5<float>(vAngles, mat);
+		return;
+	}
+	if (g_bLT1Rotation)
+	{
+		if (LT1Rotation53())
+			SetupMatrixEulerLT1<double>(vAngles, mat);
+		else
+			SetupMatrixEulerLT1<float>(vAngles, mat);
+		return;
+	}
+
 	float yc = ltcosf(vAngles.y), ys = ltsinf(vAngles.y);
 	float pc = ltcosf(vAngles.x), ps = ltsinf(vAngles.x);
 	float rc = ltcosf(vAngles.z), rs = ltsinf(vAngles.z);
@@ -183,11 +399,11 @@ void RotationToMatrix(LTRotation *pRot, LTMatrix *pMatrix)
 }
 
 
-// Die Hard's quat_ConvertFromMatrix, which takes its other branch when trace + 1 < 1e-5
-static void ConvertFromMatrixLT2_5(float *pQuat, const float mat[4][4])
+// Die Hard's quat_ConvertFromMatrix, which takes its other branch when trace + 1 < 1e-5. LT1's is the same
+template<class T> static void ConvertFromMatrixLT2_5(float *pQuat, const float mat[4][4])
 {
 	static const int qnext[3] = { 1, 2, 0 };
-	float diag = ((mat[1][1] + mat[0][0]) + mat[2][2]) + 1.0f;
+	T diag = (((T)mat[1][1] + mat[0][0]) + mat[2][2]) + 1.0f;
 	if (diag < 1e-5f)
 	{
 		int i = 0;
@@ -197,20 +413,20 @@ static void ConvertFromMatrixLT2_5(float *pQuat, const float mat[4][4])
 			i = 2;
 		int j = qnext[i];
 		int k = qnext[j];
-		float s = ltsqrtf(mat[i][i] - (mat[j][j] + mat[k][k]) + 1.0f);
-		pQuat[i] = s * 0.5f;
+		T s = (T)sqrt((double)((T)mat[i][i] - ((T)mat[j][j] + mat[k][k]) + 1.0f));
+		pQuat[i] = (float)(s * 0.5f);
 		s = 0.5f / s;
-		pQuat[3] = (mat[k][j] - mat[j][k]) * s;
-		pQuat[j] = (mat[j][i] + mat[i][j]) * s;
-		pQuat[k] = (mat[k][i] + mat[i][k]) * s;
+		pQuat[3] = (float)(((T)mat[k][j] - mat[j][k]) * s);
+		pQuat[j] = (float)(((T)mat[j][i] + mat[i][j]) * s);
+		pQuat[k] = (float)(((T)mat[k][i] + mat[i][k]) * s);
 		return;
 	}
-	float s = ltsqrtf(diag);
-	pQuat[3] = s * 0.5f;
+	T s = (T)sqrt((double)diag);
+	pQuat[3] = (float)(s * 0.5f);
 	s = 0.5f / s;
-	pQuat[0] = (mat[2][1] - mat[1][2]) * s;
-	pQuat[1] = (mat[0][2] - mat[2][0]) * s;
-	pQuat[2] = (mat[1][0] - mat[0][1]) * s;
+	pQuat[0] = (float)(((T)mat[2][1] - mat[1][2]) * s);
+	pQuat[1] = (float)(((T)mat[0][2] - mat[2][0]) * s);
+	pQuat[2] = (float)(((T)mat[1][0] - mat[0][1]) * s);
 }
 
 // Die Hard's SetupEuler at 53 bits, which its server runs from a world's load until the first rendered frame.
@@ -310,6 +526,109 @@ void MatMulLT2_5(LTMatrix *pOut, const LTMatrix *pA, const LTMatrix *pB)
 	memcpy(pOut->m, o, sizeof(o));
 }
 
+// LT1's quat_ConvertToMatrix, SetupRot and MatMul, which its RotateAroundAxis calls
+template<class T> static void ConvertToMatrixLT1(const float *q, float m[4][4])
+{
+	const T s = (T)2 / ((((T)q[0] * q[0] + (T)q[1] * q[1]) + (T)q[2] * q[2]) + (T)q[3] * q[3]);
+	const float xs = (float)(q[0] * s), ys = (float)(q[1] * s);
+	const T zs = q[2] * s, zz = zs * q[2];
+	const T wx = (float)((T)xs * q[3]), wy = (float)((T)ys * q[3]), wz = (float)(zs * q[3]);
+	const T xx = (float)((T)xs * q[0]), xy = (float)((T)ys * q[0]), xz = (float)(zs * q[0]);
+	const T yy = (float)((T)ys * q[1]), yz = (float)(zs * q[1]);
+	m[0][0] = (float)((T)1 - (zz + yy));
+	m[0][1] = (float)(xy - wz);
+	m[0][2] = (float)(xz + wy);
+	m[1][0] = (float)(xy + wz);
+	m[1][1] = (float)((T)1 - (zz + xx));
+	m[1][2] = (float)(yz - wx);
+	m[2][0] = (float)(xz - wy);
+	m[2][1] = (float)(yz + wx);
+	m[2][2] = (float)((T)1 - (yy + xx));
+	m[0][3] = m[1][3] = m[2][3] = m[3][0] = m[3][1] = m[3][2] = 0.0f;
+	m[3][3] = 1.0f;
+}
+
+template<class T> static void SetupRotLT1(const LTVector &u, float a, float m[4][4])
+{
+	const float s = (float)sin((double)a);
+	const double c = cos((double)a);
+	const T t = (T)(1.0 - c);
+	const T tx = u.x * t, ty = (float)(u.y * t);
+	const T sx = (float)((T)u.x * s), sy = (float)((T)u.y * s), sz = (T)u.z * s;
+	const T txy = u.y * tx, txz = tx * u.z, tyz = u.z * ty;
+	m[0][0] = (float)((double)(T)(u.x * tx) + c);
+	m[1][0] = (float)(txy + sz);
+	m[2][0] = (float)(txz - sy);
+	m[0][1] = (float)((T)(float)txy - (T)(float)sz);
+	m[1][1] = (float)((double)(T)(u.y * ty) + c);
+	m[2][1] = (float)(tyz + sx);
+	m[0][2] = (float)(txz + sy);
+	m[1][2] = (float)((T)(float)tyz - sx);
+	m[2][2] = (float)((double)(T)((T)(u.z * t) * u.z) + c);
+	m[0][3] = m[1][3] = m[2][3] = m[3][0] = m[3][1] = m[3][2] = 0.0f;
+	m[3][3] = 1.0f;
+}
+
+template<class T> static void SetupRotLT1_5(const LTVector &u, float a, float m[4][4])
+{
+	const double s = sin((double)a);
+	const T c = (float)cos((double)a);
+	const T t = (float)((T)1 - c);
+	const T tx = (float)(u.x * t), ty = (float)(u.y * t);
+	const T sx = (float)(u.x * s), sy = (float)(u.y * s), sz = (T)(s * u.z);
+	const T txy = u.y * tx, txz = u.z * tx, tyz = u.z * ty;
+	m[0][0] = (float)((T)(u.x * tx) + c);
+	m[1][0] = (float)(txy + sz);
+	m[2][0] = (float)(txz - sy);
+	m[0][1] = (float)(txy - sz);
+	m[1][1] = (float)((T)(u.y * ty) + c);
+	m[2][1] = (float)(tyz + sx);
+	m[0][2] = (float)((T)(float)txz + sy);
+	m[1][2] = (float)(tyz - sx);
+	m[2][2] = (float)((T)((T)(u.z * t) * u.z) + c);
+	m[0][3] = m[1][3] = m[2][3] = m[3][0] = m[3][1] = m[3][2] = 0.0f;
+	m[3][3] = 1.0f;
+}
+
+template<class T> static void MatMulLT1(LTMatrix *pOut, const LTMatrix *pA, const LTMatrix *pB)
+{
+	const float (*a)[4] = pA->m;
+	const float (*b)[4] = pB->m;
+	float o[4][4];
+	o[0][0] = (float)((((T)b[2][0]*a[0][2] + (T)b[1][0]*a[0][1]) + (T)b[0][0]*a[0][0]) + (T)a[0][3]*b[3][0]);
+	o[0][1] = (float)((((T)b[1][1]*a[0][1] + (T)b[2][1]*a[0][2]) + (T)a[0][0]*b[0][1]) + (T)b[3][1]*a[0][3]);
+	o[0][2] = (float)((((T)b[2][2]*a[0][2] + (T)b[0][2]*a[0][0]) + (T)b[3][2]*a[0][3]) + (T)b[1][2]*a[0][1]);
+	o[0][3] = (float)((((T)b[0][3]*a[0][0] + (T)a[0][3]*b[3][3]) + (T)b[1][3]*a[0][1]) + (T)b[2][3]*a[0][2]);
+	for (int i = 1; i < 4; i++)
+	{
+		o[i][0] = (float)((((T)b[1][0]*a[i][1] + (T)a[i][0]*b[0][0]) + (T)a[i][3]*b[3][0]) + (T)b[2][0]*a[i][2]);
+		o[i][1] = (float)((((T)b[1][1]*a[i][1] + (T)a[i][0]*b[0][1]) + (T)b[3][1]*a[i][3]) + (T)b[2][1]*a[i][2]);
+		o[i][2] = (float)((((T)a[i][1]*b[1][2] + (T)b[3][2]*a[i][3]) + (T)b[2][2]*a[i][2]) + (T)a[i][0]*b[0][2]);
+		o[i][3] = (float)((((T)a[i][0]*b[0][3] + (T)a[i][3]*b[3][3]) + (T)a[i][2]*b[2][3]) + (T)a[i][1]*b[1][3]);
+	}
+	memcpy(pOut->m, o, sizeof(o));
+}
+
+template<class T> static void RotateAroundAxisLT1(LTRotation *pRot, const LTVector &vAxis, float fAngle)
+{
+	LTMatrix mat, rot, out;
+	ConvertToMatrixLT1<T>((const float*)pRot, mat.m);
+	if (g_bLT1_5AxisRotation)
+		SetupRotLT1_5<T>(vAxis, fAngle, rot.m);
+	else
+		SetupRotLT1<T>(vAxis, fAngle, rot.m);
+	MatMulLT1<T>(&out, &rot, &mat);
+	ConvertFromMatrixLT2_5<T>((float*)pRot, out.m);
+}
+
+void gr_RotateAroundAxisLT1(LTRotation *pRot, const LTVector &vAxis, float fAngle)
+{
+	if (LT1Rotation53())
+		RotateAroundAxisLT1<double>(pRot, vAxis, fAngle);
+	else
+		RotateAroundAxisLT1<float>(pRot, vAxis, fAngle);
+}
+
 // Die Hard's quat_Slerp at 24 bits: the cosine summed w, z, y, x, and the linear case below 1e-5.
 // Omega rounds to a float for the two sines, and each weight is a sine divided by sin(omega).
 // The library's acos and sin run wider than the precision control, which double stands in for
@@ -361,10 +680,67 @@ void quat_SlerpLT2_5(float *pDest, const float *pQ1, const float *pQ2, float t)
 		pDest[i] = s0 * pQ1[i] + s1 * rot1q[i];
 }
 
+// KISS's quat_ConvertToMatrix and quat_ConvertFromMatrix, for its model nodes and LT1_5AxisRotation
+void quat_ConvertToMatrixLT1_5(const float *q, float m[4][4])
+{
+	const float s = 2.0f / (((q[1] * q[1] + q[2] * q[2]) + q[3] * q[3]) + q[0] * q[0]);
+	const float xs = q[0] * s, ys = q[1] * s, zs = q[2] * s;
+	const float wx = xs * q[3], wy = ys * q[3], wz = zs * q[3];
+	const float xx = xs * q[0], xy = ys * q[0], xz = zs * q[0];
+	const float yy = ys * q[1], yz = zs * q[1], zz = zs * q[2];
+	m[0][0] = 1.0f - (zz + yy);
+	m[0][1] = xy - wz;
+	m[0][2] = xz + wy;
+	m[1][0] = xy + wz;
+	m[1][1] = 1.0f - (zz + xx);
+	m[1][2] = yz - wx;
+	m[2][0] = xz - wy;
+	m[2][1] = yz + wx;
+	m[2][2] = 1.0f - (yy + xx);
+	m[0][3] = m[1][3] = m[2][3] = m[3][0] = m[3][1] = m[3][2] = 0.0f;
+	m[3][3] = 1.0f;
+}
+
+template<class T> static void ConvertFromMatrixLT1_5(float *q, const float m[4][4])
+{
+	static const int qnext[3] = { 1, 2, 0 };
+	const T diag = (((T)m[1][1] + m[2][2]) + m[0][0]) + 1.0f;
+	if (diag < 0.00001f)
+	{
+		int i = m[1][1] > m[0][0] ? 1 : 0;
+		if (m[2][2] > m[i][i])
+			i = 2;
+		const int j = qnext[i], k = qnext[j];
+		const T r = (T)sqrt((double)(((T)m[i][i] - ((T)m[k][k] + m[j][j])) + 1.0f));
+		q[i] = (float)(r * 0.5f);
+		const T t = 0.5f / r;
+		q[3] = (float)(((T)m[k][j] - m[j][k]) * t);
+		q[j] = (float)(((T)m[j][i] + m[i][j]) * t);
+		q[k] = (float)(((T)m[k][i] + m[i][k]) * t);
+		return;
+	}
+	const T r = (T)sqrt((double)diag);
+	q[3] = (float)(r * 0.5f);
+	const T t = 0.5f / r;
+	q[0] = (float)(((T)m[2][1] - m[1][2]) * t);
+	q[1] = (float)(((T)m[0][2] - m[2][0]) * t);
+	q[2] = (float)(((T)m[1][0] - m[0][1]) * t);
+}
+
+void quat_ConvertFromMatrixLT1_5(float *q, const float m[4][4])
+{
+	if (LT1Rotation53())
+		ConvertFromMatrixLT1_5<double>(q, m);
+	else
+		ConvertFromMatrixLT1_5<float>(q, m);
+}
+
 void MatrixToRotation(LTMatrix *pMatrix, LTRotation *pRot)
 {
-	if (g_bLT2_5RotationX87)
-		ConvertFromMatrixLT2_5((float*)pRot, pMatrix->m);
+	if (g_bLT1Rotation && LT1Rotation53())
+		ConvertFromMatrixLT2_5<double>((float*)pRot, pMatrix->m);
+	else if (g_bLT2_5RotationX87 || g_bLT1Rotation)
+		ConvertFromMatrixLT2_5<float>((float*)pRot, pMatrix->m);
 	else
 		quat_ConvertFromMatrix((float*)pRot, pMatrix->m);
 }
@@ -393,15 +769,56 @@ void gr_GetRotationVectorsLT2_5Load(const LTRotation *pRot, LTVector *pRight, LT
 
 void gr_GetRotationVectors(LTRotation *pRot, LTVector *pRight, LTVector *pUp, LTVector *pForward)
 {
-	if (g_bLT2_5LoadPrecision && g_nLT2_5Fpu53 && g_nLT2_5InServer)
+	if (g_bLT1Rotation && LT1Rotation53())
+	{
+		LTMatrix mat;
+		ConvertToMatrixLT1<double>((const float*)pRot, mat.m);
+		mat.GetBasisVectors(pRight, pUp, pForward);
+	}
+	else if (g_bLT2_5LoadPrecision && g_nLT2_5Fpu53 && g_nLT2_5InServer)
 		gr_GetRotationVectorsLT2_5Load(pRot, pRight, pUp, pForward);
 	else
 		quat_GetVectors((float*)pRot, (float*)pRight, (float*)pUp, (float*)pForward);
 }
 
 
+// LT1's quat_Slerp
+template<class T> static void SlerpLT1(float *pDest, const float *q1, const float *q2, float t)
+{
+	T c = (((T)q1[3] * q2[3] + (T)q1[2] * q2[2]) + (T)q1[1] * q2[1]) + (T)q1[0] * q2[0];
+	const float fSign = c < 0 ? -1.0f : 1.0f;
+	c *= fSign;
+	float s0 = 1.0f - t;
+	T s1 = t;
+	if ((double)((T)1 - c) > 9.999999747378752e-06)
+	{
+		const T k = ((T)1 - c) * ((T)1 + c);
+		const double omega = atan2((double)(T)sqrt((double)k), (double)c);
+		const float omegaF = (float)omega, sinom = (float)sin(omega);
+		s0 = (float)(sin((double)(((T)1 - t) * omegaF)) / sinom);
+		s1 = (T)(sin((double)((T)omegaF * t)) / sinom);
+	}
+	for (int i = 0; i < 4; i++)
+		pDest[i] = (float)((T)s0 * q1[i] + s1 * (fSign * q2[i]));
+}
+
+void quat_SlerpLT1_5(float *pDest, const float *pQ1, const float *pQ2, float t)
+{
+	SlerpLT1<float>(pDest, pQ1, pQ2, t);
+}
+
 void gr_InterpolateRotation(LTRotation *pDest, LTRotation *pRot1, LTRotation *pRot2, float t)
 {
+	if (g_bLT1Rotation)
+	{
+		float q[4];
+		if (LT1Rotation53())
+			SlerpLT1<double>(q, (const float*)pRot1, (const float*)pRot2, t);
+		else
+			SlerpLT1<float>(q, (const float*)pRot1, (const float*)pRot2, t);
+		memcpy(pDest, q, sizeof(q));
+		return;
+	}
 	quat_Slerp((float*)pDest, (float*)pRot1, (float*)pRot2, t);
 }
 
@@ -418,7 +835,10 @@ void gr_EulerToRotation(const LTVector vAngles, LTRotation *pRot)
 		LTMatrix mat;
 
 		gr_SetupMatrixEuler(mat.m, VEC_EXPAND(vAngles));
-		MatrixToRotation(&mat, pRot);
+		if (g_bLT1_5AxisRotation)
+			quat_ConvertFromMatrixLT1_5((float*)pRot, mat.m);
+		else
+			MatrixToRotation(&mat, pRot);
 	}
 }
 

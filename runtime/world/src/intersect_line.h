@@ -52,6 +52,14 @@ const Node* IntersectLineLT1Leaf(const Node *pRoot, const LTVector *pPoint1, con
 // LT1PointCollide uses it to confirm a point mover's hit
 LTBOOL IntersectLineNodeLT1(const Node *pRoot, IntersectRequest *pRequest);
 
+// KISS's polygon walk, with a tolerance of 0.01 and the query's surface groups on every polygon.
+// fnNode is called at each node it touches, unless LTNULL
+typedef void (*RayNodeFn)(const Node *pNode, void *pUser);
+LTBOOL IntersectLineNodeLT1_5(const Node *pRoot, IntersectRequest *pRequest, RayNodeFn fnNode, void *pUser);
+
+// Calls fnNode at each node a KISS ray without INTERSECT_HPOLY touches before it reaches solid space
+void VisitLineLT1_5(const Node *pRoot, const LTVector &vP0, const LTVector &vP1, RayNodeFn fnNode, void *pUser);
+
 
 #endif  // __INTERSECT_LINE_H__
 

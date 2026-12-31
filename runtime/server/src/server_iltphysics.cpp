@@ -7,6 +7,7 @@
 #include "servermgr.h"
 #include "s_object.h"
 #include "packetdefs.h"
+#include "era_vars.h"
 
 //IWorldServerBSP interface.
 #include "world_server_bsp.h"
@@ -30,6 +31,9 @@ public:
     LTRESULT GetStairHeight(float &fHeight);
     LTRESULT SetStairHeight(float fHeight);
 
+    LTRESULT SetSurfaceClipTo(HOBJECT hObj, uint32 nWord);
+    LTRESULT SetObjectClip(HOBJECT hObj, uint32 nWord);
+
 private:
     float m_fStairHeight;
 
@@ -45,6 +49,32 @@ CLTPhysicsServer::CLTPhysicsServer() {
     m_fStairHeight = -1.0f;
 }
 
+
+
+// Sends the group words to clients. An object not yet in the world sends them with its first update
+static void ClipWordsChanged(LTObject *pObj)
+{
+    if (g_bLT1_5ObjectGroups && (pObj->m_InternalFlags & IFLAG_INWORLD))
+        SetObjectChangeFlags(pObj, CF_CLIPFLAGS);
+}
+
+
+LTRESULT CLTPhysicsServer::SetSurfaceClipTo(HOBJECT hObj, uint32 nWord)
+{
+    const LTRESULT dResult = ILTPhysics::SetSurfaceClipTo(hObj, nWord);
+    if (dResult == LT_OK)
+        ClipWordsChanged(HandleToServerObj(hObj));
+    return dResult;
+}
+
+
+LTRESULT CLTPhysicsServer::SetObjectClip(HOBJECT hObj, uint32 nWord)
+{
+    const LTRESULT dResult = ILTPhysics::SetObjectClip(hObj, nWord);
+    if (dResult == LT_OK)
+        ClipWordsChanged(HandleToServerObj(hObj));
+    return dResult;
+}
 
 
 LTRESULT CLTPhysicsServer::SetVelocity(HOBJECT hObj, const LTVector *pVel)

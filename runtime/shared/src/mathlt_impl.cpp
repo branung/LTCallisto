@@ -2,6 +2,7 @@
 
 #include "iltmath.h"
 #include "geomroutines.h"
+#include "era_vars.h"
 
 
 class CLTMath : public ILTMath {
@@ -100,7 +101,10 @@ LTRESULT CLTMath::AlignRotation(LTRotation &rOutRot, LTVector &vVector, LTVector
     gr_BuildFrameOfReference(&vVector, &vUp, &ref[0], &ref[1], &ref[2]);
 
     theMat.SetBasisVectors(&ref[0], &ref[1], &ref[2]);
-    MatrixToRotation(&theMat, &rOutRot);
+    if (g_bLT1_5AxisRotation)
+        quat_ConvertFromMatrixLT1_5((float*)&rOutRot, theMat.m);
+    else
+        MatrixToRotation(&theMat, &rOutRot);
     return LT_OK;
 }
 
@@ -130,6 +134,12 @@ LTRESULT CLTMath::EulerRotateZ(LTRotation &rRot, float amount)
 
 LTRESULT CLTMath::RotateAroundAxis(LTRotation &rRot, LTVector &vAxis, float amount)
 {
+    if (g_bLT1Rotation)
+    {
+        gr_RotateAroundAxisLT1(&rRot, vAxis, amount);
+        return LT_OK;
+    }
+
     LTMatrix rotation, mat;
 
     // Get the quaternion.

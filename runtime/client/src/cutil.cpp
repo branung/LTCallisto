@@ -745,6 +745,16 @@ void CClientMgr::ScaleObject( LTObject *pObject, const LTVector *pNewScale )
 }
 
 
+void CClientMgr::SetNetDims( LTObject *pObject, const LTVector &vDims )
+{
+    MoveState moveState;
+    moveState.Setup(world_bsp_client->ClientTree(), m_MoveAbstract, pObject, pObject->m_BPriority);
+
+    LTVector vNew = vDims;
+    ChangeObjectDimensions(&moveState, vNew, LTFALSE);
+}
+
+
 // t.f move this to modelinstance.
 void CClientMgr::UpdateModelDims( ModelInstance *pInstance )
 {
@@ -752,6 +762,10 @@ void CClientMgr::UpdateModelDims( ModelInstance *pInstance )
     LTAnimTracker *pTracker;
     AnimInfo *pAnim;
     LTVector theDims;
+
+    // LT1_5NetDims: the server sends a networked model's box
+    if (g_bLT1_5NetDims && pInstance->m_ObjectID != OBJID_CLIENTCREATED)
+        return;
 
     // Don't do it if they don't want us to.
     if ((pInstance->cd.m_ClientFlags & CF_DONTSETDIMS) || (pInstance->m_Flags2 & FLAG2_SERVERDIMS))
@@ -771,7 +785,10 @@ void CClientMgr::UpdateModelDims( ModelInstance *pInstance )
         theDims.y *= pInstance->m_Scale.y;
         theDims.z *= pInstance->m_Scale.z;
 
+        // An animation's box isn't the game's, so it leaves LT1_5ClientUnitBox's mark
+        const uint32 nUnitBox = pInstance->m_InternalFlags & IFLAG_LT1UNITBOX;
         ChangeObjectDimensions(&moveState, theDims, LTFALSE);
+        pInstance->m_InternalFlags |= nUnitBox;
     }
 }
 
@@ -782,6 +799,22 @@ static void InvalidateCachedTransforms(LTObject *pObject)
 {
 	if (pObject && pObject->m_ObjectType == OT_MODEL)
 		pObject->ToModel()->ResetCachedTransformNodeStates();
+}
+
+// Files an object in the client's tree. LT1ClientRotate leaves a turned world model's box as it was, which no longer
+// covers it, so it's filed by the sphere around that box, which is the same for every turn
+static void InsertInClientTree(LTObject *pObject)
+{
+	if (!g_bLT1ClientRotate || !pObject->HasWorldModel())
+	{
+		world_bsp_client->ClientTree()->InsertObject(pObject);
+		return;
+	}
+
+	const float fRadius = pObject->GetDims().Mag();
+	pObject->UpdateBBox(pObject->GetPos(), LTVector(fRadius, fRadius, fRadius));
+	world_bsp_client->ClientTree()->InsertObject(pObject);
+	pObject->UpdateBBox(pObject->GetPos(), pObject->GetDims());
 }
 
 void CClientMgr::MoveObject(LTObject *pObject, const LTVector *pNewPos, bool bForce)
@@ -804,7 +837,7 @@ void CClientMgr::MoveObject(LTObject *pObject, const LTVector *pNewPos, bool bFo
         RetransformWorldModel(pObject->ToWorldModel());
     }
 
-    world_bsp_client->ClientTree()->InsertObject(pObject);
+    InsertInClientTree(pObject);
 }
 
 
@@ -826,6 +859,14 @@ void CClientMgr::RotateObject(LTObject *pObject, const LTRotation *pNewRot)
 	    WorldModelInstance *pInst = pObject->ToWorldModel();
 		MoveState theState;
 
+        // LT1ClientRotate
+        if (g_bLT1ClientRotate)
+        {
+            obj_SetupWorldModelTransform(pInst);
+            InsertInClientTree(pObject);
+            return;
+        }
+
         // Call RotateWorldModel to setup its dims and relocate it in the WorldTree
         // and stuff.
         theState.Setup(world_bsp_client->ClientTree(), m_MoveAbstract, pInst, pInst->m_BPriority);
@@ -834,7 +875,7 @@ void CClientMgr::RotateObject(LTObject *pObject, const LTRotation *pNewRot)
     }
 
 	//insert into BSP tree
-    world_bsp_client->ClientTree()->InsertObject(pObject);
+    InsertInClientTree(pObject);
 }
 
 
@@ -848,10 +889,13 @@ void CClientMgr::MoveAndRotateObject(LTObject *pObject, const LTVector *pNewPos,
     if (pObject->HasWorldModel())
 	{
         //obj_SetupWorldModelTransform(pObject->ToWorldModel());
-        RetransformWorldModel(pObject->ToWorldModel());
+        if (g_bLT1ClientRotate)
+            obj_SetupWorldModelTransform(pObject->ToWorldModel());
+        else
+            RetransformWorldModel(pObject->ToWorldModel());
     }
 
-    world_bsp_client->ClientTree()->InsertObject(pObject);
+    InsertInClientTree(pObject);
 }
 
 //EOF

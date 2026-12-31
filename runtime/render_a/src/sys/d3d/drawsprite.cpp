@@ -67,6 +67,19 @@ static inline float d3d_SpritePositionZBias()
 	return g_bLT2_5SpriteBiasNear ? -2.0f : SPRITE_POSITION_ZBIAS;
 }
 
+// LT1_5Sprites: a glow sprite's scale and alpha per unit of depth, and how far a turned one spins
+#define LT1_5_GLOWSCALE			0.0029296875f
+#define LT1_5_GLOWSCALE_SPUN	0.00390625f
+#define LT1_5_GLOWALPHA			0.0013020834f
+#define LT1_5_GLOWALPHAMAX		0.75f
+#define LT1_5_GLOWSPIN			0.0061359233f	// pi / 512
+
+// LT1.5 turns a sprite about the view direction when it has FLAG_SHADOW
+static inline bool d3d_LT1_5SpunSprite(const SpriteInstance *pInstance)
+{
+	return g_CV_LT1_5Sprites.m_Val && (pInstance->m_Flags & FLAG_SHADOW);
+}
+
 #define SPRITE_MINFACTORDIST	10.0f
 #define SPRITE_MAXFACTORDIST	500.0f
 #define SPRITE_MINFACTOR		0.1f
@@ -459,8 +472,17 @@ static void d3d_DrawSprite(const ViewParams& Params, SpriteInstance *pInstance, 
 	float fSizeX = fWidth * pInstance->m_Scale.x;
 	float fSizeY = fHeight * pInstance->m_Scale.y;
 
+	const bool bSpun = d3d_LT1_5SpunSprite(pInstance);
+	float fGlowAlpha = 1.0f;
 
-	if(pInstance->m_Flags & FLAG_GLOWSPRITE)
+	if((pInstance->m_Flags & FLAG_GLOWSPRITE) && g_CV_LT1_5Sprites.m_Val)
+	{
+		const float fFactor = fZ * (bSpun ? LT1_5_GLOWSCALE_SPUN : LT1_5_GLOWSCALE);
+		fSizeX *= fFactor;
+		fSizeY *= fFactor;
+		fGlowAlpha = LTCLAMP(fZ * LT1_5_GLOWALPHA, 0.0f, LT1_5_GLOWALPHAMAX);
+	}
+	else if(pInstance->m_Flags & FLAG_GLOWSPRITE)
 	{
 		//find the scale factor
 		float fFactor = (fZ - SPRITE_MINFACTORDIST) / (SPRITE_MAXFACTORDIST - SPRITE_MINFACTORDIST);
@@ -474,11 +496,49 @@ static void d3d_DrawSprite(const ViewParams& Params, SpriteInstance *pInstance, 
 	//find the color of this sprite
 	RGBColor Color;
 	d3d_GetSpriteColor(pInstance, &Color);
+	Color.rgb.a = (uint8)(Color.rgb.a * fGlowAlpha);
 	uint32 nColor = Color.color;
+
+	// LT1.5 divides camera space x and y by the tangents of the view's half angles, and sizes a sprite there
+	const LTVector vAxisRight = vBasisRight, vAxisUp = vBasisUp;
+	const float fViewX = 1.0f / Params.m_mProjection.m[0][0];
+	const float fViewY = 1.0f / Params.m_mProjection.m[1][1];
+
+	if(bSpun)
+	{
+		float fAngle;
+		if(pInstance->m_Flags & FLAG_GLOWSPRITE)
+		{
+			// LT1.5 takes the camera's world position from the sprite's camera space one. The angle only matches with that mix
+			const LTVector vRel = vPos - vBasisPos;
+			LTVector vDir(vRel.Dot(vBasisRight) / fViewX, vRel.Dot(vBasisUp) / fViewY, fZ);
+			vDir -= Params.m_Pos;
+			const float fMag = vDir.Mag();
+			fAngle = fZ * LT1_5_GLOWSPIN;
+			if(fMag > 0.0f)
+				fAngle += vDir.Dot(Params.m_Right) / fMag * 3.1415927f;
+		}
+		else
+		{
+			fAngle = 2.0f * (float)atan2(pInstance->m_Rotation.m_Quat[2], pInstance->m_Rotation.m_Quat[3]);
+		}
+
+		const float fSin = (float)sin(fAngle);
+		const float fCos = (float)cos(fAngle);
+		const LTVector vOldRight = vBasisRight, vOldUp = vBasisUp;
+		vBasisRight	= vOldRight * fCos + vOldUp * fSin;
+		vBasisUp	= vOldUp * fCos - vOldRight * fSin;
+	}
 	
 	//scale up to be the appropriate half height
 	LTVector vRight	= vBasisRight * fSizeX;
 	LTVector vUp	= vBasisUp * fSizeY;
+
+	if(g_CV_LT1_5Sprites.m_Val)
+	{
+		vRight	= vAxisRight * (vRight.Dot(vAxisRight) * fViewX) + vAxisUp * (vRight.Dot(vAxisUp) * fViewY);
+		vUp		= vAxisRight * (vUp.Dot(vAxisRight) * fViewX) + vAxisUp * (vUp.Dot(vAxisUp) * fViewY);
+	}
 
 	// Generate our vertices
 	CSpriteVertex SpriteVerts[4];
@@ -570,6 +630,9 @@ void d3d_DrawSprite(const ViewParams& Params, LTObject *pObj)
 	{
 		// Set the correct blend states.
 		d3d_GetBlendStates(pInstance, srcBlend, destBlend, dwFog, dwFogColor);
+		// LT1_5AdditiveAlpha: an additive sprite is scaled by its own alpha before it's added
+		if (g_CV_LT1_5AdditiveAlpha.m_Val && (pInstance->m_Flags2 & FLAG2_ADDITIVE))
+			srcBlend = D3DBLEND_SRCALPHA;
 		StateSet ssSrcBlend(D3DRS_SRCBLEND, srcBlend);
 		StateSet ssDestBlend(D3DRS_DESTBLEND, destBlend);
 		StateSet ssFog(D3DRS_FOGENABLE, dwFog);

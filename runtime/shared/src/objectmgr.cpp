@@ -195,6 +195,8 @@ void LTObject::Clear()
     m_MinBox.Init();
     m_MaxBox.Init();
     m_ForceIgnoreLimitSqr = 1000.0f * 1000.0f; // ie: don't tell them unless they change this!
+    m_nSurfaceClipTo = 0;
+    m_nObjectClip = 0;
     dl_TieOff(&m_ObjectsStandingOn);
     m_StandingOnLink.m_pData = this;
     sd = LTNULL;
@@ -582,10 +584,68 @@ void ModelInstance::ServerUpdate( uint32 msFrameTime )
 
 
 
+// LT1_5NodeEval: a node's transform as KISS works it out, for a model with one animation tracker. The nodes from this one up
+// to the root are multiplied together first and the object's matrix last, where Jupiter starts from the object, so the two
+// differ in the last bits. False when KISS wouldn't take this path
+static bool GetNodeTransformLT1_5(ModelInstance *pInst, uint32 iNode, LTransform &tf)
+{
+	Model *pModel = pInst->GetModelDB();
+	LTAnimTracker *pTracker = pInst->m_AnimTrackers;
+	if (!pTracker || pTracker->m_Link.m_pNext || iNode >= pModel->NumNodes() || !pTracker->m_TimeRef.IsValid())
+		return false;
+
+	const AnimTimeRef &ref = pTracker->m_TimeRef;
+	const float t = ref.m_Percent;
+	ModelAnim *pPrev = pModel->GetAnim(ref.m_Prev.m_iAnim), *pCur = pModel->GetAnim(ref.m_Cur.m_iAnim);
+	LTMatrix mAll, mNode, mOut;
+	mAll.Identity();
+	for (uint32 i = iNode; i != NODEPARENT_NONE; i = pModel->GetNode(i)->GetParentNodeIndex())
+	{
+		if (pInst->HasNodeControlFn(i) || (pModel->GetNode(i)->m_Flags & MNODE_ROTATIONONLY))
+			return false;
+		LTVector p1, p2;
+		LTRotation q1, q2, q;
+		pPrev->GetAnimNode(i)->GetData(ref.m_Prev.m_iFrame, p1, q1);
+		pCur->GetAnimNode(i)->GetData(ref.m_Cur.m_iFrame, p2, q2);
+		quat_SlerpLT1_5(q.m_Quat, q1.m_Quat, q2.m_Quat, t);
+		quat_ConvertToMatrixLT1_5(q.m_Quat, mNode.m);
+		mNode.m[0][3] = (p2.x - p1.x) * t + p1.x;
+		mNode.m[1][3] = (p2.y - p1.y) * t + p1.y;
+		mNode.m[2][3] = (p2.z - p1.z) * t + p1.z;
+		MatMulLT2_5(&mOut, &mNode, &mAll);
+		mAll = mOut;
+	}
+	pInst->SetupTransform(mNode);
+	MatMulLT2_5(&mOut, &mNode, &mAll);
+
+	float (*m)[4] = mOut.m;
+	tf.m_Pos.Init(m[0][3], m[1][3], m[2][3]);
+	const LTVector &s = pInst->m_Scale;
+	if (s.x != 1.0f || s.y != 1.0f || s.z != 1.0f)
+	{
+		const float r = sqrtf((m[2][0] * m[2][0] + m[1][0] * m[1][0]) + m[0][0] * m[0][0]);
+		const float u = sqrtf((m[2][1] * m[2][1] + m[1][1] * m[1][1]) + m[0][1] * m[0][1]);
+		for (int i = 0; i < 3; i++)
+		{
+			m[i][0] /= r;
+			m[i][1] /= u;
+		}
+		m[0][2] = m[2][1] * m[1][0] - m[1][1] * m[2][0];
+		m[1][2] = m[0][1] * m[2][0] - m[2][1] * m[0][0];
+		m[2][2] = m[1][1] * m[0][0] - m[0][1] * m[1][0];
+	}
+	quat_ConvertFromMatrixLT1_5(tf.m_Rot.m_Quat, m);
+	tf.m_Scale.Init(1.0f, 1.0f, 1.0f);
+	return true;
+}
+
 bool ModelInstance::GetNodeTransform( uint32 iNode, LTransform &transform, bool bInWorldSpace )
 {
 	if( iNode > GetModelDB()->NumNodes() )
 		return false ;
+
+	if (g_bLT1_5NodeEval && bInWorldSpace && GetNodeTransformLT1_5(this, iNode, transform))
+		return true;
 
 	LTMatrix res ;
 
@@ -612,7 +672,10 @@ bool ModelInstance::GetNodeTransform( uint32 iNode, LTransform &transform, bool 
 	
 	// convert to an "ltransform"
 	Mat_GetTranslation(res, transform.m_Pos);
-    quat_ConvertFromMatrix((float*)&transform.m_Rot.m_Quat, res.m);
+	if (g_bLT1Rotation)
+		MatrixToRotation(&res, &transform.m_Rot);
+	else
+		quat_ConvertFromMatrix((float*)&transform.m_Rot.m_Quat, res.m);
 	transform.m_Scale.Init(1.0f,1.0f,1.0f);
 
 	return true; 

@@ -230,6 +230,20 @@ void CalcMotion
 					objectNormal = -pInfo->m_UnitForce;
 				}
 
+				// LT1StandClip: LT1 takes the velocity into the plane beyond 10 out of a standing object each frame,
+				// which turns a walk up a ramp along the slope
+				if (g_bLT1StandClip)
+				{
+					const float d = v.Dot(*n);
+					if (d <= -10.0f)
+					{
+						const LTVector vClip = *n * (d + 10.0f);
+						v -= vClip;
+						if (&v != &pObj->m_Velocity)
+							pObj->m_Velocity -= vClip;
+					}
+				}
+
 				// Calculate the acceleration including the force
 				LTVector vAccelWithForce = a + vForce;
 

@@ -52,6 +52,7 @@ add_library(${PROJECT_NAME} STATIC
 	drawlinesystem.cpp
 	drawmodel.cpp
 	#drawmodelshadows.cpp
+	drawmirrors.cpp
 	drawobjects.cpp
 	drawparticles.cpp
 	drawparticles_A.cpp

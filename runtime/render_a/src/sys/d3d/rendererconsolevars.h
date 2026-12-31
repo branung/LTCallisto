@@ -151,6 +151,10 @@ RCONVAR(g_CV_Optimized2DFullViewport, "Optimized2DFullViewport", int, 0); // Opt
 RCONVAR(g_CV_OptimizeSurfaces, "OptimizeSurfaces", int, 0);
 RCONVAR(g_CV_CullWorldTree, "CullWorldTree", int, 0);
 RCONVAR(g_CV_LT1ColorKey565, "LT1ColorKey565", int, 0); // LT1 packs a 2D color key and every pixel to 16 bit 5:6:5 before comparing them, so near magentas such as 253,0,253 are transparent too
+RCONVAR(g_CV_LT1_5Saturate, "LT1_5Saturate", int, 0); // KISS's Saturate, which doubles lightmapped world polygons and nothing else
+RCONVAR(g_CV_LT1_5AdditiveAlpha, "LT1_5AdditiveAlpha", int, 0); // An additive sprite's alpha scales what it adds
+RCONVAR(g_CV_LT1_5Sprites, "LT1_5Sprites", int, 0); // Glow sprites grow with distance as KISS's do, and a FLAG_SHADOW sprite turns by its own angle
+RCONVAR(g_CV_LT1_5Mirrors, "LT1_5Mirrors", int, 0); // A world surface marked as a mirror shows the scene reflected in it (drawmirrors.cpp)
 RCONVAR(g_CV_FarZ, "FarZ", float, 10000.0f);
 RCONVAR(g_CV_PreventFrameBuffering, "PreventFrameBuffering", int, 1);
 RCONVAR(g_CV_ShowFrameBufferingInfo, "ShowFrameBufferingInfo", int, 0);

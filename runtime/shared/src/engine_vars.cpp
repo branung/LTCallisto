@@ -193,6 +193,41 @@ int32	g_bLT1MotionStep = 0; // Under EngineEra 1, LT1's whole physics step in pl
 int32	g_bLT1WorldModelLast = 0; // A world model object binds to the LAST model of its name, compared with case, as LT1's list and strcmp do. Read at world load. Both sides
 int32	g_bLT1ObjectPass = 0; // Under EngineEra 1, 25.1's MoveObject, resize and rotation in place of Jupiter's. Both sides
 int32	g_bLT1ZeroMoveSkip = 0; // A world walk for a move under 0.0001 on every axis does nothing, as LT1's does. Both sides
+int32	g_bLT1StandClip = 0; // A standing object's velocity into the plane it stands on is held to 10, which turns a walk up a ramp along the slope. Set on both client and server
+int32	g_bLT1FilePlanes = 0; // A converted v56 or v127 world's polygon planes are the file's own, not ones made from the vertices. Read at world load. Set on both client and server
+int32	g_bLT1WorldTouchAny = 0; // A mover that hits a world or world model is told when the force reaches its ignore limit, whatever its FLAG_TOUCH_NOTIFY says, and what it hit isn't told. Set on both client and server
+int32	g_bLT1NonPhysicalWorldOnly = 0; // A mover that starts with neither FLAG_SOLID nor FLAG_TOUCH_NOTIFY meets the main world and no object. Server only
+int32	g_bLT1SphereNoWorld = 0; // FindObjectsTouchingSphere leaves out the main world, whose object has no size in LT1. Server only
+int32	g_bLT1ContainerQuery = 0; // An OT_CONTAINER with no flags is still found by container queries and by the objects that move into it. Server only
+int32	g_bLT1ClientRotate = 0; // A rotated world model only has its transform set, and its box and planes wait for its next move. Client only
+int32	g_bLT1ModelRamp = 0; // LT1ModelShading's ramp in full: the side facing away is almost unlit, and a FLAG_NOLIGHT model takes it too. Client only
+int32	g_bLT1DynamicLightMainWorld = 0; // A dynamic light lights the main world and no world model. Client only
+int32	g_bLT1FullbriteNoFog = 0; // The fullbright pass of a world surface or model is drawn without fog. Client only
+// LT1Rotation is defined in geomroutines.cpp
+
+// LithTech 1.5, KISS's engine
+int32	g_bLT1_5CollideWithWorld = 0; // Under EngineEra 2, KISS's world walk in place of Jupiter's and the walk vars in it, for a box that isn't FLAG2_PLAYERCOLLIDE. Set on both client and server
+int32	g_bLT1_5StairBand = 0; // A box too short for its stair band takes no stair pass. Set on both client and server
+int32	g_bLT1_5SurfaceGroups = 0; // A v127 surface whose group word shares no bit with the mover's clip to word doesn't stop it. Set on both client and server
+int32	g_bLT1_5ObjectGroups = 0; // An object whose clip word shares no bit with the mover's clip to word doesn't meet it, and both words are sent to clients. Set on both client and server
+int32	g_bLT1_5CarryWorldModelsOnly = 0; // Only a world model carries what stands on it, and any other mover leaves it behind. Set on both client and server
+int32	g_bLT1_5MoveOrder = 0; // A move meets the objects in its way in KISS's order, last found first. Set on both client and server
+int32	g_bLT1_5AttachMove = 0; // An attached object goes to its parent's position plus the offset as written, and keeps its own rotation. Server only
+int32	g_bLT1_5SphereOrder = 0; // The objects in a sphere come in KISS's order, which decides who a blast hurts first. Server only
+int32	g_bLT1_5IntersectInside = 0; // A ray that asks for objects it starts inside only hits one it starts 1/32 or more inside, with the ray's direction as the normal. Set on both client and server
+int32	g_bLT1_5RayCandidates = 0; // A ray takes FLAG_SOLID objects that share a group with it, and its filter isn't asked about the main world. Set on both client and server
+int32	g_bLT1_5RayVisit = 0; // A ray only meets the objects filed at the BSP nodes it touched before it met a polygon. Set on both client and server
+int32	g_bLT1_5ClientUnitBox = 0; // Rays and moves take a model the client made as one unit each way until the game sets its box. Client only
+int32	g_bLT1_5NodeEval = 0; // A model node's position and rotation are worked out in KISS's order of arithmetic. Set on both client and server
+int32	g_bLT1_5AxisRotation = 0; // SetupEuler, AlignRotation and RotateAroundAxis round as KISS's do. Set on both client and server
+int32	g_bLT1_5AnimBindByPosition = 0; // Two of a model's animations with one name each keep their own dims and translation. Set on both client and server
+int32	g_bLT1_5NetDims = 0; // A model or plain object's box is sent to clients in six bytes, and a client's networked model takes no box from its animation. Set on both client and server
+int32	g_bLT1_5ModelGouraud = 0; // A model with bit 3 of its flags is lit by up to four lights, without LT1's ramp or its object color. Client only
+int32	g_bLT1_5FogLast = 0; // A lightmapped surface is fogged by one pass after its texture and lightmap. Client only
+int32	g_bLT1_5InputOffAxes = 0; // Turning the client's input off leaves the axis offsets as they were. Client only
+int32	g_bLT1_5DemoFirstAnim = 0; // A demo's first frame animates by its own length. Client only
+// The model key "animdone" is sent once when an animation that doesn't loop ends. Set on both client and server
+int32	g_bThirdLawAnimDone = 0;
 
 // LT 2.5's object light rules for a converted v66 world: a light's BrightScale multiplies its color, and a light a LightGroup names lights no object.
 // Read when the world is converted so it is set before the world loads. Both sides.
@@ -370,6 +405,9 @@ int32	g_bLT2SurfaceSprite = 0;
 // < radius, blends a cone from inner to outer color, and adds color * (1 - d^2/r^2) * (L.N) with L fixed per model.
 // Drawn exactly by a vertex shader where the mesh allows, otherwise as one directional light per light. Client side.
 int32	g_bLT2ModelLights = 0;
+
+// An object moves in a frame only when the step's squared length is over 0.001, not 0.0001. Server only
+int32	g_bLT2FrameMoveMin = 0;
 
 // LT2's resize: LT1GrowDim's probes and axis order, and a partial resize is kept. The embed checks stay LT1ObjectDims's
 int32	g_bLT2ObjectDims = 0;
@@ -803,6 +841,38 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT1WorldModelLast", &g_bLT1WorldModelLast),
 	EV_LONG("LT1ObjectPass", &g_bLT1ObjectPass),
 	EV_LONG("LT1ZeroMoveSkip", &g_bLT1ZeroMoveSkip),
+	EV_LONG("LT1StandClip", &g_bLT1StandClip),
+	EV_LONG("LT1FilePlanes", &g_bLT1FilePlanes),
+	EV_LONG("LT1WorldTouchAny", &g_bLT1WorldTouchAny),
+	EV_LONG("LT1NonPhysicalWorldOnly", &g_bLT1NonPhysicalWorldOnly),
+	EV_LONG("LT1SphereNoWorld", &g_bLT1SphereNoWorld),
+	EV_LONG("LT1ContainerQuery", &g_bLT1ContainerQuery),
+	EV_LONG("LT1ClientRotate", &g_bLT1ClientRotate),
+	EV_LONG("LT1Rotation", &g_bLT1Rotation),
+	EV_LONG("LT1ModelRamp", &g_bLT1ModelRamp),
+	EV_LONG("LT1DynamicLightMainWorld", &g_bLT1DynamicLightMainWorld),
+	EV_LONG("LT1FullbriteNoFog", &g_bLT1FullbriteNoFog),
+	EV_LONG("LT1_5CollideWithWorld", &g_bLT1_5CollideWithWorld),
+	EV_LONG("LT1_5StairBand", &g_bLT1_5StairBand),
+	EV_LONG("LT1_5SurfaceGroups", &g_bLT1_5SurfaceGroups),
+	EV_LONG("LT1_5ObjectGroups", &g_bLT1_5ObjectGroups),
+	EV_LONG("LT1_5CarryWorldModelsOnly", &g_bLT1_5CarryWorldModelsOnly),
+	EV_LONG("LT1_5MoveOrder", &g_bLT1_5MoveOrder),
+	EV_LONG("LT1_5AttachMove", &g_bLT1_5AttachMove),
+	EV_LONG("LT1_5SphereOrder", &g_bLT1_5SphereOrder),
+	EV_LONG("LT1_5IntersectInside", &g_bLT1_5IntersectInside),
+	EV_LONG("LT1_5RayCandidates", &g_bLT1_5RayCandidates),
+	EV_LONG("LT1_5RayVisit", &g_bLT1_5RayVisit),
+	EV_LONG("LT1_5ClientUnitBox", &g_bLT1_5ClientUnitBox),
+	EV_LONG("LT1_5NodeEval", &g_bLT1_5NodeEval),
+	EV_LONG("LT1_5AxisRotation", &g_bLT1_5AxisRotation),
+	EV_LONG("LT1_5AnimBindByPosition", &g_bLT1_5AnimBindByPosition),
+	EV_LONG("LT1_5NetDims", &g_bLT1_5NetDims),
+	EV_LONG("LT1_5ModelGouraud", &g_bLT1_5ModelGouraud),
+	EV_LONG("LT1_5FogLast", &g_bLT1_5FogLast),
+	EV_LONG("LT1_5InputOffAxes", &g_bLT1_5InputOffAxes),
+	EV_LONG("LT1_5DemoFirstAnim", &g_bLT1_5DemoFirstAnim),
+	EV_LONG("ThirdLawAnimDone", &g_bThirdLawAnimDone),
 	EV_LONG("LT2_5ObjectLights", &g_bLT2_5ObjectLights),
 	EV_LONG("LT2_5NoLightGrid", &g_bLT2_5NoLightGrid),
 	EV_LONG("LT2_5ModelPieces", &g_bLT2_5ModelPieces),
@@ -862,6 +932,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2ModelEnvMap", &g_bLT2ModelEnvMap),
 	EV_LONG("LT2ModelLights", &g_bLT2ModelLights),
 	EV_LONG("LT2ObjectDims", &g_bLT2ObjectDims),
+	EV_LONG("LT2FrameMoveMin", &g_bLT2FrameMoveMin),
 	EV_LONG("LT2StairImpulse", &g_bLT2StairImpulse),
 	EV_LONG("LT2CylinderSide2", &g_bLT2CylinderSide2),
 	EV_FLOAT("LT2StairGap", &g_fLT2StairGap),

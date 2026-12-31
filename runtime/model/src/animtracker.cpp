@@ -11,6 +11,22 @@ extern int32 g_CV_ModelTransitionMS;
 
 void trk_ScanToKeyFrame(LTAnimTracker *pTracker, uint32 msDelta, bool bProcessKeys);
 
+// ThirdLawAnimDone: sends the "animdone" key once for each time a playing tracker is set or reset
+static void trk_SendAnimDone(LTAnimTracker *pTracker, uint32 nTime)
+{
+	if((pTracker->m_Flags & AT_ANIMDONESENT) || !(pTracker->m_Flags & AT_PLAYING) ||
+		pTracker->m_StringKeyCallback == NULL)
+		return;
+
+	// Marked first, because the callback can set a new animation
+	pTracker->m_Flags |= AT_ANIMDONESENT;
+
+	AnimKeyFrame done;
+	done.m_Time = nTime;
+	done.m_pString = "animdone";
+	pTracker->m_StringKeyCallback(pTracker, &done);
+}
+
 
 //  ----------------------------------------------------------------
 //  Initialize the tracker with animation from model
@@ -127,6 +143,7 @@ bool trk_SetCurAnim(LTAnimTracker *pTracker, uint32 iAnim, bool bTransition)
 	}
 
 	pTracker->m_TimeRef.m_Prev = pTracker->m_TimeRef.m_Cur;
+	pTracker->m_Flags &= ~AT_ANIMDONESENT;
 
 	pTracker->m_TimeRef.m_Percent = 0.0f;
 	pTracker->m_TimeRef.m_Cur.m_iAnim = (uint16)iAnim;
@@ -168,6 +185,7 @@ void trk_Reset(LTAnimTracker *pTracker)
 
 	pTracker->m_TimeRef.m_Percent = 0.0f;
 	pTracker->m_CurKey = 0;
+	pTracker->m_Flags &= ~AT_ANIMDONESENT;
 }
 
 
@@ -419,6 +437,8 @@ void trk_ScanToKeyFrame(LTAnimTracker *pTracker, uint32 msDelta, bool bProcessKe
 		pTracker->m_CurKey = 0;
 		pTracker->m_TimeRef.m_Percent = 0.0f;
 		pTracker->m_TimeRef.m_Cur.m_Time = 0;
+		if(g_bThirdLawAnimDone)
+			trk_SendAnimDone(pTracker, 0);
 		return;
 	}
 
@@ -471,6 +491,9 @@ void trk_ScanToKeyFrame(LTAnimTracker *pTracker, uint32 msDelta, bool bProcessKe
 
 	
 	// Make sure their m_pFrames are updated if we didn't process keys.
+	if(g_bThirdLawAnimDone && !(pTracker->m_Flags & AT_LOOPING) && pTracker->m_CurKey >= (iEndKey+1))
+		trk_SendAnimDone(pTracker, endTime);
+
 	if(!bProcessKeys)
 	{
 		// Get our current frame.

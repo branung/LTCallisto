@@ -24,6 +24,7 @@ extern int32 g_bLT1Fullbrite;
 extern int32 g_nLT1FullbriteIndex;
 extern int32 g_bLT1PaletteAlpha;
 extern int32 g_bLT1WorldModelLast;
+extern int32 g_bLT1FilePlanes;
 
 // Objects, dims and animation
 extern int32 g_bLT1CreateInPlace;
@@ -50,6 +51,7 @@ extern int32 g_bLT1StandGravity;
 extern int32 g_bLT1StairStep;
 extern int32 g_bLT1StairSwept;
 extern int32 g_bLT1StairDamp;
+extern int32 g_bLT1StandClip;
 
 // Collision
 extern int32 g_bLT1WorldOnce;
@@ -76,12 +78,18 @@ extern int32 g_bLT1PointBoxTouch;
 extern int32 g_bLT1ContainerBSP;
 extern int32 g_bLT1BoxBSPProbes;
 extern int32 g_bLT1BoxSlide;
+extern int32 g_bLT1WorldTouchAny;
+extern int32 g_bLT1NonPhysicalWorldOnly;
+extern int32 g_bLT1ContainerQuery;
 
 // Rays
 extern int32 g_bLT1IntersectLeaf;
 extern int32 g_bLT1IntersectPoly;
 extern int32 g_bLT1BoxHitNormal;
 extern int32 g_bLT1RaySolidOnly;
+
+// Arithmetic
+extern int32 g_bLT1Rotation;               // geomroutines.cpp
 
 // Sound
 extern int32 g_bLT1Reverb;
@@ -93,6 +101,7 @@ extern int32 g_bLT1AutoDeactivate;
 extern int32 g_bLT1ServerCommands;
 extern int32 g_bLT1ClientPVS;
 extern int32 g_bLT1FileOrder;
+extern int32 g_bLT1SphereNoWorld;
 extern int32 g_bLT1EngineRand;
 
 // Network
@@ -103,6 +112,7 @@ extern int32 g_bLT1SpriteFlags;
 
 // Client
 extern int32 g_bLT1ClientMoveMin;
+extern int32 g_bLT1ClientRotate;
 extern int32 g_bLT1VirtualKeys;
 
 // Rendering
@@ -110,6 +120,9 @@ extern int32 g_bLT1ObjectColor;
 extern int32 g_bLT1ModelShading;
 extern int32 g_bLT1ModelFullbrite;
 extern int32 g_bLT1ModelDynLight;
+extern int32 g_bLT1ModelRamp;
+extern int32 g_bLT1DynamicLightMainWorld;
+extern int32 g_bLT1FullbriteNoFog;
 extern int32 g_bLT1SkyObjectTransform;
 extern int32 g_bLT1LightTableY;
 extern int32 g_bLT1FullbriteAdd;
@@ -121,6 +134,47 @@ extern int32 g_bLT1PolyGridAlpha;
 
 // Diagnostics
 extern int32 g_LT1DeactivateTrace;
+
+// --------------------------------------------------------------------------
+// LithTech 1.5 (KISS: Psycho Circus)
+// --------------------------------------------------------------------------
+
+// Movement and collision
+extern int32 g_bLT1_5CollideWithWorld;
+extern int32 g_bLT1_5StairBand;
+extern int32 g_bLT1_5SurfaceGroups;
+extern int32 g_bLT1_5ObjectGroups;
+extern int32 g_bLT1_5CarryWorldModelsOnly;
+extern int32 g_bLT1_5MoveOrder;
+extern int32 g_bLT1_5ClientUnitBox;
+
+// Rays
+extern int32 g_bLT1_5IntersectInside;
+extern int32 g_bLT1_5RayCandidates;
+extern int32 g_bLT1_5RayVisit;
+
+// Arithmetic
+extern int32 g_bLT1_5AxisRotation;
+extern int32 g_bLT1_5NodeEval;
+
+// Models and animation
+extern int32 g_bLT1_5AnimBindByPosition;
+extern int32 g_bThirdLawAnimDone;
+
+// Server
+extern int32 g_bLT1_5AttachMove;
+extern int32 g_bLT1_5SphereOrder;
+
+// Network
+extern int32 g_bLT1_5NetDims;
+
+// Client
+extern int32 g_bLT1_5InputOffAxes;
+extern int32 g_bLT1_5DemoFirstAnim;
+
+// Rendering
+extern int32 g_bLT1_5ModelGouraud;
+extern int32 g_bLT1_5FogLast;
 
 // --------------------------------------------------------------------------
 // LithTech 2.x (NOLF, AVP2)
@@ -143,6 +197,7 @@ extern int32 g_bLT2FilePlanes;
 extern int32 g_bLT2CylinderSide2;
 extern int32 g_bLT2MoveInPlace;
 extern int32 g_bLT2ObjectDims;
+extern int32 g_bLT2FrameMoveMin;
 extern int32 g_bLT2StairImpulse;
 extern float g_fLT2StairGap;
 

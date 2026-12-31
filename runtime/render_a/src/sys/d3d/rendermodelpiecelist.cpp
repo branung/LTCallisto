@@ -479,7 +479,10 @@ static void LT1RenderModelFullbrite(CDIModelDrawable* pRPiece, ModelInstance* pI
 	PD3DDEVICE->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
 	PD3DDEVICE->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
 
-	RenderModelPiece(pRPiece, pInstance, pTransforms, pRenderStyle, nCurrPass);
+	{
+		LT1FullbriteFogOff fogOff;
+		RenderModelPiece(pRPiece, pInstance, pTransforms, pRenderStyle, nCurrPass);
+	}
 
 	for (uint32 i = 0; i < sizeof(aRS) / sizeof(aRS[0]); ++i)
 		PD3DDEVICE->SetRenderState(aRS[i], aRSSave[i]);

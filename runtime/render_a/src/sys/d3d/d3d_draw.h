@@ -178,6 +178,28 @@ inline D3DBLEND d3d_FullbriteDestBlend()
 	return g_bLT1FullbriteAdd ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA;
 }
 
+// LT1FullbriteNoFog: fog is off for the life of one of these
+class LT1FullbriteFogOff
+{
+public:
+	LT1FullbriteFogOff() : m_Old(0), m_bOn(g_bLT1FullbriteNoFog != 0)
+	{
+		if (m_bOn)
+		{
+			PD3DDEVICE->GetRenderState(D3DRS_FOGENABLE, &m_Old);
+			PD3DDEVICE->SetRenderState(D3DRS_FOGENABLE, FALSE);
+		}
+	}
+	~LT1FullbriteFogOff()
+	{
+		if (m_bOn)
+			PD3DDEVICE->SetRenderState(D3DRS_FOGENABLE, m_Old);
+	}
+private:
+	DWORD	m_Old;
+	bool	m_bOn;
+};
+
 // LT 2.2's chroma-key WorldModel pass (LT2WorldModelChromaKey 2) draws the texels it keeps opaque, where LT 2.5's blends them
 inline bool d3d_ChromaKeyOpaque()
 {

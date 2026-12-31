@@ -49,6 +49,7 @@ public:
 		m_pAbstract = LTNULL;
 		m_pObj = LTNULL;
 		m_nRestart = 0;
+		m_bStoodAtEntry = false;
 	}
 
 		
@@ -102,6 +103,9 @@ public:
 	LTVector	m_vMoveMax;
 	LTMatrix	*m_pWMObjectTransform;
 	int			m_nRestart;
+
+	// Was the object standing on the world when the move began?
+	bool			m_bStoodAtEntry;
 };
 
 

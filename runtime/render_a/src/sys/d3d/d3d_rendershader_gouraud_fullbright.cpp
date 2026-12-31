@@ -137,6 +137,7 @@ void CRenderShader_Gouraud_Texture_Fullbright::DrawNormal(const DrawState &cStat
 				// Draw the fullbright
 				PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
 				PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_FullbriteDestBlend());
+				LT1FullbriteFogOff fogOff;
 
 				PD3DDEVICE->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 
 					0, cSection.m_nStartVertex, cSection.m_nVertexCount,
@@ -389,6 +390,7 @@ void CRenderShader_Gouraud_Detail_Fullbright::DrawNormal(const DrawState &cState
 				{
 					PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
 					PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_FullbriteDestBlend());
+					LT1FullbriteFogOff fogOff;
 
 					// Draw it
 					PD3DDEVICE->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 
@@ -676,6 +678,7 @@ void CRenderShader_Gouraud_EnvMap_Fullbright::DrawNormal(const DrawState &cState
 				{
 					PD3DDEVICE->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
 					PD3DDEVICE->SetRenderState(D3DRS_DESTBLEND, d3d_FullbriteDestBlend());
+					LT1FullbriteFogOff fogOff;
 
 					// Draw it
 					PD3DDEVICE->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 

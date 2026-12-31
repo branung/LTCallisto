@@ -52,6 +52,14 @@ public:
 	// Returns NULL if no world model of that name is found
 	CD3D_RenderWorld *FindWorldModel(const char *pName);
 
+	// The world's render blocks, for a caller that draws part of one itself
+	uint32 GetNumRenderBlocks() const { return m_nRenderBlockCount; }
+	const CD3D_RenderBlock *GetRenderBlock(uint32 nIndex) const;
+
+	// Whether this is a world model's render world rather than the main world's
+	bool IsWorldModel() const { return m_bWorldModel; }
+	void SetIsWorldModel(bool bIsWorldModel) { m_bWorldModel = bIsWorldModel; }
+
 	// Support for aggregate shaders. This allows for the passing in of view parameters and
 	// then specifying a shader that should be used for rendering all render blocks that
 	// intersect the frustum. 
@@ -130,6 +138,8 @@ private:
 	WorldV66LeafPolies *m_pLeafPolies;
 	std::vector<uint8> m_aPolyBits;
 	uint32 m_nVisibleLeaf;
+
+	bool m_bWorldModel;
 
 	// Our list of shaders (Plus extra space for the invalid ID/ number constant)
 	CRenderShader *m_aShaders[k_eShader_Num + 2];

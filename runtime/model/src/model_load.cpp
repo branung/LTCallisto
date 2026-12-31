@@ -654,7 +654,19 @@ bool Model::LoadAnimBindings(ModelLoadRequest *pRequest, ILTStream &file, bool b
 			{
 				// check for duped animation names. 
 				if( pAnimInfo ) dsi_ConsolePrint("Error: animation name duped in model db %s ", animName);
-				ASSERT(pInfo->m_pModel != this);
+
+				// LT1_5AnimBindByPosition: a model's own animations come in order, so one that shares its name
+				// with an earlier one is found by its place
+				const uint32 nOwnIndex = pInfo->m_AnimOffset + j;
+				if( g_bLT1_5AnimBindByPosition && pAnimInfo && pInfo->m_pModel == this && nOwnIndex < m_Anims.GetSize() &&
+					stricmp(GetAnimInfo(nOwnIndex)->m_pAnim->GetName(), animName) == 0 )
+				{
+					pAnimInfo = GetAnimInfo(nOwnIndex);
+				}
+				else
+				{
+					ASSERT(pInfo->m_pModel != this);
+				}
 			}
 
 			if(!pAnimInfo)

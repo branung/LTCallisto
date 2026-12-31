@@ -299,7 +299,7 @@ int main(int argc, char **argv)
 
 	// --lt25-lights anywhere: LT2_5ObjectLights, LT 2.5's BrightScale and LightGroup rules for a v66 world's light grid
 	// --lt25-vis anywhere: LT2AutoDeactivate, the VisBSP keeps its PVS under LT2's vis tree
-	// --file-planes anywhere: LT2FilePlanes, a v66 world's polygon planes are the file's own
+	// --file-planes anywhere: LT1FilePlanes and LT2FilePlanes, polygon planes are the file's own
 	bool bLT25Lights = false;
 	bool bLT25Vis = false;
 	bool bFilePlanes = false;
@@ -381,7 +381,7 @@ int main(int argc, char **argv)
 	uint8 *pImage = NULL;
 	uint32 nImageSize = 0;
 	LTRESULT nResult = bV56
-		? world_v56_BuildV85Image(pSrc, (uint32)nLen, &pImage, &nImageSize, g_TexDims.empty() ? NULL : TexDims, NULL, Warn, NULL, nMaxBlockVerts)
+		? world_v56_BuildV85Image(pSrc, (uint32)nLen, &pImage, &nImageSize, g_TexDims.empty() ? NULL : TexDims, NULL, Warn, NULL, nMaxBlockVerts, bFilePlanes)
 		: world_v66_BuildV85Image(pSrc, (uint32)nLen, &pImage, &nImageSize, g_TexDims.empty() ? NULL : TexDims, NULL, Warn, NULL, nMaxBlockVerts, bLT25Lights, bLT25Vis, false, bFilePlanes);
 	delete[] pSrc;
 

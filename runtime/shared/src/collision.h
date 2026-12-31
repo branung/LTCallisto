@@ -94,7 +94,7 @@ struct LT1AccumPlane
 struct CollideRequest
 {
 	// Constructor
-	CollideRequest() : m_pWalkRoot(0), m_nRestart(0), m_pAccumPlanes(0), m_pnAccumPlanes(0) {};
+	CollideRequest() : m_pWalkRoot(0), m_nRestart(0), m_pAccumPlanes(0), m_pnAccumPlanes(0), m_nSurfaceGroup(-1), m_bStairArmed(false) {};
 
 	// Abstraction layer.
 	MoveAbstract	*m_pAbstract;
@@ -129,6 +129,12 @@ struct CollideRequest
 	LT1AccumPlane	*m_pAccumPlanes;
 	uint32			*m_pnAccumPlanes;
 	LTVector		m_vAccumOffset;
+
+	// LT1_5SurfaceGroups: the surface groups the mover meets, or -1 for every surface
+	int32			m_nSurfaceGroup;
+
+	// Was the mover standing on something when the move began? KISS's walk only steps up then
+	bool			m_bStairArmed;
 };
 
 struct CollideInfo
@@ -149,6 +155,9 @@ struct CollideInfo
 	// This is the velocity offset.  You should apply this after calling CollideWithWorld.
 	// This is here so you can do a touch notify on the object before changing the velocity.
 	LTVector	m_VelOffset;
+
+	// KISS's walk stepped the object up more than 6 units
+	bool		m_bSteppedUp;
 };
 
 struct PhysicsSphere

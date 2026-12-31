@@ -52,6 +52,14 @@ inline LTBOOL InsideConvex(WorldPoly *pPoly, LTVector *pPt)
 	return LTTRUE;
 }
 
+// Does a query with a KISS group word and INTERSECT_HPOLY meet this polygon's surface group?
+static inline bool QueryGroupMeets(const IntersectQuery *pQuery, const WorldPoly *pPoly)
+{
+	return !pQuery || !(pQuery->m_Flags & INTERSECT_HPOLY) || !pQuery->m_nSurfaceGroup ||
+	       (pPoly->GetSurface()->m_nGroup & pQuery->m_nSurfaceGroup & 0x7fff) != 0;
+}
+
+
 LTBOOL InternalIntersectLineNode(
 	const Node *pRoot,
 	IntersectRequest *pRequest,
@@ -116,7 +124,8 @@ LTBOOL InternalIntersectLineNode(
 			{
 				// LT1 only lets solid polys stop a ray, as its levels put invisible nonsolid hullmaker polys across doorways.
 				// Checked here specifically so a skipped poly still clips the ray and continues instead of ending the ray early.
-				if (!g_bLT1RaySolidOnly || (pRoot->m_pPoly->GetSurface()->m_Flags & SURF_SOLID))
+				if ((!g_bLT1RaySolidOnly || (pRoot->m_pPoly->GetSurface()->m_Flags & SURF_SOLID)) &&
+					QueryGroupMeets(pRequest->m_pQuery, pRoot->m_pPoly))
 				{
 				VEC_LERP(iPoint, point1, point2, intersection_t);
 				if(InsideConvex(pRoot->m_pPoly, &iPoint))
@@ -208,7 +217,8 @@ static LTBOOL InternalIntersectLineNodeLT2_5(
 
 					if((side1 == FrontSide) && pRoot->m_pPoly)
 					{
-						if((pRoot->m_pPoly->GetSurface()->m_Flags & SURF_SOLID) && InsideConvex(pRoot->m_pPoly, &iPoint))
+						if((pRoot->m_pPoly->GetSurface()->m_Flags & SURF_SOLID) && QueryGroupMeets(pRequest->m_pQuery, pRoot->m_pPoly) &&
+							InsideConvex(pRoot->m_pPoly, &iPoint))
 						{
 							IntersectQuery *pQuery = pRequest->m_pQuery;
 							if(!(pQuery && pQuery->m_PolyFilterFn && pRequest->m_pWorldBsp) ||
@@ -424,4 +434,107 @@ const Node* IntersectLine(const Node *pRoot, LTVector *pPoint1, LTVector *pPoint
 	}
 
 	return LTNULL;
+}
+
+
+LTBOOL IntersectLineNodeLT1_5(const Node *pRoot, IntersectRequest *pRequest, RayNodeFn fnNode, void *pUser)
+{
+	const LTVector &vP0 = *pRequest->m_pPoints[0];
+	const LTVector &vP1 = *pRequest->m_pPoints[1];
+	const IntersectQuery *pQuery = pRequest->m_pQuery;
+
+	while (!(pRoot->m_Flags & (NF_IN | NF_OUT)))
+	{
+		if (fnNode)
+			fnNode(pRoot, pUser);
+
+		const LTPlane *pPlane = pRoot->GetPlane();
+		const float dot1 = pPlane->DistTo(vP0);
+		const float dot2 = pPlane->DistTo(vP1);
+
+		if (dot1 > -INTERSECT_EPSILON && dot2 > -INTERSECT_EPSILON)
+		{
+			pRoot = pRoot->m_Sides[FrontSide];
+		}
+		else if (dot1 < INTERSECT_EPSILON && dot2 < INTERSECT_EPSILON)
+		{
+			pRoot = pRoot->m_Sides[BackSide];
+		}
+		else
+		{
+			const int side1 = dot1 > 0.0f;
+
+			// The side the start is on first, with the whole segment
+			if (IntersectLineNodeLT1_5(pRoot->m_Sides[side1], pRequest, fnNode, pUser))
+				return LTTRUE;
+
+			if (side1 == FrontSide && pRoot->m_pPoly)
+			{
+				const Surface *pSurf = pRoot->m_pPoly->GetSurface();
+				const bool bGroupPass = !pQuery || !pQuery->m_nSurfaceGroup ||
+				                        (pSurf->m_nGroup & pQuery->m_nSurfaceGroup & 0x7fff) != 0;
+				if (bGroupPass && (pSurf->m_Flags & SURF_SOLID))
+				{
+					const float t = -dot1 / (dot2 - dot1);
+					LTVector vHit;
+					VEC_LERP(vHit, vP0, vP1, t);
+					if (InsideConvex(pRoot->m_pPoly, &vHit))
+					{
+						pRequest->m_pNodeHit = pRoot;
+						*pRequest->m_pIPos = vHit;
+						return LTTRUE;
+					}
+				}
+			}
+
+			pRoot = pRoot->m_Sides[!side1];
+		}
+	}
+	return LTFALSE;
+}
+
+
+void VisitLineLT1_5(const Node *pRoot, const LTVector &vP0, const LTVector &vP1, RayNodeFn fnNode, void *pUser)
+{
+	struct Far { const Node *m_pNode; LTVector m_vP0, m_vP1; };
+	Far stack[400];
+	uint32 nStack = 0;
+	LTVector a = vP0, b = vP1;
+	for (;;)
+	{
+		if (pRoot->m_Flags & NF_IN)
+		{
+			if (!nStack)
+				return;
+			--nStack;
+			pRoot = stack[nStack].m_pNode;
+			a = stack[nStack].m_vP0;
+			b = stack[nStack].m_vP1;
+			continue;
+		}
+		if (pRoot->m_Flags & NF_OUT)
+			return;
+		fnNode(pRoot, pUser);
+		const float dot1 = pRoot->GetPlane()->DistTo(a);
+		const float dot2 = pRoot->GetPlane()->DistTo(b);
+		if (dot1 > -INTERSECT_EPSILON && dot2 > -INTERSECT_EPSILON)
+			pRoot = pRoot->m_Sides[FrontSide];
+		else if (dot1 < INTERSECT_EPSILON && dot2 < INTERSECT_EPSILON)
+			pRoot = pRoot->m_Sides[BackSide];
+		else
+		{
+			if (nStack == 400)
+				return;
+			const int side1 = dot1 > 0.0f;
+			LTVector vMid;
+			const float t = -dot1 / (dot2 - dot1);
+			VEC_LERP(vMid, a, b, t);
+			stack[nStack].m_pNode = pRoot->m_Sides[!side1];
+			stack[nStack].m_vP0 = vMid;
+			stack[nStack].m_vP1 = b;
+			++nStack;
+			b = vMid;
+			pRoot = pRoot->m_Sides[side1];
+		}
+	}
 }

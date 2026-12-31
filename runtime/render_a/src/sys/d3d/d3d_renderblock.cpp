@@ -34,6 +34,12 @@
 //for loading and managing the sprite data
 #include "client_filemgr.h"
 #include "setupobject.h"
+#include "era_vars.h"
+#include "fullintersectline.h"
+#include "world_client_bsp.h"
+
+static IWorldClientBSP *world_bsp_client;
+define_holder(IWorldClientBSP, world_bsp_client);
 
 // Shader types we're going to get from the processor
 enum EPCShaderType {
@@ -753,6 +759,14 @@ void CD3D_RenderBlock::GetLightList(const ViewParams& Params, const DynamicLight
 	// I really don't like accessing this global array like this, but it's the best way to
 	// get at this data under the current setup
 	if (!g_nNumWorldDynamicLights)
+	{
+		*pLightList = 0;
+		*pNumLights = 0;
+		return;
+	}
+
+	// LT1DynamicLightMainWorld: LT1 only lights the main world's polygons with dynamic lights, never a world model's
+	if (g_bLT1DynamicLightMainWorld && m_pWorld && m_pWorld->IsWorldModel())
 	{
 		*pLightList = 0;
 		*pNumLights = 0;
@@ -1688,14 +1702,41 @@ void CD3D_RenderBlock::DebugTri(const SIntersection &sIntersect, float fX, float
 		*pSection, sIntersect.m_nTriIndex * 3, m_aAllIndices, m_aVertices, fX, fY, fSizeX, fSizeY);
 }
 
+// Whether a ray from the eye gets within 128 units of the portal's center or one of its vertices, pulled a tenth of the way in
+static bool d3d_SkyPortalSeen(const LTVector &vEye, const SRBGeometryPoly &sPoly)
+{
+	if (!world_bsp_client || sPoly.m_aVerts.empty())
+		return true;
+	LTVector vCenter(0.0f, 0.0f, 0.0f);
+	for (uint32 i = 0; i < sPoly.m_aVerts.size(); ++i)
+		vCenter += sPoly.m_aVerts[i];
+	vCenter *= 1.0f / (float)sPoly.m_aVerts.size();
+	for (int32 i = -1; i < (int32)sPoly.m_aVerts.size(); ++i)
+	{
+		const LTVector vAim = i < 0 ? vCenter : sPoly.m_aVerts[i] + (vCenter - sPoly.m_aVerts[i]) * 0.1f;
+		IntersectQuery iQuery;
+		IntersectInfo iInfo;
+		iQuery.m_From = vEye;
+		iQuery.m_To = vAim;
+		iQuery.m_Flags = 0;
+		if (!i_IntersectSegment(&iQuery, &iInfo, world_bsp_client->ClientTree()) ||
+			(iInfo.m_Point - vAim).MagSqr() < 128.0f * 128.0f)
+			return true;
+	}
+	return false;
+}
+
 // Note : Currently, this doesn't do a very accurate job of clipping, and can end up with the entire
 // screen filled with sky when it shouldn't.
-void CD3D_RenderBlock::ExtendSkyBounds(const ViewParams& Params, float &fMinX, float &fMinY, float &fMaxX, float &fMaxY) const
+void CD3D_RenderBlock::ExtendSkyBounds(const ViewParams& Params, float &fMinX, float &fMinY, float &fMaxX, float &fMaxY,
+	const LTVector *pEye) const
 {
 	TGeometryPolyList::const_iterator iCurPoly = m_aSkyPortals.begin();
 	for (; iCurPoly != m_aSkyPortals.end(); ++iCurPoly)
 	{
 		const SRBGeometryPoly &sCurPoly = *iCurPoly;
+		if (pEye && !d3d_SkyPortalSeen(*pEye, sCurPoly))
+			continue;
 
 		uint32 nNear = 0;
 		float fLocalMinX = FLT_MAX, fLocalMinY = FLT_MAX, fLocalMaxX = -FLT_MAX, fLocalMaxY = -FLT_MAX;

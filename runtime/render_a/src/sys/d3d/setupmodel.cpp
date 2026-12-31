@@ -155,6 +155,12 @@ ModelDraw::~ModelDraw()
 {
 }
 
+// LT1_5ModelGouraud: LT1.5's FLAG_MODELGOURAUDSHADE, a bit Jupiter only reads on a light or a sprite
+static inline bool LT15IsGouraudModel(uint32 nFlags)
+{
+	return g_bLT1_5ModelGouraud && g_CV_LightModels.m_Val && (nFlags & (1 << 3));
+}
+
 
 void ModelDraw::CallModelHook(ModelInstance* pInstance, ModelHookData& HookData)
 {
@@ -189,6 +195,12 @@ void ModelDraw::CallModelHook(ModelInstance* pInstance, ModelHookData& HookData)
 		}
 		HookData.m_ObjectColor.Init(aScale[0], aScale[1], aScale[2]);
 	}
+	else if(LT15IsGouraudModel(HookData.m_ObjectFlags))
+	{
+		// LT1.5 leaves the light add and the object color out of a gouraud model
+		HookData.m_LightAdd.Init(0.0f, 0.0f, 0.0f);
+		HookData.m_ObjectColor.Init(255.0f, 255.0f, 255.0f);
+	}
 	else if(g_bLT1ObjectColor)
 	{
 		HookData.m_LightAdd += HookData.m_ObjectColor;
@@ -198,7 +210,7 @@ void ModelDraw::CallModelHook(ModelInstance* pInstance, ModelHookData& HookData)
 	// LT1ModelDynLight: LT1 lit a model from a dynamic light as one object.
 	// Jupiter's per vertex point lights only put a faint spot on the near side, so SetupModelLight leaves them out here.
 	// Not for player view models, whose position is in camera space. Or unlit models, which LT1 gives their object color alone
-	if(g_bLT1ModelDynLight && g_CV_LightModels.m_Val &&
+	if(g_bLT1ModelDynLight && g_CV_LightModels.m_Val && !LT15IsGouraudModel(HookData.m_ObjectFlags) &&
 		!(HookData.m_ObjectFlags & (FLAG_NOLIGHT | FLAG_REALLYCLOSE)))
 	{
 		LTVector vDynamicAdd;
@@ -427,6 +439,81 @@ float ModelDraw::GetDirLightAmount(ModelInstance* pInstance, const LTVector& vIn
 	return fLight;
 }
 
+// LT1ModelRamp: LT1 lights a vertex in 16 steps along one world direction, floor(8 + 7.94 N.L).
+// That is 7.5/16 of the light at N.L = 0. The light of negative color takes the far side below the ambient
+static void LT1AddModelRamp(CRelevantLightList& LightList, const LTVector& vLightAdd, const LTVector& vScale, bool bReallyClose)
+{
+	LTVector v = vScale;
+	v.x = LTMAX(0.0f, LTMIN(v.x, 255.0f - vLightAdd.x));
+	v.y = LTMAX(0.0f, LTMIN(v.y, 255.0f - vLightAdd.y));
+	v.z = LTMAX(0.0f, LTMIN(v.z, 255.0f - vLightAdd.z));
+	LightList.AddAmbient(v * (7.5f / 16.0f));
+
+	LTVector vDir(0.0f, -2.0f, -1.0f);
+	vDir.Normalize();
+	if (bReallyClose)
+		g_ViewParams.m_mView.Apply3x3(vDir);
+
+	CRenderLight Light;
+	Light.SetupDirLight(vDir, v * (7.94f / 16.0f), 0);
+	LightList.InsertLight(Light, 0.0f);
+	Light.SetupDirLight(vDir * -1.0f, v * (-7.94f / 16.0f), 0);
+	LightList.InsertLight(Light, 0.0f);
+}
+
+// One light of a gouraud model. LT1.5 gives every vertex of a node the same direction and distance to it,
+// so it's a directional light faded by 1 - d^2 / r^2
+static void LT15AddGouraudLight(CRelevantLightList& LightList, const LTVector& vToLight, float fScale,
+								const LTVector& vColor, float fRadius, bool bReallyClose)
+{
+	const float fDist = vToLight.Mag();
+	const float fFade = 1.0f - (fDist * fDist * fScale * fScale) / (fRadius * fRadius);
+	if (fDist < 0.001f || fFade <= 0.0f)
+		return;
+
+	LTVector vDir = vToLight * (-1.0f / fDist);
+	if (bReallyClose)
+		g_ViewParams.m_mView.Apply3x3(vDir);
+
+	CRenderLight Light;
+	Light.SetupDirLight(vDir, vColor * fFade, 0);
+	LightList.InsertLight(Light, 0.0f);
+}
+
+static void LT15AddGouraudLights(CRelevantLightList& LightList, ModelInstance* pInstance, const LTVector& vModelPos, bool bReallyClose)
+{
+	const uint32 nMaxLights = 4;
+	const float fScale = pInstance->m_Scale.x;
+	uint32 nLights = 0;
+
+	LightList.SetArrivalOrder(true, nMaxLights);
+
+	if (g_have_world)
+	{
+		// The light grid's color, from 128 units toward the camera with a radius of 512
+		LTRGBColor Grid;
+		w_DoLightLookup(world_bsp_shared->LightTable(), &vModelPos, &Grid);
+		LTVector vToCamera = g_ViewParams.m_Pos - vModelPos;
+		const float fDist = vToCamera.Mag();
+		if (fDist > 0.001f)
+			LT15AddGouraudLight(LightList, vToCamera * (128.0f / fDist), fScale,
+				LTVector(Grid.rgb.r, Grid.rgb.g, Grid.rgb.b), 512.0f, bReallyClose);
+		nLights++;
+	}
+
+	const float fModelRadius = pInstance->GetRadius();
+	for (uint32 i = 0; i < g_nNumObjectDynamicLights && nLights < nMaxLights; i++)
+	{
+		const DynamicLight* pLight = g_ObjectDynamicLights[i];
+		const LTVector vToLight = pLight->GetPos() - vModelPos;
+		if (vToLight.MagSqr() - fModelRadius * fModelRadius >= pLight->m_LightRadius * pLight->m_LightRadius)
+			continue;
+		LT15AddGouraudLight(LightList, vToLight, fScale,
+			LTVector(pLight->m_ColorR, pLight->m_ColorG, pLight->m_ColorB), pLight->m_LightRadius * 2.0f, bReallyClose);
+		nLights++;
+	}
+}
+
 void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& HookData, CRelevantLightList& LightList)
 {
 	//setup our light list information
@@ -493,9 +580,27 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 		}
 	}
 
+	if (LT15IsGouraudModel(HookData.m_ObjectFlags))
+	{
+		const bool bClose = (HookData.m_ObjectFlags & FLAG_REALLYCLOSE) != 0;
+		LTVector vPos = vInstancePosition;
+		if (bClose)
+			g_ViewParams.m_mInvView.Apply(vPos);
+		LT15AddGouraudLights(LightList, pInstance, vPos, bClose);
+		return;
+	}
+
 	// If they don't want lighting, set the values for no lighting and skip out
 	if((g_CV_LightModels.m_Val == 0) || (HookData.m_ObjectFlags & FLAG_NOLIGHT))
 	{
+		// LT1 still runs its ramp on an unlit model, with a light of 255
+		if (g_bLT1ModelRamp && g_CV_LightModels.m_Val)
+		{
+			LT1AddModelRamp(LightList, HookData.m_LightAdd, LTVector(255.0f, 255.0f, 255.0f),
+				(HookData.m_ObjectFlags & FLAG_REALLYCLOSE) != 0);
+			return;
+		}
+
 		LightList.AddAmbient(LTVector(255.0f, 255.0f, 255.0f));
 
 		// LT2 does the same for FLAG_NOLIGHT, ambient 255 and no lights, so the shader draws these models too
@@ -602,7 +707,11 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 		if(d3d_GetCloudMapShade(vInstancePosition, fCloudShade))
 			vAmbientLight *= fCloudShade;
 
-		if(g_bLT1ModelShading)
+		if(g_bLT1ModelRamp)
+		{
+			LT1AddModelRamp(LightList, HookData.m_LightAdd, vAmbientLight, bReallyClose);
+		}
+		else if(g_bLT1ModelShading)
 		{
 			// LT1 shades models along a fixed direction
 			// Approximated here as 7/16 ambient plus 1/2 directional

@@ -103,9 +103,13 @@ void SMoveAbstract::MoveAttachments(MoveState *pState)
         if (pAttachedObj)
         {
             LTVector vNewPos = pAttachment->m_Offset.m_Pos;
-            LTMatrix mTemp;
-            pState->m_pObj->m_Rotation.ConvertToMatrix(mTemp);
-            mTemp.Apply3x3(vNewPos);
+            // LT1_5AttachMove: KISS adds the offset as written
+            if (!g_bLT1_5AttachMove)
+            {
+                LTMatrix mTemp;
+                pState->m_pObj->m_Rotation.ConvertToMatrix(mTemp);
+                mTemp.Apply3x3(vNewPos);
+            }
             attachPos = pState->m_pObj->GetPos() + vNewPos;
             
             // Teleport the attachment to the right spot...
@@ -120,6 +124,13 @@ void SMoveAbstract::MoveAttachments(MoveState *pState)
 			}
 
 			MoveObject(&moveState, attachPos, dwFlags);
+
+			// and leaves the child's rotation to the client
+			if (g_bLT1_5AttachMove)
+			{
+				pAttachment = pAttachment->m_pNext;
+				continue;
+			}
 
             // Update its rotation..
             LTRotation newRot = pState->m_pObj->m_Rotation * pAttachment->m_Offset.m_Rot;

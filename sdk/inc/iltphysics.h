@@ -60,6 +60,16 @@ public:
     virtual LTRESULT GetStandingOn(HOBJECT hObj, CollisionInfo *info);
     virtual LTRESULT GetGlobalForce(LTVector &a) = 0;
     virtual LTRESULT SetGlobalForce(const LTVector &a) = 0;
+
+    // LithTech 1.5's group words, the low 15 bits of nWord. 0xffffffff gives the object the engine's default again.
+    // SetSurfaceClipTo sets the groups the object's moves meet: world surfaces under LT1_5SurfaceGroups, objects under
+    // LT1_5ObjectGroups. SetObjectClip sets the groups the object is in for other objects' moves
+    virtual LTRESULT SetSurfaceClipTo(HOBJECT hObj, uint32 nWord);
+    virtual LTRESULT SetObjectClip(HOBJECT hObj, uint32 nWord);
+
+    // The word that was set, or the engine's default
+    virtual LTRESULT GetObjectClip(HOBJECT hObj, uint32 *pWord);
+    virtual LTRESULT GetSurfaceClipTo(HOBJECT hObj, uint32 *pWord);
 };
 
 class ILTClientPhysics : public ILTPhysics
