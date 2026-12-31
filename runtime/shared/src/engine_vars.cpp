@@ -33,6 +33,9 @@ const char *g_DemoShotFrames = LTNULL; // Diagnostic: a comma list of recorded f
 int32	g_bLT1ServerStepFloor = 0; // During playback the server's step is floored at 0.01 s as LT1's is
 int32	g_bLT1FloorResponse = 0; // Read by Blood 2's client shell: a standing player's fall speed is left to the engine's floor response, not cleared each frame
 int32	g_bDemoZeroFrame = 0; // Set by playback for a frame whose recorded clock repeats the last one
+int32	g_bDemoRestoreStep = 0; // During playback the first server step after a saved game loads is the shortest one, because the recorded frame also counts the load
+int32	g_nDemoRestoreClockMS = -1; // The demo clock at that load, for DemoRestoreStep (-1 = no load is waiting for its step)
+int32	g_nDemoShellSRand = 1; // Playback seeds the client shell's random stream, as LT1 did (0 = leave it unseeded, for a game with no demo system of its own)
 int32	g_bLT1DemoNoPrime = 0; // Playback doesn't hold recorded frame 0 for an extra frame after the world loads
 int32	g_bLT1DemoClientTime = 0; // During playback the client's clock is the recording's own, as LT1's is
 float	g_fDemoClientTime = 0.0f; // The recorded clock, for LT1DemoClientTime
@@ -637,6 +640,8 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_STRING("DemoShotFrames", &g_DemoShotFrames),
 	EV_LONG("LT1ServerStepFloor", &g_bLT1ServerStepFloor),
 	EV_LONG("LT1FloorResponse", &g_bLT1FloorResponse),
+	EV_LONG("DemoRestoreStep", &g_bDemoRestoreStep),
+	EV_LONG("DemoShellSRand", &g_nDemoShellSRand),
 	EV_LONG("LT1DemoNoPrime", &g_bLT1DemoNoPrime),
 	EV_LONG("LT1DemoClientTime", &g_bLT1DemoClientTime),
 	EV_LONG("LT1DemoEndConsole", &g_bLT1DemoEndConsole),

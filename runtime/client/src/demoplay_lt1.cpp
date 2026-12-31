@@ -31,6 +31,7 @@ extern const char *g_DemoExec;
 extern int32 g_DemoTraceRadius;
 extern const char *g_DemoShotFrames;
 extern int32 g_bDemoZeroFrame;
+extern int32 g_nDemoShellSRand;
 extern float g_fDemoClientTime;
 extern void client_DemoScreenShot();
 
@@ -196,8 +197,11 @@ void CDemoPlaybackLT1::Begin()
 	srand(123); // LT1 seeds the C runtime when a recording starts
 	ic_LT1SRand(123); // And the engine's own stream (LT1EngineRand)
 	// LT1 then calls the client shell's SRand, which seeds the shell's own stream (de_modulerand.h)
-	if (IClientShellStub *pStub = dynamic_cast<IClientShellStub*>(i_client_shell))
-		pStub->SRand();
+	if (g_nDemoShellSRand)
+	{
+		if (IClientShellStub *pStub = dynamic_cast<IClientShellStub*>(i_client_shell))
+			pStub->SRand();
+	}
 	memset(m_Bank, 0, sizeof(m_Bank));
 	m_Axis[0] = m_Axis[1] = m_Axis[2] = 0.0f;
 	Toggle(m_Frames[0]); // Recorded before the world loads

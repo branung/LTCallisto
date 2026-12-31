@@ -141,6 +141,10 @@ static const LT2Var g_aDieHardLT2Vars[] =
 
     // While a demo plays, the client's GetTime is the recorded clock. Inert outside playback.
     { "LT1DemoClientTime",         "1", LT2_CLIENT },
+    // A demo starts with the shell's random stream unseeded, because the original game had no demo system to seed it
+    { "DemoShellSRand",            "0", LT2_CLIENT },
+    // In a demo, the server step after a quick load is the shortest one
+    { "DemoRestoreStep",           "1", LT2_SERVER },
 
     // While a demo plays, the server's step is at least 0.01 s. Inert outside playback.
     { "LT1ServerStepFloor",        "1", LT2_SERVER },

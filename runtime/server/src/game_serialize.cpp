@@ -1288,6 +1288,11 @@ LTRESULT sm_RestoreObjects(ILTStream *pStream, uint32 dwParam, uint32 flags)
 
     g_pServerMgr->m_nTimeOffsetMS = (int32)(g_pServerMgr->m_nTrueLastTimeMS) - (int32)(time_GetMSTime() + g_pServerMgr->m_nTimeOffsetMS);
 
+    // DemoRestoreStep: the next server step is timed from here, so mark the demo frame this happened in
+    extern int32 g_bDemoRestoreStep, g_nDemoRestoreClockMS, g_nDemoClockMS;
+    if (g_bDemoRestoreStep && g_nDemoClockMS)
+        g_nDemoRestoreClockMS = g_nDemoClockMS;
+
 	// Only allow these versions.  The game will handle versioning of save files from
 	// here on. 2003 is 2002 with LT1's portal flags after the console state
     if( g_dwSaveFileVersion != 2001 && g_dwSaveFileVersion != 2002 && g_dwSaveFileVersion != 2003 )

@@ -1201,6 +1201,13 @@ bool CServerMgr::Update(int32 updateFlags, uint32 nCurTimeMS)
 			if (g_bDemoZeroFrame && g_bLT1ServerStepFloor)
 				m_FrameTime = 0.01f * g_ServerTimeScale;
 			g_bDemoZeroFrame = 0;
+			// DemoRestoreStep: the first step in a later frame than the load is the shortest one
+			extern int32 g_nDemoRestoreClockMS, g_nDemoClockMS;
+			if (g_nDemoRestoreClockMS >= 0 && g_nDemoClockMS != g_nDemoRestoreClockMS)
+			{
+				m_FrameTime = (g_bLT1ServerStepFloor ? 0.01f : 0.0f) * g_ServerTimeScale;
+				g_nDemoRestoreClockMS = -1;
+			}
 			g_fDemoFrameTime = 0.0f;
 			m_GameTime += m_FrameTime;
 
