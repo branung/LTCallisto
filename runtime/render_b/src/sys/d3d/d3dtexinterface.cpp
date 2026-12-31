@@ -95,6 +95,7 @@ LTRESULT CSysTexInterface::CreateTextureFromName(HTEXTURE &hTexture, const char 
 			//it is already bound
 			hTexture = (HTEXTURE)pIdent->m_pData;
 			hTexture->SetRefCount(hTexture->GetRefCount() + 1);
+			dResult = LT_OK;
 		}
 		else
 		{
