@@ -1997,6 +1997,34 @@ static std::vector<WorldV66ModelPBlocks> g_PBlocks;
 
 // Serialize one world model in the v85 WorldBSP layout.
 // A v66 source passes its own flags and recenter decisionm, v56 derives both from bRoot.
+// A mirror surface's flags. KISS marks one with surface bit 19 and an effect named "mirror", whose parameters are the options.
+// Jupiter has its own mirror flag, bit 23, and the options go in the free top byte.
+static uint32 MirrorOptionBits(const Surface &s)
+{
+	if (!(s.m_nFlags & (1u << 19)) || (s.m_nFlags & kSurfInvisible)) return 0;
+	if (stricmp(s.m_sEffect.c_str(), "mirror") != 0) return 0;
+
+	static const char *const kNames[8] = { "OVERLAY", "ROTATE", "ENVMAP", "WARBLE", "FOVWARBLE", "RAINBOW", "UPSIDEDOWN", "TRANSLUCENT" };
+	uint32 nOptions = 0;
+	const std::string &sParams = s.m_sEffectParams;
+	size_t i = 0;
+	while (i < sParams.size())
+	{
+		while (i < sParams.size() && (sParams[i] == ' ' || sParams[i] == '\t')) ++i;
+		size_t j = i;
+		while (j < sParams.size() && sParams[j] != ' ' && sParams[j] != '\t') ++j;
+		if (j > i)
+		{
+			const std::string sToken = sParams.substr(i, j - i);
+			for (uint32 k = 0; k < 8; ++k)
+				if (stricmp(sToken.c_str(), kNames[k]) == 0)
+					nOptions |= 1u << k;
+		}
+		i = j;
+	}
+	return (nOptions << 24) | (1u << 23);
+}
+
 void WriteWorldModel(Writer &w, const WorldModel &m, const std::string &sName, bool bRoot,
 	bool bUseOverrides = false, uint32 nFlags = 0, bool bRecentre = false)
 {
@@ -2173,7 +2201,7 @@ void WriteWorldModel(Writer &w, const WorldModel &m, const std::string &sName, b
 	// Surfaces: SDiskSurface is flags, texture, textureFlags
 	for (size_t i = 0; i < m.m_Surfaces.size(); ++i)
 	{
-		w.U32(m.m_Surfaces[i].m_nFlags);
+		w.U32(m.m_Surfaces[i].m_nFlags | MirrorOptionBits(m.m_Surfaces[i]));
 		w.U16(m.m_Surfaces[i].m_nTexture);
 		w.U16(m.m_Surfaces[i].m_nTexFlags);
 	}

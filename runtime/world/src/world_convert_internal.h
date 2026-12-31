@@ -123,7 +123,7 @@ struct Surface
 	// The lightmap basis. 
 	// The basis length is a per-surface luxel scale, so it is never normalised.
 	float m_LMU[3], m_LMV[3];
-	// v66 only: LT2's lightmap basis, built from the plane normal and kept in double so the UVs round once,
+	// The basis in double, so the UVs round once: v66 builds it from the plane normal, v56 and v127 copy the file's,
 	// and whether the surface's plane index was out of range
 	double m_LMUd[3], m_LMVd[3];
 	bool m_bLMBasisMissing;

@@ -524,6 +524,13 @@ LTRESULT LoadObjects(ILTStream *pStream, const char *pWorldName, bool bAllObject
                         createStruct.m_cProperties.AddProp(propName, GenericProp(*(float*)(&(*aPropData.begin())), propCode));
                         break;
                     }
+                    // KISS's levels store MiscFlags under a type of its own, which is a float on disk like the integer types
+                    case 9 :
+                    {
+                        ASSERT(propLen == sizeof(float));
+                        createStruct.m_cProperties.AddProp(propName, GenericProp((int32)(*(float*)(&(*aPropData.begin()))), LT_PT_LONGINT));
+                        break;
+                    }
                     case LT_PT_LONGINT :
                     case LT_PT_FLAGS :
                     {

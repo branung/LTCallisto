@@ -1,4 +1,4 @@
-// Converts a LithTech 1.0 world with the engine's v56 loader
+// Converts a LithTech 1.0 or KISS: Psycho Circus world with the engine's v56 loader
 // Usage: testWorldV56 --check <world.dat> [more worlds...]
 //        testWorldV56 <world.dat> <out.dat> [textures.txt] [max-block-verts]
 
@@ -281,7 +281,7 @@ static int RunCheck(int nWorlds, char **ppWorlds)
 		}
 
 		printf("%s (%u bytes)\n", ppWorlds[i], (unsigned)src.size());
-		if (!check.Rule(world_v56_IsV56(&src[0], (uint32)src.size()), "source is a v56 world"))
+		if (!check.Rule(world_v56_IsV56(&src[0], (uint32)src.size()) || world_v56_IsV127(&src[0], (uint32)src.size()), "source is a v56 or v127 world"))
 			continue;
 
 		CheckWorld(src, check);
@@ -367,15 +367,16 @@ int main(int argc, char **argv)
 	printf("%s (%ld bytes)\n", argv[1], nLen);
 
 	// Both readers share the synthesis, so one harness covers both
-	const bool bV56 = world_v56_IsV56(pSrc, (uint32)nLen);
+	const bool bV127 = world_v56_IsV127(pSrc, (uint32)nLen);
+	const bool bV56 = world_v56_IsV56(pSrc, (uint32)nLen) || bV127;
 	const bool bV66 = world_v66_IsV66(pSrc, (uint32)nLen);
 	if (!bV56 && !bV66)
 	{
-		fprintf(stderr, "not a v56, v66 or v70 world\n");
+		fprintf(stderr, "not a v56, v127, v66 or v70 world\n");
 		delete[] pSrc;
 		return 1;
 	}
-	printf("source is %s\n", bV56 ? "v56 (LithTech 1.0)" : "v66/v70 (LithTech 2.x)");
+	printf("source is %s\n", bV127 ? "v127 (KISS: Psycho Circus)" : bV56 ? "v56 (LithTech 1.0)" : "v66/v70 (LithTech 2.x)");
 
 	uint8 *pImage = NULL;
 	uint32 nImageSize = 0;

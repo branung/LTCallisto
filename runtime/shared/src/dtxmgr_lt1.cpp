@@ -5,7 +5,7 @@
 #include "iltstream.h"
 #include "era_vars.h"
 
-// This expands a v-2 file into the v-5 image dtx_Create already consumes and hands it back through a memory stream, 
+// This expands a v-2 or v-3 file into the v-5 image dtx_Create already consumes and hands it back through a memory stream, 
 // so everything downstream runs unchanged.
 
 class CDtxMemStream : public CGenLTStream
@@ -123,12 +123,19 @@ LTRESULT dtx_CreateFromLT1(ILTStream *pStream, TextureData **ppOut, uint32 &nBas
 	STREAM_READ(nSections);
 	STREAM_READ(iFlags);
 	STREAM_READ(userFlags);
-	pStream->Read(extra, sizeof(extra));
+	pStream->Read(extra, LT1_5_DTX_EXTRA_SPLIT);
+	if (version == LT1_5_DTX_VERSION)
+	{
+		// Skipped, because KISS's textures leave it empty or hold leftover memory
+		char szCommand[DTX_COMMANDSTRING_LEN];
+		pStream->Read(szCommand, sizeof(szCommand));
+	}
+	pStream->Read(extra + LT1_5_DTX_EXTRA_SPLIT, sizeof(extra) - LT1_5_DTX_EXTRA_SPLIT);
 
 	if (pStream->ErrorStatus() != LT_OK)
 		RETURN_ERROR(1, dtx_CreateFromLT1, LT_INVALIDDATA);
 
-	if (resType != LT_RESTYPE_DTX || version != LT1_DTX_VERSION)
+	if (resType != LT_RESTYPE_DTX || (version != LT1_DTX_VERSION && version != LT1_5_DTX_VERSION))
 		RETURN_ERROR(1, dtx_CreateFromLT1, LT_INVALIDDATA);
 
 	if (baseWidth == 0 || baseHeight == 0 ||

@@ -1,4 +1,4 @@
-// The LithTech 1.0 world reader (DAT v56), and LT1's network position box
+// The LithTech 1.0 world reader (DAT v56), which also reads KISS: Psycho Circus's v127, and LT1's network position box
 
 #include "world_convert_internal.h"
 
@@ -7,7 +7,8 @@ using namespace worldconv;
 namespace worldconv {
 
 
-static bool ReadWorldModel(Reader &r, WorldModel &m)
+// v127 is v56 with one more word per surface and a float in the file header
+static bool ReadWorldModel(Reader &r, WorldModel &m, bool bV127)
 {
 	// Each world model is preceded by the offset of the next one and 32 bytes of dummy data
 	r.U32();
@@ -142,6 +143,15 @@ static bool ReadWorldModel(Reader &r, WorldModel &m)
 			s.m_sEffectParams = r.S16();
 		}
 		s.m_nTexFlags = r.U16();
+		if (bV127) r.U16(); // The surface's collision group, not carried
+
+		// The lightmap grid rule reads the basis in double, and here it is always the file's own
+		s.m_bLMBasisMissing = false;
+		for (int k = 0; k < 3; ++k)
+		{
+			s.m_LMUd[k] = (double)s.m_LMU[k];
+			s.m_LMVd[k] = (double)s.m_LMV[k];
+		}
 		if (r.Bad()) return false;
 	}
 
@@ -275,7 +285,9 @@ bool ReadV56(const uint8 *pData, uint32 nSize, SourceWorld &out)
 {
 	Reader r(pData, nSize);
 
-	if (r.U32() != 56) return false;
+	const uint32 nVersion = r.U32();
+	if (nVersion != 56 && nVersion != 127) return false;
+	const bool bV127 = (nVersion == 127);
 
 	uint32 nObjectDataPos = r.U32();
 
@@ -286,6 +298,9 @@ bool ReadV56(const uint8 *pData, uint32 nSize, SourceWorld &out)
 	const uint8 *pInfo = r.Raw(nInfoLen);
 	if (!pInfo) return false;
 	out.m_sWorldInfo.assign((const char *)pInfo, nInfoLen);
+
+	// v127 only: the lightmap grid size. LT1's is always 20.
+	const float fLMGrid = bV127 ? r.F32() : 0.0f;
 
 	// Eight dummy ints. LT1 carries no extents here, they come from the root model's box.
 	r.Skip(8 * 4);
@@ -334,14 +349,21 @@ bool ReadV56(const uint8 *pData, uint32 nSize, SourceWorld &out)
 
 	// LT1 has no world tree. The root world model is first, then a count and the rest.
 	out.m_Models.resize(1);
-	if (!ReadWorldModel(r, out.m_Models[0])) return false;
+	if (!ReadWorldModel(r, out.m_Models[0], bV127)) return false;
 
 	uint32 nMore = r.U32();
 	if (r.Bad() || nMore > 0x10000) return false;
 	for (uint32 i = 0; i < nMore; ++i)
 	{
 		out.m_Models.resize(out.m_Models.size() + 1);
-		if (!ReadWorldModel(r, out.m_Models.back())) return false;
+		if (!ReadWorldModel(r, out.m_Models.back(), bV127)) return false;
+	}
+
+	// At LT1's own grid size the models keep LT1's lightmap UV rule
+	if (fLMGrid != 0.0f && fabs((double)fLMGrid - 20.0) > 1e-6)
+	{
+		for (size_t i = 0; i < out.m_Models.size(); ++i)
+			out.m_Models[i].m_dLMGrid = (double)fLMGrid;
 	}
 
 	// A world model registered as a sky object is shaded differently.
@@ -423,7 +445,7 @@ LTRESULT world_v56_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppI
 
 	// LT1's position box, which the converted image doesn't carry
 	SetLT1PositionBox(pSrc, nSrcSize);
-	ClearV66LightAnims(); // A v56 world has no light animations
+	ClearV66LightAnims(); // A v56 or v127 world has no light animations
 
 	SourceWorld src;
 	if (!ReadV56(pSrc, nSrcSize, src)) return LT_INVALIDFILE;
@@ -440,4 +462,12 @@ bool world_v56_IsV56(const uint8 *pData, uint32 nSize)
 	uint32 nVersion = 0;
 	memcpy(&nVersion, pData, 4);
 	return nVersion == 56;
+}
+
+bool world_v56_IsV127(const uint8 *pData, uint32 nSize)
+{
+	if (!pData || nSize < 4) return false;
+	uint32 nVersion = 0;
+	memcpy(&nVersion, pData, 4);
+	return nVersion == 127;
 }

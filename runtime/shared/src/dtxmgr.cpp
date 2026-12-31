@@ -214,8 +214,8 @@ LTRESULT dtx_Create(ILTStream *pStream, TextureData **ppOut, uint32& nBaseWidth,
 	// Correct version and valid data?
 	if (hdr.m_Version != CURRENT_DTX_VERSION) 
 	{
-		// Expands an LT1 texture into the image this function expects
-		if (hdr.m_Version == LT1_DTX_VERSION)
+		// Expands an LT1 or LT1.5 texture into the image this function expects
+		if (hdr.m_Version == LT1_DTX_VERSION || hdr.m_Version == LT1_5_DTX_VERSION)
 			return dtx_CreateFromLT1(pStream, ppOut, nBaseWidth, nBaseHeight);
 
 		RETURN_ERROR(1, dtx_Create, LT_INVALIDVERSION);

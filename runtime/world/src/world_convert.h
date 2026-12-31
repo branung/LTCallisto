@@ -1,11 +1,11 @@
 #ifndef __WORLD_CONVERT_H__
 #define __WORLD_CONVERT_H__
 
-// Runtime conversion of older worlds: LithTech 1.0's DAT v56 and LithTech 2.x's DAT v66
+// Runtime conversion of older worlds: LithTech 1.0's DAT v56, KISS: Psycho Circus's v127, and LithTech 2.x's DAT v66
 
 // CWorldSharedBSP::Load requires an exact version match, so an original level is rejected before the geometry is even read.
 // This reads the old format and builds the v85 image the loader already consumes.
-// Each engine line has its own reader (world_read_v56.cpp for LT1, world_read_lt2.cpp for v66 and v70), and both share the v85 writer (world_write_v85.cpp).
+// Each engine line has its own reader (world_read_v56.cpp for LT1 and KISS, world_read_lt2.cpp for v66 and v70), and both share the v85 writer (world_write_v85.cpp).
 
 #include "ltbasetypes.h"
 #include "ltcodes.h"
@@ -20,6 +20,9 @@ const uint32 kWorldV56MaxBlockVerts = 65536;
 // True if the buffer starts with a v56 world header
 bool world_v56_IsV56(const uint8 *pData, uint32 nSize);
 
+// True if the buffer starts with a v127 world header (KISS: Psycho Circus), which world_v56_BuildV85Image also takes
+bool world_v56_IsV127(const uint8 *pData, uint32 nSize);
+
 // Supplies a texture's pixel dimensions, which the UV normalisation needs.
 // Return false to accept the 128x128 default, which scales a texture of any other size.
 typedef bool (*WorldV56TexDimsFn)(const char *pszName, uint32 *pWidth, uint32 *pHeight, void *pUser);
@@ -27,7 +30,7 @@ typedef bool (*WorldV56TexDimsFn)(const char *pszName, uint32 *pWidth, uint32 *p
 // Reports a condition the caller should see, such as a render block past the uint16 index limit
 typedef void (*WorldV56WarnFn)(const char *pszMessage, void *pUser);
 
-// Converts a whole v56 world into the v85 image the engine loads.
+// Converts a whole v56 or v127 world into the v85 image the engine loads.
 // The caller owns *ppImage and frees it with world_v56_FreeImage.
 // pTexDims may be NULL, in which case every texture is treated as 128x128
 LTRESULT world_v56_BuildV85Image(const uint8 *pSrc, uint32 nSrcSize, uint8 **ppImage, uint32 *pImageSize, WorldV56TexDimsFn pTexDims, 
@@ -109,7 +112,7 @@ void world_v66_TakeLeafPolies(WorldV66LeafPolies &out);
 
 void world_v56_FreeImage(uint8 *pImage);
 
-// LT1CompPos: LT1's compressed world position, over the box of the last v56 world converted.
+// LT1CompPos: LT1's compressed world position, over the box of the last v56 or v127 world converted.
 // Both answer false when no box is known
 bool world_v56_LT1EncodePosition(uint16 nOut[3], const LTVector &vPos);
 bool world_v56_LT1DecodePosition(LTVector &vOut, const uint16 nIn[3]);
@@ -125,7 +128,7 @@ class ILTStream;
 // Passed in since the client and server reach their file managers through different globals.
 typedef ILTStream *(*WorldV56OpenFn)(const char *pszName);
 
-// If pSrc holds a v56 or v66 world, returns a new read-only stream over the v85 image, otherwise NULL.
+// If pSrc holds a v56, v127, v66 or v70 world, returns a new read-only stream over the v85 image, otherwise NULL.
 // The caller still owns pSrc. pOpen may be NULL, in which case every texture is treated as 128x128.
 ILTStream *world_WrapStream(ILTStream *pSrc, WorldV56OpenFn pOpen);
 
