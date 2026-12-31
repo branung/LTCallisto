@@ -181,7 +181,7 @@ RCONVAR(g_CV_DrawCastShadowLights, "DrawCastShadowLights", int, 0);
 RCONVAR(g_CV_MaxModelShadows, "MaxModelShadows", int, 1);
 // LT2's circular shadow: its darkness, and its lift off the ground
 RCONVAR(g_CV_ModelShadowAlpha, "ModelShadowAlpha", float, 230.0f);
-RCONVAR(g_CV_ModelShadowOffset, "ModelShadowOffset", float, 0.1f);
+RCONVAR(g_CV_ModelShadowOffset, "ModelShadowOffset", float, 0.05f);
 RCONVAR(g_CV_DrawAllModelShadows, "DrawAllModelShadows", int, 0);
 RCONVAR(g_CV_ModelShadow_Proj_Enable, "ModelShadow_Proj_Enable", int, 0);
 RCONVAR(g_CV_ModelShadow_Proj_MaxShadows, "ModelShadow_Proj_MaxShadows", int, 1);
