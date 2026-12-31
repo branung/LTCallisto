@@ -557,6 +557,25 @@ bool FillPacketFromInfo(Client *pClient, LTObject *pObj, ObjInfo *pInfo, CPacket
     if (!(pClient->m_ClientFlags & CFLAG_SENDCOBJROTATION) && pClient->m_pObject == pObj)
         changeFlags &= ~(CF_ROTATION|CF_SNAPROTATION);
 
+    // LT2UnguaranteedChanged: note what changed before it's cleared below, for the unguaranteed update to send.
+    // A new object's first update has everything guaranteed
+    if (g_bLT2UnguaranteedChanged && !(changeFlags & CF_NEWOBJECT))
+    {
+        SObjData *sd = pObj->sd;
+        uint32 nChanged = 0;
+        if ((sd->m_NetFlags & NETFLAG_POSUNGUARANTEED) && (changeFlags & CF_POSITION))
+            nChanged |= 2;
+        if ((sd->m_NetFlags & NETFLAG_ROTUNGUARANTEED) && (changeFlags & CF_ROTATION))
+            nChanged |= 4;
+        if (pObj->m_ObjectType == OT_MODEL && (sd->m_NetFlags & NETFLAG_ANIMUNGUARANTEED) && (changeFlags & CF_MODELINFO))
+            nChanged |= 0x20;
+        if (nChanged)
+        {
+            sd->m_nLT2UPending |= nChanged;
+            sd->m_fLT2ULastChange = g_pServerMgr->m_GameTime;
+        }
+    }
+
     // Clear certain flags if we'll be sending that stuff unguaranteed.
     if (pObj->sd->m_NetFlags & NETFLAG_POSUNGUARANTEED)
     {

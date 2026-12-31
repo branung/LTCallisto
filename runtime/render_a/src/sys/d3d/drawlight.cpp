@@ -3,6 +3,7 @@
 #include "de_objects.h"
 #include "common_draw.h"
 #include "common_stuff.h"
+#include "era_vars.h"
 
 // ---------------------------------------------------------------- //
 // External functions.
@@ -18,6 +19,11 @@ void d3d_ProcessLight(LTObject* pObj)
 		//not enabled, so we are done queueing
 		return;
 	}
+
+	// LT2DrawDist: too far away, whatever its radius
+	if (g_bLT2DrawDist &&
+		(float)g_CV_DynamicLightDist.m_Val < (pObj->GetPos() - g_ViewParams.m_Pos).Mag())
+		return;
 
 	//get our dynamic light
 	DynamicLight* pLight = pObj->ToDynamicLight();

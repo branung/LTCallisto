@@ -929,9 +929,15 @@ void CServerMgr::PreUpdateObjects()
 			if (sm_LT1DeactivateTick(pObj))
 				continue;
 
-			// LT2's countdown only marks the object, which is still updated
-			extern void sm_LT25DeactivateTick(LTObject *pObj);
-			sm_LT25DeactivateTick(pObj);
+			// LT2's countdown only marks the object, which is still updated.
+			// Under LT2DeactivateAsk it can put the object to sleep here, and it's skipped
+			extern bool sm_LT25DeactivateTick(LTObject *pObj);
+			if (sm_LT25DeactivateTick(pObj))
+				continue;
+
+			if (g_bLT2NoUpdateMark && pObj->sd &&
+				(pObj->sd->m_fLT25DeactivationTime == 0.111f || pObj->sd->m_fLT25DeactivationTime == 0.112f))
+				continue;
 
 #ifdef _PROCESS_CLASS_TICKS_
 

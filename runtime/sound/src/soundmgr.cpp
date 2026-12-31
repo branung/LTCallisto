@@ -1110,7 +1110,8 @@ CSoundBuffer *CSoundMgr::CreateBuffer(FileIdentifier &fileIdent)
     if (fileIdent.m_pData)
     {
         // Make sure it's a sound
-        if ((fileIdent.m_TypeCode == TYPECODE_SOUND) || (fileIdent.m_TypeCode == TYPECODE_UNKNOWN))
+        if ((fileIdent.m_TypeCode == TYPECODE_SOUND) ||
+            (!g_bLT2SoundTypeOnly && fileIdent.m_TypeCode == TYPECODE_UNKNOWN))
         {
             pSoundBuffer = (CSoundBuffer *)fileIdent.m_pData;
             pSoundBuffer->SetTouched(true);
@@ -1584,7 +1585,8 @@ LTRESULT CSoundMgr::Update()
         pSoundInstance = m_SoundInstanceList[dwIndex];
         ASSERT(pSoundInstance);
 
-        if (pSoundInstance->GetSoundInstanceFlags() & SOUNDINSTANCEFLAG_DONE)
+        // LT2SoundDoneReport updates a done sound once more, which tells the server
+        if (!g_bLT2SoundDoneReport && (pSoundInstance->GetSoundInstanceFlags() & SOUNDINSTANCEFLAG_DONE))
   			continue;
 
 		// Only update the output on sounds with channel samples

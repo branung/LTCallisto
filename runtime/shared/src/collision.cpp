@@ -199,7 +199,9 @@ static bool SetupBox
 {
 	const LTVector v = P1 - P0;//displacement
 
-	if( v.Dot(v) < 0.0001f )
+	// LT2ShortMove: only a move under 0.0001 on every axis is too short
+	if( g_bLT2ShortMove ? (fabsf(v.x) < 0.0001f && fabsf(v.y) < 0.0001f && fabsf(v.z) < 0.0001f)
+	                    : (v.Dot(v) < 0.0001f) )
 	{
 		return false;
 	}
@@ -863,6 +865,32 @@ static void MoveToFrontside
 }
 
 
+// LT2EdgeGate: whether the box misses the polygon, which it does when all sixteen corners of the move are outside any one edge
+static bool LT2BoxOutsidePoly(const Node *pNode, const LTVector pts[2][NUM_BOX_POINTS])
+{
+	const WorldPoly &poly = *pNode->m_pPoly;
+	const uint32 nVerts = poly.GetNumVertices();
+	const LTVector &vPlane = pNode->GetPlane()->m_Normal;
+
+	for (uint32 i = 0, nPrev = nVerts - 1; i < nVerts; nPrev = i++)
+	{
+		const LTVector &vCur = poly.GetVertex(i);
+		LTVector n = vPlane.Cross(vCur - poly.GetVertex(nPrev));
+		n.Norm();
+		const float fDist = (n.z * vCur.z + n.x * vCur.x) + n.y * vCur.y;
+
+		bool bOutside = true;
+		for (uint32 j = 0; bOutside && j < NUM_BOX_POINTS; ++j)
+			for (uint32 k = 0; bOutside && k < 2; ++k)
+				if (((n.z * pts[k][j].z + n.y * pts[k][j].y) + n.x * pts[k][j].x) - fDist < 0.0f)
+					bOutside = false;
+		if (bOutside)
+			return true;
+	}
+	return false;
+}
+
+
 //--------------------------------------------------------------------------//
 static bool ClipBoxIntoTree2
 (
@@ -966,7 +994,8 @@ static bool ClipBoxIntoTree2
 			{
 				// Have we run into it from the side?
 				if( SurfaceGroupMeets( request, pRoot->m_pPoly ) &&
-					WorldPolyIntersectsAABB( whole_sphere, *pRoot->m_pPoly, box ) )
+					WorldPolyIntersectsAABB( whole_sphere, *pRoot->m_pPoly, box ) &&
+					!(g_bLT2EdgeGate && LT2BoxOutsidePoly( pRoot, move_pts )) )
 				{
 					if( bPushOffIntersecting )
 					{
@@ -1005,7 +1034,8 @@ static bool ClipBoxIntoTree2
 
 						for( count=0; count < MAX_INTERSECT_PUSHBACK_ITERATIONS; count++ )
 						{
-							if( WorldPolyIntersectsAABB( whole_sphere, *pRoot->m_pPoly, box ) )
+							if( WorldPolyIntersectsAABB( whole_sphere, *pRoot->m_pPoly, box ) &&
+								!(g_bLT2EdgeGate && LT2BoxOutsidePoly( pRoot, move_pts )) )
 							{
 								if (!g_bLT1IntersectPushback)
 									P0 += moveDir;
@@ -1917,6 +1947,41 @@ static void LT1SweepStairBox(const LTVector& P0, const LTVector& P1,
 	box.Max += dims;
 }
 
+// LT2StairCorner, which LT1StairStep overrides with its own version
+static bool LT2StairCornerOn()
+{
+	return g_bLT2StairCorner && !g_bLT1StairStep;
+}
+
+// LT2StairCorner: the stair walk's box covers both ends of the move
+static void LT2SweepStairBox(const LTVector& P0, const LTVector& P1,
+                             const LTVector& dims, const LTVector& offset, AABB& box)
+{
+	if (!LT2StairCornerOn())
+		return;
+	const LTVector vStart = P0 + offset, vEnd = P1 + offset;
+	VEC_MIN(box.Min, vStart, vEnd);
+	VEC_MAX(box.Max, vStart, vEnd);
+	box.Min -= dims;
+	box.Max += dims;
+}
+
+// How deep the box's deepest bottom corner is in the plane, or 0 when none is
+static float LT2DeepestCorner(const AABB& box, const LTPlane& plane)
+{
+	float fDeepest = 0.0f;
+	for (int nCorner = 0; nCorner < 4; ++nCorner)
+	{
+		const LTVector vCorner(((nCorner & 1) ? box.Max.x : box.Min.x),
+		                       box.Min.y,
+		                       ((nCorner & 2) ? box.Max.z : box.Min.z));
+		const float fDist = plane.m_Normal.Dot(vCorner) - plane.m_Dist;
+		if (fDist < fDeepest)
+			fDeepest = fDist;
+	}
+	return -fDeepest;
+}
+
 
 //---------------------------------------------------------------------------//
 // Clip an outline into the destination along an axis-aligned plane
@@ -2154,6 +2219,8 @@ static bool StairStep_Segment
 	//setup the box
 	SetupAxisAlignedBox( P0, P1, request.m_Dims, offset, whole_sphere, box );
 	LT1SweepStairBox( P0, P1, request.m_Dims, offset, box );
+	LT2SweepStairBox( P0, P1, request.m_Dims, offset, box );
+	const bool bLT2Corner = LT2StairCornerOn();
 
 	// After a push LT1 moves the same box by the push, leaving its dims and offset alone
 	const bool bLT1SweptStair = g_bLT1StairStep && g_bLT1StairSwept;
@@ -2203,7 +2270,8 @@ static bool StairStep_Segment
 		{
 			// LT1's stair pass only considers a polygon with n.y > 0.3.
 			// At 0.0 a wall tilted by a rounding error counts, and its push can shove an object off a ledge
-			const float fLimit = g_bLT1StairStep ? 0.3f : 0.0f;
+			// LT2StairSteep's lowest is 0.1
+			const float fLimit = g_bLT1StairStep ? 0.3f : (g_bLT2StairSteep ? 0.1f : 0.0f);
 			const float fAllowUpLimit = 0.7071f;//(45 degree angle)
 
 			// Is it something they could step onto?
@@ -2217,7 +2285,7 @@ static bool StairStep_Segment
 					// Does it really intersect?
 					float fMaxY;
 					bool bPolyIntersect;
-					if (request.m_pObject->m_Flags2 & FLAG2_PLAYERCOLLIDE)
+					if ((request.m_pObject->m_Flags2 & FLAG2_PLAYERCOLLIDE) && !(g_bLT2StairBoxTest && bLT2Corner))
 					{
 						bPolyIntersect = StairStep_CylinderPolyIntersect(vCylinderBase, fCylinderHeight, fCylinderRadius, pRoot->m_pPoly, &fMaxY);
 					}
@@ -2236,6 +2304,8 @@ static bool StairStep_Segment
 					{
 						float maxPushAmt = fMaxY - box.Min.y;
 						const LTPlane& root_plane = *pRoot->GetPlane();
+						if (bLT2Corner)
+							maxPushAmt = LT2DeepestCorner(box, root_plane);
 						LTPlane& push_plane = request.m_pCollisionInfo->m_Plane;
 
 						push_plane = root_plane;
@@ -2287,6 +2357,39 @@ static bool StairStep_Segment
 							vLT1Push = root_plane.m_Normal * maxPushAmt;
 						}
 
+						// LT2StairSteep: push the box out of a steep plane horizontally, turn the velocity by the flattened plane,
+						// and stand on the polygon. Jupiter leaves such a plane to the main walk
+						if (g_bLT2StairSteep && !g_bLT1StairStep && root_plane.m_Normal.y < fAllowUpLimit)
+						{
+							LTVector vFlat(root_plane.m_Normal.x, 0.0f, root_plane.m_Normal.z);
+							const float fFlat = vFlat.Mag();
+							const float fDepth = LT2DeepestCorner(box, root_plane);
+							if (fFlat > 0.0001f && fDepth > 0.0f)
+							{
+								vFlat /= fFlat;
+								const LTVector toAdd = vFlat * (fDepth / fFlat);
+
+								++pInfo->m_nHits;
+
+								push_plane.m_Normal = vFlat;
+								DoObjectCollisionResponse( request, pInfo, pRoot, false );
+
+								P0 += toAdd;
+								P1 += toAdd;
+								SetupAxisAlignedBox(P0, P1, request.m_Dims, offset, whole_sphere, box);
+								LT2SweepStairBox(P0, P1, request.m_Dims, offset, box);
+								if (request.m_pObject->m_Flags2 & FLAG2_PLAYERCOLLIDE)
+								{
+									vCylinderBase.x += toAdd.x;
+									vCylinderBase.z += toAdd.z;
+								}
+
+								pInfo->m_pStandingOn = pRoot;
+							}
+							pRoot = pRoot->m_Sides[FrontSide];
+							continue;
+						}
+
 						if( maxPushAmt > 0.0f )
 						{
 							// Add a little fudge
@@ -2296,6 +2399,8 @@ static bool StairStep_Segment
 							LTVector toAdd(0.0f, maxPushAmt, 0.0f);
 							if (g_bLT1StairStep)
 								toAdd = vLT1Push;
+							else if (bLT2Corner)
+								toAdd = root_plane.m_Normal * maxPushAmt;
 
 							// If we can step on this, or we're not stepping up to get on this...
 							// LT1 has neither gate. Its v56 worlds have no SURF_NOTASTEP, and its stair walk accepts anything above normal.y 0.30
@@ -2341,7 +2446,7 @@ static bool StairStep_Segment
 								// Add to P0 and P1 so we don't hit any more polies on
 								// the same plane again.
 								// LT1 moves both endpoints by the same vector along the normal, while Jupiter raises P1 and drags P0 up to match
-								if (g_bLT1StairStep)
+								if (g_bLT1StairStep || bLT2Corner)
 								{
 									P0 += toAdd;
 									P1 += toAdd;
@@ -2365,6 +2470,7 @@ static bool StairStep_Segment
 													whole_sphere,
 													box);
 								LT1SweepStairBox(P0, P1, dims, new_offset, box);
+								LT2SweepStairBox(P0, P1, dims, new_offset, box);
 
 								// Adjust the cylinder
 								if (request.m_pObject->m_Flags2 & FLAG2_PLAYERCOLLIDE)
@@ -2592,7 +2698,7 @@ static bool DH_StairStep
 					else
 					{
 						++pInfo->m_nHits;
-						DoObjectCollisionResponse(request, pInfo, pRoot);
+						DoObjectCollisionResponse(request, pInfo, pRoot, !g_bLT2StairFlat);
 
 						P0 += toAdd;
 						P1 += toAdd;
@@ -2739,6 +2845,75 @@ static bool SimpleBoxBSPIntersect
 }
 
 
+// LT2BoxStatus's sphere test. 1 is clear, 0 is in solid and 2 is across a solid face.
+// With nothing left to walk it answers for the last leaf it reached, as Talon's does
+static int LT2SphereInside(const Node *pRoot, const LTVector &vCenter, float fRadius)
+{
+	const Node *stack[500];
+	int nTop = 0;
+	const Node *p = pRoot;
+
+	for (;;)
+	{
+		while (p->m_Flags & (NF_IN | NF_OUT))
+		{
+			if (nTop == 0)
+				return (p->m_Flags & NF_IN) ? 1 : 0;
+			p = stack[--nTop];
+		}
+
+		const float fDist = p->GetPlane()->DistTo(vCenter);
+		if (fDist > fRadius)
+		{
+			p = p->m_Sides[FrontSide];
+		}
+		else if (fDist < -fRadius)
+		{
+			p = p->m_Sides[BackSide];
+		}
+		else
+		{
+			const Node *pBack = p->m_Sides[BackSide];
+			if (pBack->m_Flags & NF_OUT)
+				return 2;
+			if (nTop < 500)
+				stack[nTop++] = pBack;
+			p = p->m_Sides[FrontSide];
+		}
+	}
+}
+
+// LT2BoxStatus's point test. A point on a plane goes to its back
+static bool LT2PointInSolid(const Node *pRoot, const LTVector &vPt)
+{
+	const Node *p = pRoot;
+	while (!(p->m_Flags & (NF_IN | NF_OUT)))
+		p = p->m_Sides[(p->GetPlane()->DistTo(vPt) > 0.0f) ? FrontSide : BackSide];
+	return (p->m_Flags & NF_OUT) != 0;
+}
+
+// LT2BoxStatus: the box's center, min and max corners, then its sphere, and the polygons only for a sphere across a face.
+// fMinDrop lowers the min corner for its point test alone, so a floor the box only touches counts there (LT2BoxFloorTie)
+bool LT2BoxTouchesBSP(const Node *pRoot, const LTVector &min, const LTVector &max, float fMinDrop)
+{
+	PhysicsSphere box_sphere;
+	box_sphere.m_Center = max - min;
+	box_sphere.m_Center *= 0.5f;
+	box_sphere.m_Radius = box_sphere.m_Center.Mag() + 0.1f;
+	box_sphere.m_Center += min;
+
+	if (LT2PointInSolid(pRoot, box_sphere.m_Center) ||
+		LT2PointInSolid(pRoot, LTVector(min.x, min.y - fMinDrop, min.z)) ||
+		LT2PointInSolid(pRoot, max))
+		return true;
+
+	const int nStatus = LT2SphereInside(pRoot, box_sphere.m_Center, box_sphere.m_Radius);
+	if (nStatus != 2)
+		return nStatus == 0;
+	return SimpleBoxBSPIntersect( AABB(min,max), pRoot, box_sphere );
+}
+
+
 //---------------------------------------------------------------------------//
 bool DoesBoxIntersectBSP
 (
@@ -2752,6 +2927,12 @@ bool DoesBoxIntersectBSP
 	if (bSolid && !g_bLT1ContainerBSP)
 	{
 		return SolidBoxBSPIntersect( AABB(min,max), pRoot );
+	}
+
+	// LT2BoxStatus gives a container the whole test
+	if (bSolid && g_bLT2BoxStatus)
+	{
+		return LT2BoxTouchesBSP(pRoot, min, max, 0.0f);
 	}
 
 	// LT1BoxBSPProbes: LT1's test first probes the box's center, min and max corners, and any of them in solid is a hit.
@@ -2994,7 +3175,8 @@ void CollideWithWorld
 	// LT1ZeroMoveSkip: LT1 skips the walk for a move under 0.0001 on every axis, where Jupiter's stair pass
 	// and world model path still lift and eject an object overlapping the world. A creation teleport is such
 	// a move, so an object placed inside a slope stays there until its first real move pushes it out and touches it.
-	if( g_bLT1ZeroMoveSkip )
+	// LT2ShortMove: a stair stepper's stair pass still runs
+	if( g_bLT1ZeroMoveSkip && (!g_bLT2ShortMove || !(request.m_pObject->m_Flags & FLAG_STAIRSTEP)) )
 	{
 		const LTVector vMove = request.m_NewPos - request.m_OriginalPos;
 		if (fabsf(vMove.x) < 0.0001f && fabsf(vMove.y) < 0.0001f && fabsf(vMove.z) < 0.0001f)
@@ -3047,6 +3229,9 @@ void CollideWithWorld
 
 		// Use half the stair height since that's the amount the adjustments are made by
 		fStairHeight *= 0.5f;
+
+		if (g_bLT2StairQuarterBand)
+			fStairHeight = request.m_Dims.y * 0.25f;
 
 		// LT2_5StairBand: Die Hard's fixed band, which asks no stepper
 		if (g_bLT2_5StairBand)
@@ -3111,7 +3296,10 @@ void CollideWithWorld
 			// Do a cylinder collision
 			LTVector vCollideNormal(0.0f, 0.0f, 0.0f);
 			bool bCylinderCollide;
-			bCylinderCollide = CollideCylinderWithTree( P0, offset, request, pInfo, P1, &vCollideNormal );
+			if (g_bLT2Cylinder)
+				bCylinderCollide = era_lt2_MoveCylinder( request, pInfo, P0, offset, P1 );
+			else
+				bCylinderCollide = CollideCylinderWithTree( P0, offset, request, pInfo, P1, &vCollideNormal );
 
 			// LT2_5CylinderOnce: Die Hard takes one pass and ends the loop, whatever it hit, with no blocker check
 			if (g_bLT2_5CylinderOnce)
@@ -3179,7 +3367,7 @@ void CollideWithWorld
 	pInfo->m_FinalPos = P1;
 
 	// If there was a stair collision, and nothing else, increment the hit count
-	if (!pInfo->m_nHits && bHitStairStep)
+	if (!pInfo->m_nHits && bHitStairStep && !(g_bLT2StairHitFirstWalk && request.m_nRestart))
 		pInfo->m_nHits++;
 }
 
@@ -3333,13 +3521,15 @@ void DoInterObjectCollisionResponse(MoveAbstract *pAbstract,
 
 
 	// Stop their velocities and apply the collision to their acceleration.
-	if(vDotN[0] < 0.0f && (pObj1->m_BPriority <= pObj2->m_BPriority))
+	const bool bStop1 = g_bLT2CollideAway ? (vDotN[0] > 0.0f) : (vDotN[0] < 0.0f);
+	const bool bStop2 = g_bLT2CollideAway ? (vDotN[1] > 0.0f) : (vDotN[1] < 0.0f);
+	if(bStop1 && (pObj1->m_BPriority <= pObj2->m_BPriority))
 	{
 		pObj1->m_InternalFlags |= IFLAG_APPLYPHYSICS;
 		pObj1->m_Velocity += velAdd[0];
 	}
 
-	if(vDotN[1] < 0.0f && (pObj2->m_BPriority <= pObj1->m_BPriority))
+	if(bStop2 && (pObj2->m_BPriority <= pObj1->m_BPriority))
 	{
 		pObj2->m_InternalFlags |= IFLAG_APPLYPHYSICS;
 		pObj2->m_Velocity += velAdd[1];

@@ -15,6 +15,17 @@
 #include <algorithm>
 #include "era_vars.h"
 
+// LTObject::IsTranslucent, and a model with a FadeSpriteTex under LT2FadeSprite
+static bool d3d_IsTranslucentModel(LTObject *pObject)
+{
+	if (pObject->IsTranslucent())
+		return true;
+	if (!g_bLT2FadeSprite)
+		return false;
+	const Model *pModel = pObject->ToModel()->GetModelDB();
+	return pModel && pModel->m_bLT2FadeSprite;
+}
+
 // ---------------------------------------------------------------- //
 // External functions.
 // ---------------------------------------------------------------- //
@@ -31,8 +42,10 @@ void d3d_ProcessModel(LTObject *pObject)
 	if(!g_CV_DrawModels)
 		return;
 
+	const bool bTranslucent = d3d_IsTranslucentModel(pObject);
+
 	//now do further checks based upon solid or translucent
-	if(pObject->IsTranslucent())
+	if(bTranslucent)
 	{
 		if(!g_CV_DrawTranslucentModels)
 			return;
@@ -57,7 +70,7 @@ void d3d_ProcessModel(LTObject *pObject)
 	//same goes for if it is forcing itself to go into that list, is blending
 	//into the current image using additive blending, or is blending into a 
 	//fade sprite texture.
-	if( pObject->IsTranslucent() )
+	if( bTranslucent )
 	{
 		pVisibleSet->m_TranslucentModels.Add(pObject);
 	}

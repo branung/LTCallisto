@@ -156,6 +156,10 @@ void CalcMotion
 			return;
 	}
 
+	// LT2MotionStep: LT1's step, with no era set to select it
+	if (g_bLT2MotionStep && era_lt1_CalcMotion(pInfo, pObj, dr, v, a, bApplyGravity, dt))
+		return;
+
 	bFriction = LTFALSE;
 	timeIntegral = dt * dt * 0.5f;	
 	velocityMagSqr = v.MagSqr();

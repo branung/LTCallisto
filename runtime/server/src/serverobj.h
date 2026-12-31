@@ -46,7 +46,7 @@ class SObjData
 {
 public:
 
-					SObjData() : m_fUpdateInterval(0.0f), m_fUpdateElapsed(0.0f) {
+					SObjData() : m_fUpdateInterval(0.0f), m_fUpdateElapsed(0.0f), m_nLT2UPending(0), m_fLT2UNext(0.0f), m_fLT2ULastChange(0.0f) {
 						uint32 i;
 						for (i=0; i < MAX_MODEL_TEXTURES; i++)		m_pSkins[i] = NULL;
 						for (i=0; i < MAX_MODEL_RENDERSTYLES; i++)	m_pRenderStyles[i] = NULL; }
@@ -69,6 +69,12 @@ public:
 	// LT2AutoDeactivate: SetDeactivationTime's interval, and the countdown
 	float			m_fLT25DeactivationTime;
 	float			m_fLT25DeactivateTimer;
+
+	// LT2UnguaranteedChanged: what changed since the last unguaranteed write (2 position, 4 rotation, 0x20 model info),
+	// when to send it again with no change (0 = never), and the time of the last change
+	uint32			m_nLT2UPending;
+	float			m_fLT2UNext;
+	float			m_fLT2ULastChange;
 	
 	Client			*m_pClient;		// If this is set, this object is a client's object..
 	LPBASECLASS		m_pObject;		// Object type is m_ObjectType.

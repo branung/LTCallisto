@@ -1,4 +1,5 @@
 #include "precompile.h"
+#include "era_vars.h"
 
 #include "d3d_texture.h"
 #include "d3d_convar.h"
@@ -300,7 +301,12 @@ D3DFORMAT CTextureManager::QueryDDFormat1(BPPIdent BPP, uint32 iFlags)
 	else if (iFlags & DTX_BUMPMAP)
 		iFormat = FORMAT_BUMPMAP;
 	else if (!(iFlags & DTX_PREFER16BIT) && g_CV_32BitTextures && g_TextureManager.m_TextureFormats[FORMAT_32BIT].m_bValid)
+	{
+		// LT2TextureAlpha: LT2 loads a texture that names no alpha format as 565, so its alpha is lost
+		if (g_bLT2TextureAlpha && !(iFlags & (DTX_PREFER5551 | DTX_PREFER4444 | DTX_FULLBRITE | DTX_CUBEMAP)))
+			return D3DFMT_X8R8G8B8;
 		iFormat = FORMAT_32BIT;
+	}
 	else if (iFlags & DTX_PREFER5551)
 		iFormat = FORMAT_FULLBRITE;
 	else if (iFlags & DTX_PREFER4444)

@@ -177,7 +177,7 @@ extern int32 g_bLT1_5ModelGouraud;
 extern int32 g_bLT1_5FogLast;
 
 // --------------------------------------------------------------------------
-// LithTech 2.x (NOLF, AVP2)
+// LithTech 2.x (NOLF, AVP2, Might and Magic IX)
 // --------------------------------------------------------------------------
 
 // Networking
@@ -200,6 +200,25 @@ extern int32 g_bLT2ObjectDims;
 extern int32 g_bLT2FrameMoveMin;
 extern int32 g_bLT2StairImpulse;
 extern float g_fLT2StairGap;
+extern int32 g_bLT2WorldBoxGate;
+extern int32 g_bLT2BoxStatus;
+extern int32 g_bLT2BoxFloorTie;
+extern int32 g_bLT2PushNonsolid;
+extern int32 g_bLT2ModelSweep;
+extern int32 g_bLT2StalePushBox;
+extern int32 g_bLT2ShortMove;
+extern int32 g_bLT2CollideAway;
+extern int32 g_bLT2Cylinder;
+extern int32 g_bLT2MotionStep;
+extern int32 g_bLT2EdgeGate;
+extern int32 g_bLT2StairCorner;
+extern int32 g_bLT2StairBoxTest;
+extern int32 g_bLT2StairQuarterBand;
+extern int32 g_bLT2StairHitFirstWalk;
+extern int32 g_bLT2StairSteep;
+extern int32 g_bLT2StairFlat;
+extern int32 g_bLT2RayBoxPhysics;
+extern int32 g_bLT2TerrainNode;
 
 // Rendering
 extern bool g_bLT2ChromaKeyWorldPass;      // drawworldmodel.cpp, set while the chroma-key WorldModels draw
@@ -219,6 +238,12 @@ extern int32 g_bLT2SpriteBias;
 extern int32 g_bLT2WorldModelAdditive;
 extern int32 g_bLT2WorldModelChromaKey;
 extern int32 g_bLT2WorldModelColor;
+extern int32 g_bLT2ClearColor;
+extern int32 g_bLT2DrawDist;
+extern int32 g_bLT2FadeSprite;
+extern int32 g_bLT2ParticleAdditive;
+extern int32 g_bLT2ModelAdditiveFull;
+extern int32 g_bLT2TextureAlpha;
 
 // Models and animation
 extern int32 g_bLT2AnimTransition;
@@ -226,6 +251,8 @@ extern int32 g_bLT2AnimTransitionBit7;
 extern int32 g_bLT2SameModelKeepsAnim;
 extern int32 g_bLT2CurAnim;
 extern int32 g_bLT2CurAnimTime;
+extern int32 g_bLT2KeyTracker;
+extern int32 g_bLT2AnimRate;
 
 // World loading
 extern int32 g_bLT2SurfaceSprite;
@@ -234,9 +261,25 @@ extern int32 g_bLT2WorldPVS;
 // Server
 extern int32 g_bLT2AutoDeactivate;
 extern char g_szLT2ServerWorldName[];
+extern int32 g_bLT2SendNeedsVisible;
+extern int32 g_bLT2UnguaranteedChanged;
+extern int32 g_bLT2ClientPVS;
+extern int32 g_bLT2DeactivateAsk;
+extern int32 g_bLT2NoUpdateMark;
+extern int32 g_bLT2PingSkipMark;
+extern int32 g_bLT2Flags2Send;
+extern int32 g_bLT2SpawnPropsInUpdate;
+
+// Sound
+extern int32 g_bLT2SoundSendRange;
+extern int32 g_bLT2SoundDoneReport;
+extern int32 g_bLT2SoundTypeOnly;
 
 // Client
 extern int32 g_bLT2LocalPreLoadServerName;
+extern int32 g_bLT2ScreenPixel;
+extern int32 g_bLT2StartGameFlags;
+extern int32 g_bLT2DemoNoClearInput;
 
 // --------------------------------------------------------------------------
 // LithTech 2.5 (Die Hard: Nakatomi Plaza)

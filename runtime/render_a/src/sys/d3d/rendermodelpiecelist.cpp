@@ -578,7 +578,13 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 		// An additive or multiply model blends at any stored alpha but 255. An Alpha of 0.999 is stored as 254
 		const bool bLT2FlagBlend = g_bLT2ModelBlend && fAlpha * 255.0f < 254.5f &&
 			(nPieceFlags2 & (FLAG2_ADDITIVE | FLAG2_MULTIPLY));
-		if ((((g_bLT1ObjectColor || g_bLT2ModelBlend) && fAlpha < 0.99f) || bLT2FlagBlend || bLT2_5Blend) &&
+		// LT2ModelAdditiveFull blends an additive model at full alpha as well
+		const bool bLT2AdditiveFull = g_bLT2ModelAdditiveFull && (nPieceFlags2 & FLAG2_ADDITIVE);
+		// So does LT2FadeSprite for its models, by the skin's alpha. The translucent pass draws them, one object at a time
+		const Model *pPieceModel = g_bLT2FadeSprite ? m_cPieceList[nStartPiece].m_pInstance->GetModelDB() : NULL;
+		const bool bLT2FadeSprite = pPieceModel && pPieceModel->m_bLT2FadeSprite;
+		if ((((g_bLT1ObjectColor || g_bLT2ModelBlend) && fAlpha < 0.99f) || bLT2FlagBlend || bLT2_5Blend ||
+			 bLT2AdditiveFull || bLT2FadeSprite) &&
 			pCurrRenderStyle->GetRenderPassCount() == 1 &&
 			pCurrRenderStyle->GetRenderPass(0, &OriginalRenderPass) &&
 			OriginalRenderPass.BlendMode == RENDERSTYLE_NOBLEND)

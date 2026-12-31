@@ -16,6 +16,7 @@
 
 #include "ltmessage_server.h"
 #include "clientflagmask.h"		// ClientFlagMask(): CLIENT_FLAGMASK plus LT1's bit 22
+#include "era_vars.h"
 
 //------------------------------------------------------------------
 //------------------------------------------------------------------
@@ -125,6 +126,7 @@ LTRESULT CLTCommonServer::SetObjectFlags(HOBJECT hObj, const ObjFlagType nFlagTy
 	}
 
 	// Change the flags
+	const uint32 nOldFlags = *pFlags;
 	*pFlags = (*pFlags & ~nMask) | (nFlags & nMask);
 
 	// Take care of anything that has to happen after the flags get modified...
@@ -148,6 +150,15 @@ LTRESULT CLTCommonServer::SetObjectFlags(HOBJECT hObj, const ObjFlagType nFlagTy
         }
 		break;
 		case OFT_Flags2 :
+		{
+			// LT2Flags2Send: only a change to more than FLAG2_PLAYERCOLLIDE is sent, and only while the new flags have it
+			if (!g_bLT2Flags2Send ||
+				(nOldFlags != (*pFlags & ~(uint32)FLAG2_PLAYERCOLLIDE) && (*pFlags & FLAG2_PLAYERCOLLIDE)))
+			{
+				SetObjectChangeFlags(hObj, CF_FLAGS);
+			}
+		}
+		break;
 		case OFT_User :
 		{
             SetObjectChangeFlags(hObj, CF_FLAGS);

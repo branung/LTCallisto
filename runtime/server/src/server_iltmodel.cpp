@@ -281,6 +281,9 @@ LTRESULT CLTModelServer::SetAnimRate(HOBJECT hModel, ANIMTRACKERID TrackerID, fl
 
     CHECK_PARAMS2(pInst && pInst->GetTracker(TrackerID));
 
+    // LT2AnimRate: nothing to send for the rate it already has
+    if (g_bLT2AnimRate && pInst->GetTracker(TrackerID)->m_RateModifier == fRate)
+        return LT_OK;
 
     dResult = ILTModel::SetAnimRate(hModel, TrackerID, fRate);
 

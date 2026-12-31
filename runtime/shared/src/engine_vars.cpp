@@ -369,7 +369,8 @@ int32	g_bLT2WorldModelChromaKey = 0;
 // fog color. LT1ObjectColor's blend without LT1's object color.
 int32	g_bLT2ModelBlend = 0;
 
-// A translucent WorldModel whose polygon 0 is SURF_ADDITIVE is drawn ONE/ONE with the fog color 0, as LT2 draws it
+// A translucent WorldModel whose polygon 0 is SURF_ADDITIVE is drawn ONE/ONE with the fog color 0, as LT2 draws it.
+// 2 keeps the fog color, as Legends of Might and Magic does
 int32	g_bLT2WorldModelAdditive = 0;
 
 // A translucent WorldModel whose polygon 0 is SURF_TRANSPARENT takes its object's color and alpha, as LT2's does,
@@ -495,6 +496,102 @@ int32	g_bLT2_5TrackerSend = 0;
 // Giving a model the model it already has keeps its animation, as LT2 restarts only a tracker that is invalid or on
 // another model. Jupiter restarts every tracker on animation 0
 int32	g_bLT2SameModelKeepsAnim = 0;
+
+// The rest of this group is the engine Might and Magic IX and Legends of Might and Magic share, LithTech's Talon branch.
+
+// Movement and collision, each set on both client and server unless it says otherwise.
+// A move under LT1MoverBoxGate is tested against the main world with the box it ends in too, not the box it sweeps
+int32	g_bLT2WorldBoxGate = 0;
+// The push test asks a box against a BSP by three point probes and a sphere before any polygon, and a container gets the same test
+int32	g_bLT2BoxStatus = 0;
+// With LT2BoxStatus, a standing stair stepper's low corner is probed twice LT2StairGap lower, so its feet count as on the floor
+int32	g_bLT2BoxFloorTie = 0;
+// Every pair of a cylinder mover, or of a move longer than the mover's box, is pushed as a world model is, solid or not
+int32	g_bLT2PushNonsolid = 0;
+// Under LT1MoverBoxGate, a world model or container is tested with the box its move sweeps, so a turning door doesn't pull back what its edge has passed
+int32	g_bLT2ModelSweep = 0;
+// A long move pushed out of a solid box restarts its scan with the box it had before the push, so it can be pushed out twice
+int32	g_bLT2StalePushBox = 0;
+// A world walk runs the stair pass for a move of no length, and only skips the sweep for one under 0.0001 on every axis
+int32	g_bLT2ShortMove = 0;
+// Two colliding boxes lose the velocity that runs away from the other object. Jupiter takes the velocity that runs into it
+int32	g_bLT2CollideAway = 0;
+// The player's cylinder is tested where each step ends and pushed straight out of the nearest edge. Jupiter sweeps it from the start
+int32	g_bLT2Cylinder = 0;
+// The physics step is LT1's whole CalcMotion, without an era set to select it
+int32	g_bLT2MotionStep = 0;
+// A polygon both ends of a box's move straddle counts only when the box is inside the polygon's edges
+int32	g_bLT2EdgeGate = 0;
+// The stair pass measures its lift from the swept box's deepest bottom corner and moves both ends along the plane's normal
+int32	g_bLT2StairCorner = 0;
+// With LT2StairCorner, the stair pass finds a player's polygons with the swept box too, not the player's cylinder
+int32	g_bLT2StairBoxTest = 0;
+// The stair band is a quarter of the box, and no stepper is asked
+int32	g_bLT2StairQuarterBand = 0;
+// A stair lift counts as a hit only on a move's first try
+int32	g_bLT2StairHitFirstWalk = 0;
+// The stair pass also takes a plane steeper than 45 degrees, down to a normal.y of 0.1, and pushes the box out of it horizontally
+int32	g_bLT2StairSteep = 0;
+// With LT2_5StairPass, a plane steeper than 45 degrees turns the velocity by the flattened plane it pushes along, not the polygon's own
+int32	g_bLT2StairFlat = 0;
+// A ray tests a world model or container with FLAG_BOXPHYSICS as its box, not polygon by polygon
+int32	g_bLT2RayBoxPhysics = 0;
+// A terrain section goes on the world tree node it was cut for, so a ray in one cell doesn't meet its neighbors too
+int32	g_bLT2TerrainNode = 0;
+
+// What the server updates and sends. Server only.
+// Only a visible or forced object is sent to a client
+int32	g_bLT2SendNeedsVisible = 0;
+// An object with unguaranteed net flags is sent only after a change or when its own refresh comes due, not on every update
+int32	g_bLT2UnguaranteedChanged = 0;
+// A client is sent what it can see from its view and what is within 10000 units, with the player's own list on top. Needs LT2AutoDeactivate
+int32	g_bLT2ClientPVS = 0;
+// With LT2AutoDeactivate, an object whose countdown ran out is asked with MID_DEACTIVATING, and sleeps at once unless it refuses
+int32	g_bLT2DeactivateAsk = 0;
+// An object whose deactivation time is 0.111 or 0.112 is never updated, which is how the game marks one that needs no updates
+int32	g_bLT2NoUpdateMark = 0;
+// A ping doesn't wake an object with that mark. Needs LT2AutoDeactivate
+int32	g_bLT2PingSkipMark = 0;
+// A change to the second flags word is sent only when it isn't FLAG2_PLAYERCOLLIDE alone and that flag is set
+int32	g_bLT2Flags2Send = 0;
+// An object made by CreateObjectProps can still read its property string in MID_INITIALUPDATE
+int32	g_bLT2SpawnPropsInUpdate = 0;
+
+// Animation. Server only.
+// MID_MODELSTRINGKEY's float says whether the key came from a tracker other than the main one. Jupiter always passes 0
+int32	g_bLT2KeyTracker = 0;
+// Setting an animation rate to the rate it has sends nothing
+int32	g_bLT2AnimRate = 0;
+
+// Sound.
+// A client is told of a sound only within twice its outer radius. Server only
+int32	g_bLT2SoundSendRange = 0;
+// A sound StopAllSounds ended is still updated once, so the client reports it finished to the server. Client only
+int32	g_bLT2SoundDoneReport = 0;
+// A loaded sound buffer is used again only for a file first looked up as a sound. Set on both client and server
+int32	g_bLT2SoundTypeOnly = 0;
+
+// Rendering. Client only.
+// The frame is cleared to the BackgroundR, G and B console variables, not to the color the game passes
+int32	g_bLT2ClearColor = 0;
+// A sprite farther than DrawSpriteDist or a dynamic light farther than DynamicLightDist isn't drawn
+int32	g_bLT2DrawDist = 0;
+// A model whose command string names a FadeSpriteTex is drawn translucent by its skin's own alpha, which is how MM9's trees are cut out
+int32	g_bLT2FadeSprite = 0;
+// Bit 4 of a particle system's flags is additive, not Jupiter's PS_USEROTATION. 1 also draws it with the fog color 0, and 2 keeps the fog color
+int32	g_bLT2ParticleAdditive = 0;
+// A FLAG2_ADDITIVE model is translucent at full alpha too, and with LT2ModelBlend it draws ONE/ONE with the fog color 0
+int32	g_bLT2ModelAdditiveFull = 0;
+// An uncompressed texture without a 4444, 5551 or fullbright flag has no alpha, as LT2 loads it as 565. Read when a texture is created
+int32	g_bLT2TextureAlpha = 0;
+
+// Client only.
+// GetPixel and SetPixel work on the screen, which MM9 reads for its saved game pictures
+int32	g_bLT2ScreenPixel = 0;
+// A local game's StartGame request says whether the world's own objects are loaded and run. MM9 loads a saved game without them
+int32	g_bLT2StartGameFlags = 0;
+// ClearInput does nothing while a demo plays, so a key the recording holds isn't read as a new press
+int32	g_bLT2DemoNoClearInput = 0;
 
 int32	g_CV_MasterPaletteMode = 2;
 
@@ -959,6 +1056,47 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2_5AnimShare", &g_bLT2_5AnimShare),
 	EV_LONG("LT2_5TrackerSend", &g_bLT2_5TrackerSend),
 	EV_LONG("LT2SameModelKeepsAnim", &g_bLT2SameModelKeepsAnim),
+	EV_LONG("LT2WorldBoxGate", &g_bLT2WorldBoxGate),
+	EV_LONG("LT2BoxStatus", &g_bLT2BoxStatus),
+	EV_LONG("LT2BoxFloorTie", &g_bLT2BoxFloorTie),
+	EV_LONG("LT2PushNonsolid", &g_bLT2PushNonsolid),
+	EV_LONG("LT2ModelSweep", &g_bLT2ModelSweep),
+	EV_LONG("LT2StalePushBox", &g_bLT2StalePushBox),
+	EV_LONG("LT2ShortMove", &g_bLT2ShortMove),
+	EV_LONG("LT2CollideAway", &g_bLT2CollideAway),
+	EV_LONG("LT2Cylinder", &g_bLT2Cylinder),
+	EV_LONG("LT2MotionStep", &g_bLT2MotionStep),
+	EV_LONG("LT2EdgeGate", &g_bLT2EdgeGate),
+	EV_LONG("LT2StairCorner", &g_bLT2StairCorner),
+	EV_LONG("LT2StairBoxTest", &g_bLT2StairBoxTest),
+	EV_LONG("LT2StairQuarterBand", &g_bLT2StairQuarterBand),
+	EV_LONG("LT2StairHitFirstWalk", &g_bLT2StairHitFirstWalk),
+	EV_LONG("LT2StairSteep", &g_bLT2StairSteep),
+	EV_LONG("LT2StairFlat", &g_bLT2StairFlat),
+	EV_LONG("LT2RayBoxPhysics", &g_bLT2RayBoxPhysics),
+	EV_LONG("LT2TerrainNode", &g_bLT2TerrainNode),
+	EV_LONG("LT2SendNeedsVisible", &g_bLT2SendNeedsVisible),
+	EV_LONG("LT2UnguaranteedChanged", &g_bLT2UnguaranteedChanged),
+	EV_LONG("LT2ClientPVS", &g_bLT2ClientPVS),
+	EV_LONG("LT2DeactivateAsk", &g_bLT2DeactivateAsk),
+	EV_LONG("LT2NoUpdateMark", &g_bLT2NoUpdateMark),
+	EV_LONG("LT2PingSkipMark", &g_bLT2PingSkipMark),
+	EV_LONG("LT2Flags2Send", &g_bLT2Flags2Send),
+	EV_LONG("LT2SpawnPropsInUpdate", &g_bLT2SpawnPropsInUpdate),
+	EV_LONG("LT2KeyTracker", &g_bLT2KeyTracker),
+	EV_LONG("LT2AnimRate", &g_bLT2AnimRate),
+	EV_LONG("LT2SoundSendRange", &g_bLT2SoundSendRange),
+	EV_LONG("LT2SoundDoneReport", &g_bLT2SoundDoneReport),
+	EV_LONG("LT2SoundTypeOnly", &g_bLT2SoundTypeOnly),
+	EV_LONG("LT2ClearColor", &g_bLT2ClearColor),
+	EV_LONG("LT2DrawDist", &g_bLT2DrawDist),
+	EV_LONG("LT2FadeSprite", &g_bLT2FadeSprite),
+	EV_LONG("LT2ParticleAdditive", &g_bLT2ParticleAdditive),
+	EV_LONG("LT2ModelAdditiveFull", &g_bLT2ModelAdditiveFull),
+	EV_LONG("LT2TextureAlpha", &g_bLT2TextureAlpha),
+	EV_LONG("LT2ScreenPixel", &g_bLT2ScreenPixel),
+	EV_LONG("LT2StartGameFlags", &g_bLT2StartGameFlags),
+	EV_LONG("LT2DemoNoClearInput", &g_bLT2DemoNoClearInput),
 	EV_LONG("FullLightScale", &g_CV_FullLightScale),
 	EV_LONG("ForceClear", &g_CV_ForceClear),
 	EV_LONG("ModelTransitionMS", &g_CV_ModelTransitionMS),

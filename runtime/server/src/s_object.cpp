@@ -202,7 +202,9 @@ void ServerStringKeyCallback(LTAnimTracker *pTracker, AnimKeyFrame *pFrame)
                 if (parse.m_nArgs > 0)
                 {
                     argList.argc = parse.m_nArgs;
-                    pObj->sd->m_pObject->EngineMessageFn(MID_MODELSTRINGKEY, &argList, 0);
+                    // LT2KeyTracker: 1 when the key isn't the main tracker's
+                    const float fData = (g_bLT2KeyTracker && pTracker->m_ID != MAIN_TRACKER) ? 1.0f : 0.0f;
+                    pObj->sd->m_pObject->EngineMessageFn(MID_MODELSTRINGKEY, &argList, fData);
                 }
             }
         }
@@ -729,12 +731,15 @@ void sm_SetObjectStateFlags(LTObject *pObj, uint32 flags)
         if (flags)
         {
             dl_AddTail(&g_pServerMgr->m_Objects, &pObj->sd->m_ListNode, pObj);
-            pObj->sd->m_pObject->OnDeactivate();
+            // LT2DeactivateAsk has already asked the object, and doesn't tell it of a change
+            if (!g_bLT2DeactivateAsk)
+                pObj->sd->m_pObject->OnDeactivate();
         }
         else
         {
             dl_AddHead(&g_pServerMgr->m_Objects, &pObj->sd->m_ListNode, pObj);
-            pObj->sd->m_pObject->OnActivate();
+            if (!g_bLT2DeactivateAsk)
+                pObj->sd->m_pObject->OnActivate();
         }
     }
 }

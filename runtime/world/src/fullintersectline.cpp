@@ -544,7 +544,8 @@ inline bool i_HandlePossibleIntersection(const LTVector& Point1, const LTVector&
             // so we get the correct hpoly information
             // if (HasWorldModel(pServerObj) && !(pServerObj->m_Flags & FLAG_BOXPHYSICS))
             
-            if (HasWorldModel(pServerObj)) 
+            // LT2RayBoxPhysics keeps the test as it was before that
+            if (HasWorldModel(pServerObj) && !(g_bLT2RayBoxPhysics && (pServerObj->m_Flags & FLAG_BOXPHYSICS)))
 			{
 				return i_TestWorldModel(pServerObj->ToWorldModel());
             }

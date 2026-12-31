@@ -16,6 +16,9 @@
 // Not reproduced: objects are filed afresh per walk, ordered within a node by the world tree's insertion stamp,
 // which stands in for LT2's head insertion into the node list.
 //
+// Might and Magic IX's build differs, behind variables of its own. LT2DeactivateAsk asks an object instead of marking it,
+// LT2ClientPVS sends what this walk reaches and wakes it in the same pass, and LT2PingSkipMark leaves some objects asleep.
+//
 // This is all gated behind LT2AutoDeactivate
 
 #include "bdefs.h"
@@ -91,17 +94,33 @@ static void LT25ResetTimer(LTObject *pObj)
 }
 
 // The countdown, run for each active object just before its update in PreUpdateObjects.
-// It never skips the update, because the mark is settled at the end of the frame
-void sm_LT25DeactivateTick(LTObject *pObj)
+// A mark never skips the update, because it's settled at the end of the frame.
+// LT2DeactivateAsk sends MID_DEACTIVATING here instead: an object that answers 0 sleeps at once and its update is skipped,
+// which is what true means, and any other answer starts the countdown again
+bool sm_LT25DeactivateTick(LTObject *pObj)
 {
 	if (!g_bLT2AutoDeactivate)
-		return;
+		return false;
 	SObjData *sd = pObj->sd;
 	if (!sd || sd->m_fLT25DeactivateTimer <= 0.0f || !LT25AutoDeactivateOn())
-		return;
+		return false;
 	sd->m_fLT25DeactivateTimer -= g_pServerMgr->m_FrameTime;
-	if (sd->m_fLT25DeactivateTimer <= 0.0f)
-		pObj->m_InternalFlags |= IFLAG_LT25DEACTIVATENOW;
+	if (sd->m_fLT25DeactivateTimer > 0.0f)
+		return false;
+
+	if (g_bLT2DeactivateAsk)
+	{
+		if (sd->m_pObject && !sd->m_pObject->OnDeactivate())
+		{
+			LT25SetState(pObj, (pObj->m_InternalFlags & (IFLAG_INACTIVE | IFLAG_INACTIVE_TOUCH)) | IFLAG_AUTODEACTIVATED);
+			return true;
+		}
+		sd->m_fLT25DeactivateTimer = sd->m_fLT25DeactivationTime;
+		return false;
+	}
+
+	pObj->m_InternalFlags |= IFLAG_LT25DEACTIVATENOW;
+	return false;
 }
 
 // SetObjectState(OBJSTATE_AUTODEACTIVATE_NOW). False when LT2AutoDeactivate is off, so the caller does what it did before
@@ -132,6 +151,23 @@ static bool LT25ShouldSend(LTObject *pObj)
 		return false;
 	return true;
 }
+
+// LT2ClientPVS's version, where an object must also be visible, not only solid or hit by rays
+bool sm_LT2ShouldSendVisible(LTObject *pObj)
+{
+	return LT25ShouldSend(pObj) && (pObj->m_Flags & (FLAG_FORCECLIENTUPDATE | FLAG_VISIBLE));
+}
+
+// What a walk gathers
+enum EGather
+{
+	GATHER_PING,		// PingObjects: every object, each node's list backwards
+	GATHER_CLIENT,		// What the client would be sent
+	GATHER_VISIBLE		// What LT2ClientPVS sends
+};
+
+// How far LT2ClientPVS looks on each axis when the world has no VisBSP
+static const float kLT2ViewDist = 10000.0f;
 
 namespace
 {
@@ -277,9 +313,8 @@ namespace
 	}
 }
 
-// LT2's DoVisQuery from vPos into the VisBSP. bClient is the client walk's gather: forwards, and only objects the
-// client would be sent. Otherwise it's PingObjects' gather: backwards, and all of them
-static void LT25VisitVisibleObjects(const LTVector &vPos, bool bClient, void (*fn)(LTObject *pObj, void *pUser), void *pUser)
+// LT2's DoVisQuery from vPos into the VisBSP
+static void LT25VisitVisibleObjects(const LTVector &vPos, EGather eGather, void (*fn)(LTObject *pObj, void *pUser), void *pUser)
 {
 	SWalk w;
 	w.m_pBsp = LT25VisBsp();
@@ -295,7 +330,7 @@ static void LT25VisitVisibleObjects(const LTVector &vPos, bool bClient, void (*f
 	}
 
 	// Every server object goes to its node, inactive ones too, which is how they are found to be woken
-	std::vector<LTObject *> unfiled;
+	std::vector<LTObject *> unfiled, always;
 	if (w.m_pBsp)
 		w.m_NodeObjs.resize(w.m_pBsp->m_nVisNodes);
 	LTLink *pHead = &g_pServerMgr->m_Objects.m_Head;
@@ -304,10 +339,31 @@ static void LT25VisitVisibleObjects(const LTVector &vPos, bool bClient, void (*f
 		LTObject *pObj = (LTObject *)pCur->m_pData;
 		if (!pObj || !pObj->sd || !(pObj->m_InternalFlags & IFLAG_INWORLD))
 			continue;
-		if (bClient && !LT25ShouldSend(pObj))
+		if (eGather == GATHER_CLIENT && !LT25ShouldSend(pObj))
 			continue;
+		if (eGather == GATHER_VISIBLE)
+		{
+			if (!sm_LT2ShouldSendVisible(pObj))
+				continue;
+			// A really close object is in no node, and goes last
+			if (pObj->m_Flags & FLAG_REALLYCLOSE)
+			{
+				always.push_back(pObj);
+				continue;
+			}
+			// Nor is an object whose deactivation time is 0.111, so only the force list sends it
+			if (w.m_pBsp && pObj->sd->m_fLT25DeactivationTime == 0.111f)
+				continue;
+		}
 		if (!w.m_pBsp)
 		{
+			if (eGather == GATHER_VISIBLE)
+			{
+				const LTVector vOff = pObj->GetPos() - vPos, vDims = pObj->GetDims();
+				if (fabsf(vOff.x) > vDims.x + kLT2ViewDist || fabsf(vOff.y) > vDims.y + kLT2ViewDist ||
+					fabsf(vOff.z) > vDims.z + kLT2ViewDist)
+					continue;
+			}
 			unfiled.push_back(pObj);
 			continue;
 		}
@@ -321,14 +377,16 @@ static void LT25VisitVisibleObjects(const LTVector &vPos, bool bClient, void (*f
 	{
 		for (size_t i = 0; i < unfiled.size(); ++i)
 			Add(w, unfiled[i]);
+		for (size_t i = 0; i < always.size(); ++i)
+			Add(w, always[i]);
 		return;
 	}
 
-	// A node's list is most recently filed first. The client gather reads it forwards, the default gather backwards
+	// A node's list is most recently filed first. PingObjects' gather reads it backwards, the others forwards
 	for (size_t n = 0; n < w.m_NodeObjs.size(); ++n)
 	{
 		std::stable_sort(w.m_NodeObjs[n].begin(), w.m_NodeObjs[n].end(), FiledLater);
-		if (!bClient)
+		if (eGather == GATHER_PING)
 			std::reverse(w.m_NodeObjs[n].begin(), w.m_NodeObjs[n].end());
 	}
 
@@ -350,6 +408,8 @@ static void LT25VisitVisibleObjects(const LTVector &vPos, bool bClient, void (*f
 			for (size_t i = 0; i < objs.size(); ++i)
 				Add(w, objs[i]);
 		}
+		for (size_t i = 0; i < always.size(); ++i)
+			Add(w, always[i]);
 		return;
 	}
 
@@ -374,6 +434,21 @@ static void LT25VisitVisibleObjects(const LTVector &vPos, bool bClient, void (*f
 		w.m_nBit = 0;
 		Visit(w, pBsp->m_nVisRoot, std::vector<LTObject *>(), 0);
 	}
+	for (size_t i = 0; i < always.size(); ++i)
+		Add(w, always[i]);
+}
+
+// LT2ClientPVS's walk from the client's view, for s_client.cpp
+void sm_LT2VisitClientObjects(Client *pClient, void (*fn)(LTObject *pObj, void *pUser), void *pUser)
+{
+	LT25VisitVisibleObjects(pClient->m_ViewPos, GATHER_VISIBLE, fn, pUser);
+}
+
+// Resets the countdown of an object LT2ClientPVS sent, and wakes it
+void sm_LT2WakeSent(Client *pClient, LTObject *pObj)
+{
+	if (g_bLT2AutoDeactivate && (pClient->m_ClientFlags & CFLAG_LT25AUTOACTIVATE) && LT25AutoDeactivateOn())
+		LT25ResetTimer(pObj);
 }
 
 // LT2's sm_ActivateObjectCB. The ShouldSendToClient test is in the gather
@@ -392,8 +467,15 @@ void sm_LT25ClientActivate(Client *pClient)
 	if (!g_bLT2AutoDeactivate || !pClient || !LT25AutoDeactivateOn())
 		return;
 
+	// LT2ClientPVS wakes what it sends as it sends it
+	if (g_bLT2ClientPVS)
+		return;
+
 	bool bAutoActivate = (pClient->m_ClientFlags & CFLAG_LT25AUTOACTIVATE) != 0;
-	LT25VisitVisibleObjects(pClient->m_ViewPos, true, &LT25ClientActivateCB, &bAutoActivate);
+	// LT2DeactivateAsk marks nothing, so the walk only wakes
+	if (g_bLT2DeactivateAsk && !bAutoActivate)
+		return;
+	LT25VisitVisibleObjects(pClient->m_ViewPos, GATHER_CLIENT, &LT25ClientActivateCB, &bAutoActivate);
 
 	// Die Hard's build marks objects and never puts a marked one to sleep
 	if (g_bLT2_5DeactivateMarkOnly)
@@ -416,6 +498,9 @@ void sm_LT25ClientActivate(Client *pClient)
 
 static void LT25PingCB(LTObject *pObj, void *)
 {
+	if (g_bLT2PingSkipMark &&
+		(pObj->sd->m_fLT25DeactivationTime == 0.111f || pObj->sd->m_fLT25DeactivationTime == 0.112f))
+		return;
 	LT25ResetTimer(pObj);
 }
 
@@ -426,12 +511,15 @@ public:
 
 	virtual void SetDeactivationTime(HOBJECT hObj, float fTime)
 	{
-		if (!g_bLT2AutoDeactivate)
+		// LT2NoUpdateMark reads the time even with no deactivation
+		if (!g_bLT2AutoDeactivate && !g_bLT2NoUpdateMark)
 			return;
 		LTObject *pObj = HandleToServerObj(hObj);
 		if (!pObj || !pObj->sd)
 			return;
 		pObj->sd->m_fLT25DeactivationTime = fTime;
+		if (!g_bLT2AutoDeactivate)
+			return;
 		pObj->sd->m_fLT25DeactivateTimer = fTime;
 		if (pObj->m_InternalFlags & IFLAG_AUTODEACTIVATED)
 			LT25SetState(pObj, pObj->m_InternalFlags & (IFLAG_INACTIVE | IFLAG_INACTIVE_TOUCH));
@@ -445,7 +533,7 @@ public:
 		LTObject *pObj = HandleToServerObj(hObj);
 		if (!pObj || !LT25AutoDeactivateOn())
 			return;
-		LT25VisitVisibleObjects(pObj->GetPos(), false, &LT25PingCB, LTNULL);
+		LT25VisitVisibleObjects(pObj->GetPos(), GATHER_PING, &LT25PingCB, LTNULL);
 	}
 
 	// LT2's si_GetPortalFlags: the flag word of the first portal of that name

@@ -1,7 +1,7 @@
 // The LT1 set's CalcMotion: LT1's physics step (lt1_motion_step.h) on Jupiter's objects.
 // motion.cpp's CalcMotion reaches it through the era set EngineEra 1 selects.
 // Off unless LT1MotionStep is set on both sides, in place of Jupiter's step and the stand vars inside it.
-// Shogo's var table sets it
+// Shogo's var table sets it. LT2MotionStep runs it without an era set
 
 #include "bdefs.h"
 
@@ -37,7 +37,7 @@ namespace
 bool era_lt1_CalcMotion(MotionInfo *pInfo, LTObject *pObj, LTVector &dr, LTVector &v, LTVector &a,
 	bool bApplyGravity, float dt)
 {
-	if (!g_bLT1MotionStep)
+	if (!g_bLT1MotionStep && !g_bLT2MotionStep)
 		return false;
 
 	LT1MotionStep<JupiterObject>::Info in;

@@ -1106,6 +1106,9 @@ public:
 	// The LT2 file's own radius from its header, -1 for any other model. LT2ModelGlobalRadius culls by it.
 	float			m_fLT2GlobalRadius;
 
+	// The command string names a FadeSpriteTex. LT2FadeSprite draws such a model as translucent.
+	bool			m_bLT2FadeSprite;
+
 // Sockets.
 public:
 

@@ -684,7 +684,16 @@ LTRESULT CClientMgr::StartShell(StartGameRequest *pRequest)
             dResult = LT_OK;
             if (pWorldName[0] != 0)
             {
-                dResult = g_pServerMgr->DoStartWorld(pWorldName, LOADWORLD_LOADWORLDOBJECTS|LOADWORLD_RUNWORLD, m_nCurUpdateTimeMS);
+                // LT2StartGameFlags: 2 in the request's flags leaves out the world's objects, and 4 doesn't run the world
+                uint32 nLoadFlags = LOADWORLD_LOADWORLDOBJECTS|LOADWORLD_RUNWORLD;
+                if (g_bLT2StartGameFlags)
+                {
+                    if (pRequest->m_flags & 2)
+                        nLoadFlags &= ~LOADWORLD_LOADWORLDOBJECTS;
+                    if (pRequest->m_flags & 4)
+                        nLoadFlags &= ~LOADWORLD_RUNWORLD;
+                }
+                dResult = g_pServerMgr->DoStartWorld(pWorldName, nLoadFlags, m_nCurUpdateTimeMS);
             }
 
             if (dResult != LT_OK)
@@ -1510,6 +1519,9 @@ void CClientMgr::ProcessAllInput(bool bForceClear) {
 
 LTRESULT CClientMgr::ClearInput()
 {
+    if (g_bLT2DemoNoClearInput && DemoPlaybackLT1().Playing())
+        return LT_OK;
+
     ProcessAllInput(true);
     dsi_ClearKeyDowns();
     dsi_ClearKeyUps();

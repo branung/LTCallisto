@@ -377,7 +377,14 @@ static inline bool DoBoxesIntersect( LTVector &min1, LTVector &max1, LTVector &m
 }
 
 
+// LT2BoxStatus's box against BSP test, in collision.cpp
+bool LT2BoxTouchesBSP(const Node *pRoot, const LTVector &min, const LTVector &max, float fMinDrop);
+
+// LT2BoxFloorTie: the mover, when it was standing as its move began
+static const LTObject *s_pFloorTieMover = LTNULL;
+
 // Determines if the two objects intersect.  Sets bWorldModel to LTTRUE if one of them is a WorldModel.
+// bFloorTie lets LT2BoxFloorTie lower a standing mover's feet
 static bool DoObjectsIntersect
 (
 	LTObject *pObj1,
@@ -389,7 +396,8 @@ static bool DoObjectsIntersect
 	const LTVector &vObjMoveStart,
 	const LTVector &vObjMoveEnd,
 	float boxTolerance,
-	LTBOOL *bWorldModel
+	LTBOOL *bWorldModel,
+	bool bFloorTie = false
 )
 {
 	WorldModelInstance *pWorldModel;
@@ -425,6 +433,15 @@ static bool DoObjectsIntersect
 	if( pWorldModel )
 	{
 		*bWorldModel = true;
+
+		if (g_bLT2BoxStatus && pWorldModel->m_ObjectType != OT_CONTAINER)
+		{
+			// LT2BoxFloorTie drops the feet by twice the gap, because once is lost to the stored box's rounding
+			const bool bDropFeet = bFloorTie && g_bLT2BoxFloorTie && (pOther->m_Flags & FLAG_STAIRSTEP) &&
+				pOther == s_pFloorTieMover;
+			return LT2BoxTouchesBSP(pWorldModel->m_pValidBsp->GetRootNode(), *pOtherMinBox, *pOtherMaxBox,
+				bDropFeet ? 2.0f * g_fLT2StairGap : 0.0f);
+		}
 
 		if( DoesBoxIntersectBSP(pWorldModel->m_pValidBsp->GetRootNode(),
 								*pOtherMinBox,
@@ -1047,7 +1064,11 @@ inline LTBOOL CheckIntersectOnMovement(MoveState *pState, LTObject *pTestObj)
 				{
 					LTVector vDestPos = pState->m_pObj->GetPos();
 					bStopped = DoSolidBBoxCollision(pState, pTestObj, pState->m_vStartPos, vDestPos);
-					pState->m_pObj->SetPos(vDestPos);
+					// LT2StalePushBox: only the position moves, and the box stays where the step ended
+					if (g_bLT2StalePushBox)
+						pState->m_pObj->m_Pos = vDestPos;
+					else
+						pState->m_pObj->SetPos(vDestPos);
 				}
 			}
 			else
@@ -1156,7 +1177,9 @@ inline LTBOOL MaybeCollide(MoveState *pState, LTObject *pTestObj)
 	// LT1 takes this path whenever the move is bigger than the mover's dims on any axis.
 	// Jupiter only takes it for FLAG2_PLAYERCOLLIDE. No LT1 game sets that, so a fast object can pass through geometry
 	LTBOOL bCouldTunnel = LTFALSE;
-	if (g_bLT1TunnelPath || g_bLT1TunnelNonsolid)
+	// LT2ModelSweep: a world model or container mover has no length test, and is tested with its swept box
+	const bool bModelSweep = g_bLT2ModelSweep && HasWorldModel(pState->m_pObj);
+	if (!bModelSweep && (g_bLT1TunnelPath || g_bLT1TunnelNonsolid || g_bLT2PushNonsolid))
 	{
 		const LTVector vMoveDelta = pState->m_vDestPos - pState->m_vStartPos;
 		const LTVector &vMoverDims = pState->m_pObj->GetDims();
@@ -1172,7 +1195,9 @@ inline LTBOOL MaybeCollide(MoveState *pState, LTObject *pTestObj)
 		!pTestObj->IsMainWorldModel();
 
 	// [kef 02/21/99] Player collision (i.e. cylinder) physics can avoid tunneling on their own..
-	if((bPushAway && (((pState->m_pObj->m_Flags2 & FLAG2_PLAYERCOLLIDE) != 0) || bCouldTunnel)) || bTunnelNonsolid)
+	// LT2PushNonsolid: the pair doesn't have to be solid
+	const bool bPushPair = bPushAway || (g_bLT2PushNonsolid && !bModelSweep);
+	if((bPushPair && (((pState->m_pObj->m_Flags2 & FLAG2_PLAYERCOLLIDE) != 0) || bCouldTunnel)) || bTunnelNonsolid)
 	{
 		return CheckIntersectOnMovement(pState, pTestObj);
 	}
@@ -1182,8 +1207,9 @@ inline LTBOOL MaybeCollide(MoveState *pState, LTObject *pTestObj)
 
 		// LT1MoverBoxGate: LT1 checks other objects against the mover's collision box at its destination,
 		// and only uses the box swept along the move to find candidates.
-		// The main world still uses the swept box, as LT1 checks the world separately
-		const bool bDestGate = g_bLT1MoverBoxGate && !pTestObj->IsMainWorldModel();
+		// The main world still uses the swept box, as LT1 checks the world separately, unless LT2WorldBoxGate is set
+		const bool bDestGate = g_bLT1MoverBoxGate && !bModelSweep &&
+			(!pTestObj->IsMainWorldModel() || g_bLT2WorldBoxGate);
 		LTVector *pMoverMin = bDestGate ? &pState->m_pObj->m_MinBox : &pState->m_vMoveMin;
 		LTVector *pMoverMax = bDestGate ? &pState->m_pObj->m_MaxBox : &pState->m_vMoveMax;
 		// LT2_5CollideAll: Die Hard collides every candidate, asking only whether either is a world model
@@ -1198,7 +1224,7 @@ inline LTBOOL MaybeCollide(MoveState *pState, LTObject *pTestObj)
 			bCandidate = DoObjectsIntersect( pState->m_pObj, pTestObj, pMoverMin,
 			pMoverMax, &pTestObj->m_MinBox, &pTestObj->m_MaxBox,
 			pState->m_vStartPos, pState->m_vDestPos,
-			0.0f, &bWorldModel);
+			0.0f, &bWorldModel, bDestGate);
 		if( bCandidate )
 		{
 			//Special case for main world... objects collide with it unless they have
@@ -1973,6 +1999,9 @@ void MoveObject
 		}
 		else
 		{
+			// LT2BoxFloorTie needs to know whether the move began standing
+			const bool bWasStanding = pState->m_pObj->m_pStandingOn != LTNULL;
+
 			if (flags & MO_DETACHSTANDING)
 				DetachObjectStanding( pState->m_pObj );
 
@@ -1986,7 +2015,10 @@ void MoveObject
 			const bool bNonPhysicalSaved = s_bNonPhysicalMove;
 			s_bNonPhysicalMove = g_bLT1NonPhysicalWorldOnly && pState->m_bServer &&
 				!IsPhysical(pState->m_pObj->m_Flags, pState->m_bServer);
+			const LTObject *pFloorTieSaved = s_pFloorTieMover;
+			s_pFloorTieMover = bWasStanding ? pState->m_pObj : LTNULL;
 			DetectAndProcessCollisions(pState, startPos, pState->m_pObj->GetPos());
+			s_pFloorTieMover = pFloorTieSaved;
 			s_bNonPhysicalMove = bNonPhysicalSaved;
 		}
 	}

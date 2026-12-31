@@ -954,6 +954,9 @@ inline bool ShouldSendToClient(const Client *pClient, LTObject *pObject)
 
 	if (!(pObject->m_Flags & FLAG_FORCECLIENTUPDATE)) 
 	{
+		if (g_bLT2SendNeedsVisible && !(pObject->m_Flags & FLAG_VISIBLE))
+			return false;
+
 		// LT2TerrainNotSent: the client makes its own terrain sections
 		if (g_bLT2TerrainNotSent && pObject->m_ObjectType == OT_WORLDMODEL && !(pObject->m_Flags & FLAG_VISIBLE))
 		{
@@ -1036,12 +1039,13 @@ void sm_SendSoundTracks(UpdateInfo *pInfo, CPacket_Write &cPacket)
 		// The range check is simply a network optimization for the SoundTrack data.
 		// Since the SoundTrack data isn't that big to begin with and sending all the sounds really
 		// *shouldn't* be a problem... don't do the range check.
+		// LT2SoundSendRange puts it back for a game whose engine had it.
 						
 		// Check if sound is in range...
-/*	  if (pSoundTrack->m_dwFlags & (PLAYSOUND_3D | PLAYSOUND_AMBIENT))
+		if (g_bLT2SoundSendRange && pInfo->m_pClient->m_pObject && (pSoundTrack->m_dwFlags & (PLAYSOUND_3D | PLAYSOUND_AMBIENT)))
 		{
 			// Check if sound is within 2x its outer radius from the client or the viewer pos...
-			fMaxDistSqr = 4.0f * pSoundTrack->m_fOuterRadius * pSoundTrack->m_fOuterRadius;
+			const float fMaxDistSqr = 4.0f * pSoundTrack->m_fOuterRadius * pSoundTrack->m_fOuterRadius;
 			if ((pSoundTrack->m_vPosition.DistSqr(pInfo->m_pClient->m_pObject->GetPos()) < fMaxDistSqr) || 
 				(pSoundTrack->m_vPosition.DistSqr(pInfo->m_pClient->m_ViewPos) < fMaxDistSqr))
 			{
@@ -1051,7 +1055,6 @@ void sm_SendSoundTracks(UpdateInfo *pInfo, CPacket_Write &cPacket)
 				continue;
 			}
 		}
-*/
 		pObjInfo = &pInfo->m_pClient->m_ObjInfos[GetLinkID(pSoundTrack->m_pIDLink)];
 
 		uint16 nNewId = (uint16)GetLinkID(pSoundTrack->m_pIDLink);
@@ -1264,8 +1267,77 @@ static void LT1ClientObjects(const Client *pClient, std::vector<LT1SendEntry> &o
 	}
 }
 
+// LT2ClientPVS: the objects Might and Magic IX sends a client. What the walk from its view reaches, then the view object,
+// the sky objects and what the view object adds in MID_GETFORCEUPDATEOBJECTS, then every FLAG_FORCECLIENTUPDATE object
+// the last update sent. In s_lt25deactivate.cpp
+bool sm_LT2ShouldSendVisible(LTObject *pObj);
+void sm_LT2VisitClientObjects(Client *pClient, void (*fn)(LTObject *pObj, void *pUser), void *pUser);
+void sm_LT2WakeSent(Client *pClient, LTObject *pObj);
+
+static void LT2SendObject(UpdateInfo *pInfo, LTObject *pObject)
+{
+	// The client has its own main world
+	if (!pObject->IsMainWorldModel())
+		sm_AddObjectChangeInfo(pInfo, pObject, &pInfo->m_pClient->m_ObjInfos[pObject->m_ObjectID]);
+}
+
+static void LT2SendVisible(LTObject *pObject, void *pUser)
+{
+	UpdateInfo *pInfo = (UpdateInfo *)pUser;
+	LT2SendObject(pInfo, pObject);
+	sm_LT2WakeSent(pInfo->m_pClient, pObject);
+	for (Attachment *pAttachment = pObject->m_Attachments; pAttachment; pAttachment = pAttachment->m_pNext)
+	{
+		LTObject *pAttachedObj = sm_FindObject(pAttachment->m_nChildID);
+		if (pAttachedObj && sm_LT2ShouldSendVisible(pAttachedObj))
+			LT2SendObject(pInfo, pAttachedObj);
+	}
+}
+
+static void LT2SendClientObjects(UpdateInfo *pInfo)
+{
+	Client *pClient = pInfo->m_pClient;
+	sm_LT2VisitClientObjects(pClient, &LT2SendVisible, pInfo);
+
+	// MM9's player adds up to about 4000 objects, and isn't told how many fit
+	static LTObject *s_ForceObjects[4096 + MAX_SKYOBJECTS];
+	LT1ForceUpdate force;
+	force.m_Objects = s_ForceObjects;
+	force.m_nObjects = 0;
+
+	LTObject *pViewObj = pClient->m_pAttachmentParent ? pClient->m_pAttachmentParent->m_pObject : pClient->m_pObject;
+	if (pViewObj)
+		force.m_Objects[force.m_nObjects++] = pViewObj;
+	for (uint32 i = 0; i < MAX_SKYOBJECTS; i++)
+	{
+		LTObject *pSky = (g_pServerMgr->m_SkyObjects[i] != 0xFFFF) ? sm_FindObject(g_pServerMgr->m_SkyObjects[i]) : LTNULL;
+		if (pSky)
+			force.m_Objects[force.m_nObjects++] = pSky;
+	}
+	if (pViewObj && pViewObj->sd && pViewObj->sd->m_pObject)
+		pViewObj->sd->m_pObject->EngineMessageFn(kLT1MidGetForceUpdate, &force, 0.0f);
+
+	for (uint32 i = 0; i < force.m_nObjects; i++)
+		if (force.m_Objects[i] && !LT1NullModel(force.m_Objects[i]))
+			LT2SendObject(pInfo, force.m_Objects[i]);
+
+	const SentList &prev = pClient->m_SentLists[pClient->m_iPrevSentList];
+	for (uint32 i = 0; i < prev.m_nObjectIDs; i++)
+	{
+		LTObject *pObject = sm_FindObject(prev.m_ObjectIDs[i]);
+		if (pObject && (pObject->m_Flags & FLAG_FORCECLIENTUPDATE) && !LT1NullModel(pObject))
+			LT2SendObject(pInfo, pObject);
+	}
+}
+
 void SendAllObjectsGuaranteed(ObjectMgr *pObjectMgr, UpdateInfo *pInfo)
 {
+	if (g_bLT2ClientPVS)
+	{
+		LT2SendClientObjects(pInfo);
+		return;
+	}
+
 	if (g_bLT1ClientPVS)
 	{
 		// LT1's set in LT1's order, skipping objects already sent
@@ -1387,9 +1459,58 @@ void SendAllObjectsGuaranteed(ObjectMgr *pObjectMgr, UpdateInfo *pInfo)
 	}
 }
 
+// LT2UnguaranteedChanged: whether to write an object's unguaranteed data now, which is when part of it changed this update
+// or its refresh is due. The next refresh is further off the longer the object has been still, and they stop after 20 seconds
+static bool LT2UnguaranteedDue(LTObject *pObject)
+{
+	SObjData *sd = pObject->sd;
+	const uint32 nNetFlags = sd->m_NetFlags;
+	if (!(nNetFlags & (NETFLAG_POSUNGUARANTEED | NETFLAG_ROTUNGUARANTEED | NETFLAG_ANIMUNGUARANTEED)))
+		return false;
+
+	const float fTime = g_pServerMgr->m_GameTime;
+	if (fTime - sd->m_fLT2ULastChange > 20.0f)
+	{
+		sd->m_fLT2ULastChange = 0.0f;
+		sd->m_fLT2UNext = 0.0f;
+	}
+	else if (sd->m_fLT2UNext != 0.0f && fTime >= sd->m_fLT2UNext)
+	{
+		if (nNetFlags & NETFLAG_POSUNGUARANTEED)	sd->m_nLT2UPending |= 2;
+		if (nNetFlags & NETFLAG_ROTUNGUARANTEED)	sd->m_nLT2UPending |= 4;
+		if (nNetFlags & NETFLAG_ANIMUNGUARANTEED)	sd->m_nLT2UPending |= 0x20;
+	}
+
+	if (!sd->m_nLT2UPending)
+		return false;
+	sd->m_nLT2UPending = 0;
+
+	const float fAge = fTime - sd->m_fLT2ULastChange;
+	float fLo, fHi;
+	if (fAge < 1.0f)		{ fLo = 0.1f; fHi = 0.5f; }
+	else if (fAge < 3.0f)	{ fLo = 0.5f; fHi = 3.0f; }
+	else if (fAge < 10.0f)	{ fLo = 1.5f; fHi = 5.0f; }
+	else					{ fLo = 3.5f; fHi = 6.0f; }
+	sd->m_fLT2UNext = fTime + (fLo + ic_LT1Unit() * (fHi - fLo));
+	return true;
+}
+
 //Handles writing out the unguaranteed data of an object as well as all of its attachments
 static void WriteUnguaranteedDataWithAttachments(LTObject* pObject, CPacket_Write& cUnguaranteed, const uint32 k_nUnguaranteedMask)
 {
+	if (g_bLT2UnguaranteedChanged)
+	{
+		if (LT2UnguaranteedDue(pObject))
+			WriteUnguaranteedInfo(pObject, cUnguaranteed);
+		for (Attachment *pAttachment = pObject->m_Attachments; pAttachment; pAttachment = pAttachment->m_pNext)
+		{
+			LTObject *pAttachedObj = sm_FindObject(pAttachment->m_nChildID);
+			if (pAttachedObj && LT2UnguaranteedDue(pAttachedObj))
+				WriteUnguaranteedInfo(pAttachedObj, cUnguaranteed);
+		}
+		return;
+	}
+
 	//write out the unguaranteed data for the object itself
 	WriteUnguaranteedInfo(pObject, cUnguaranteed);
 
@@ -1447,6 +1568,22 @@ void SendAllObjectsUnguaranteed(ObjectMgr *pObjectMgr, UpdateInfo *pInfo)
 
 	if(bLocalClient)
 	{
+		// With both, the data goes in the order the objects were sent. The client moves its copies in the reverse of that order,
+		// so it decides which of two objects collides with the other
+		if (g_bLT2UnguaranteedChanged && g_bLT2ClientPVS)
+		{
+			for (uint32 i = 0; i < g_pCurSentList->m_nObjectIDs; i++)
+			{
+				LTObject *pObject = sm_FindObject(g_pCurSentList->m_ObjectIDs[i]);
+				if (!pObject || !pObject->sd || (pObject->sd->m_NetFlags & k_nUnguaranteedMask) == 0)
+					continue;
+				if (LT2UnguaranteedDue(pObject))
+					WriteUnguaranteedInfo(pObject, pInfo->m_cUnguaranteed);
+				pInfo->m_pClient->m_ObjInfos[pObject->m_ObjectID].m_nLastSentU = pInfo->m_nUpdateTime;
+			}
+			return;
+		}
+
 		//we are on a local client, we don't need to do queuing, weighting, or anything, everything
 		//can just be sent down
 		for (uint32 i = 0; i < NUM_OBJECTTYPES; i++)
@@ -1459,8 +1596,8 @@ void SendAllObjectsUnguaranteed(ObjectMgr *pObjectMgr, UpdateInfo *pInfo)
 				if ((pObject->sd->m_NetFlags & k_nUnguaranteedMask) == 0)
 					continue;
 
-				// LT1ClientPVS: only objects this update sent
-				if (g_bLT1ClientPVS &&
+				// LT1ClientPVS and LT2UnguaranteedChanged: only objects this update sent
+				if ((g_bLT1ClientPVS || g_bLT2UnguaranteedChanged) &&
 					!(pInfo->m_pClient->m_ObjInfos[pObject->m_ObjectID].m_ChangeFlags & CF_SENTINFO))
 					continue;
 

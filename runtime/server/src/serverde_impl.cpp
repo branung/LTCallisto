@@ -1998,14 +1998,19 @@ LPBASECLASS si_CreateObjectProps(HCLASS hClass, ObjectCreateStruct *pStruct, con
 	uint32 nPreCreateResult = pBaseClass->OnPrecreate(pStruct, PRECREATE_STRINGPROP);
 
 	// Clear out the current object create struct pointer
-	g_pServerMgr->m_pCurOCS = pOldOCS;
+	// LT2SpawnPropsInUpdate keeps it until the object has had MID_INITIALUPDATE
+	if (!g_bLT2SpawnPropsInUpdate)
+		g_pServerMgr->m_pCurOCS = pOldOCS;
 
 	LTRESULT nAddObjectResult;
 	if (nPreCreateResult)
 	{
 		// Class-only objects are done, at this point.
 		if ((pClass->m_pClass->m_ClassFlags & CF_CLASSONLY) != 0)
+		{
+			g_pServerMgr->m_pCurOCS = pOldOCS;
 			return pBaseClass;
+		}
 
 		// Moved the addobjecttoworld to before the destruction of the
 		// properties.  This is consistent with the way objects are added
@@ -2014,6 +2019,7 @@ LPBASECLASS si_CreateObjectProps(HCLASS hClass, ObjectCreateStruct *pStruct, con
 		nAddObjectResult = sm_AddObjectToWorld(pBaseClass, pClass->m_pClass, pStruct,
 			INVALID_OBJECTID, OBJECTCREATED_STRINGPROP, &pObject);
 	}
+	g_pServerMgr->m_pCurOCS = pOldOCS;
 
 	if ((nPreCreateResult) && (nAddObjectResult == LT_OK))
 	{

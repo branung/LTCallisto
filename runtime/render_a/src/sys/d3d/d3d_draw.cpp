@@ -1,4 +1,5 @@
 #include "precompile.h"
+#include "era_vars.h"
 
 #include "d3d_convar.h"
 #include "3d_ops.h"
@@ -316,6 +317,12 @@ void d3d_Clear(LTRect *pRect, uint32 flags, LTRGBColor& ClearColor)
 	if (!PD3DDEVICE) return;
 
 	dwColor = RGB_MAKE(ClearColor.rgb.r,ClearColor.rgb.g,ClearColor.rgb.b);
+
+	// LT2ClearColor: the console's color, not the caller's
+	if (g_bLT2ClearColor)
+		dwColor = 0xff000000 | ((uint32)(int32)(g_CV_BackgroundR.m_Val * 255.0f) << 16)
+			| ((uint32)(int32)(g_CV_BackgroundG.m_Val * 255.0f) << 8)
+			| (uint32)(int32)(g_CV_BackgroundB.m_Val * 255.0f);
 
 	// Not sure if D3D checks if you're just clearing the whole screen but just in case..
 	if (!pRect || (pRect->left == 0 && pRect->top == 0 && 

@@ -26,6 +26,7 @@ define_holder(IClientFileMgr, client_file_mgr);
 
 //a IClientFormatMgr interface
 #include "client_formatmgr.h"
+#include "era_vars.h"
 static IClientFormatMgr *format_mgr;
 define_holder(IClientFormatMgr, format_mgr);
 
@@ -1515,6 +1516,19 @@ LTRESULT cis_GetPixel(HSURFACE hSurface, uint32 x, uint32 y, HLTCOLOR *color)
 	if(!pSurface || x >= pSurface->m_Width || y >= pSurface->m_Height)
 		RETURN_ERROR(1, ILTClient::GetPixel, LT_INVALIDPARAMS);
 
+	// LT2ScreenPixel: the screen surface has no buffer of its own, so it's locked as the screen
+	if(g_bLT2ScreenPixel && cis_IsScreenSurface(pSurface))
+	{
+		long nPitch = 0;
+		pBuffer = (uint8*)cis_LockSurface(pSurface, nPitch);
+		if(!pBuffer)
+			RETURN_ERROR(1, ILTClient::GetPixel, LT_ERROR);
+		pBuffer += y*nPitch + x*g_nScreenPixelBytes;
+		format_mgr->Mgr()->PValueFromFormatColor(&g_ScreenFormat, *((GenericColor*)pBuffer), *color);
+		cis_UnlockSurface(pSurface);
+		return LT_OK;
+	}
+
 	uint32 iPitch = 0;
 	pBuffer = (uint8*)g_pCisRenderStruct->LockSurface(pSurface->m_hBuffer,iPitch);
 	if(!pBuffer)
@@ -1535,6 +1549,19 @@ LTRESULT cis_SetPixel(HSURFACE hSurface, uint32 x, uint32 y, HLTCOLOR color)
 	pSurface = (CisSurface*)hSurface;
 	if(!pSurface || x >= pSurface->m_Width || y >= pSurface->m_Height)
 		RETURN_ERROR(1, ILTClient::SetPixel, LT_INVALIDPARAMS);
+
+	// LT2ScreenPixel: the screen surface has no buffer of its own, so it's locked as the screen
+	if(g_bLT2ScreenPixel && cis_IsScreenSurface(pSurface))
+	{
+		long nPitch = 0;
+		pBuffer = (uint8*)cis_LockSurface(pSurface, nPitch);
+		if(!pBuffer)
+			RETURN_ERROR(1, ILTClient::SetPixel, LT_ERROR);
+		pBuffer += y*nPitch + x*g_nScreenPixelBytes;
+		format_mgr->Mgr()->PValueToFormatColor(&g_ScreenFormat, color, *((GenericColor*)pBuffer));
+		cis_UnlockSurface(pSurface);
+		return LT_OK;
+	}
 
 	uint32 iPitch = 0;
 	pBuffer = (uint8*)g_pCisRenderStruct->LockSurface(pSurface->m_hBuffer,iPitch);

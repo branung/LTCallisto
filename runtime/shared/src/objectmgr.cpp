@@ -336,6 +336,16 @@ bool WorldModelInstance::InsertSpecial(WorldTree *pTree)
 			//we don't actually need to insert this object into the world tree at all
             return LTTRUE;
         }
+        // LT2TerrainNode: the converter gives a section its cell as its box, so its node is the one of that size around its center
+        else if (g_bLT2TerrainNode && (m_pOriginalBsp->GetWorldInfoFlags() & WIF_TERRAIN) &&
+                 strncmp(m_pOriginalBsp->m_WorldName, "#$#", 3) == 0)
+        {
+            WorldTreeNode *pNode = pTree->GetRootNode();
+            while (pNode->HasChildren() && pNode->GetSmallestDim() > LTMAX(m_Dims.x, m_Dims.z) * 2.0f + 1.0f)
+                pNode = pNode->GetChild(m_Pos.x >= pNode->GetCenterX(), m_Pos.z >= pNode->GetCenterZ());
+            pNode->AddObjectToList(&m_Links[0], NOA_Objects);
+            return LTTRUE;
+        }
     }
     return LTFALSE;
 }

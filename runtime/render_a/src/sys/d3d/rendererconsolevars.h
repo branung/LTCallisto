@@ -178,6 +178,13 @@ RCONVAR(g_CV_LightAddPoly, "LightAddPoly", float, 1.0f);
 RCONVAR(g_CV_LightSaturate, "LightSaturate", float, 1.0f);
 RCONVAR(g_CV_DynamicLight, "DynamicLight", int, 1);
 RCONVAR(g_CV_DynamicLightWorld, "DynamicLightWorld", int, 0);
+// How far a dynamic light or a sprite is drawn, read under LT2DrawDist
+RCONVAR(g_CV_DynamicLightDist, "DynamicLightDist", int, 1500);
+RCONVAR(g_CV_DrawSpriteDist, "DrawSpriteDist", int, 2500);
+// The color a frame is cleared to, read under LT2ClearColor
+RCONVAR(g_CV_BackgroundR, "BackgroundR", float, 0.515f);
+RCONVAR(g_CV_BackgroundG, "BackgroundG", float, 0.515f);
+RCONVAR(g_CV_BackgroundB, "BackgroundB", float, 0.515f);
 
 //------------------------------
 // Model Shadows

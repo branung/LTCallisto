@@ -688,6 +688,10 @@ void d3d_ProcessSprite(LTObject *pObject)
 	if (!g_CV_DrawSprites) 
 		return;
 
+	if (g_bLT2DrawDist &&
+		(float)g_CV_DrawSpriteDist.m_Val < (pObject->GetPos() - g_ViewParams.m_Pos).Mag())
+		return;
+
 	VisibleSet *pVisibleSet = d3d_GetVisibleSet();
 	BaseObjectSet *pSet = (pObject->m_Flags & FLAG_SPRITE_NOZ) ? &pVisibleSet->m_NoZSprites : &pVisibleSet->m_TranslucentSprites;
 	pSet->Add(pObject);

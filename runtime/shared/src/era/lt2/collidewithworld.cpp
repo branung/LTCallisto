@@ -96,3 +96,15 @@ bool era_lt2_CollideWithWorld(CollideRequest &request, CollideInfo *pInfo)
 	        request.m_nRestart != 0, pInfo);
 	return true;
 }
+
+// LT2Cylinder: LT2's cylinder move from inside collision.cpp's walk, which has run its own stair pass. True when it hit something
+bool era_lt2_MoveCylinder(CollideRequest &request, CollideInfo *pInfo, const LTVector &P0,
+	const LTVector &vOffset, LTVector &P1)
+{
+	const uint32 nOldHits = pInfo->m_nHits;
+
+	JupiterWorld world(request);
+	LT2WorldSim<JupiterWorld> sim(world);
+	P1 = sim.RunCylinder(request.m_pWalkRoot, P0, P1, vOffset, request.m_Dims, pInfo);
+	return pInfo->m_nHits != nOldHits;
+}

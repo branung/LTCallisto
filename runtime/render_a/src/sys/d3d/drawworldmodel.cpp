@@ -155,7 +155,10 @@ static void d3d_DrawTranslucentWorldModel(const ViewParams& Params, LTObject *pO
 		// LT2's factors, not the FLAG2_ADDITIVE branch's SRCALPHA/ONE below
 		StateSet ssSrcBlend(D3DRS_SRCBLEND, D3DBLEND_ONE);
 		StateSet ssDestBlend(D3DRS_DESTBLEND, D3DBLEND_ONE);
-		StateSet ssFogAddBlend(D3DRS_FOGCOLOR, 0);
+		uint32 nFogColor = 0;
+		if (g_bLT2WorldModelAdditive != 1)
+			D3D_CALL(PD3DDEVICE->GetRenderState(D3DRS_FOGCOLOR, (DWORD*)&nFogColor));
+		StateSet ssFogAddBlend(D3DRS_FOGCOLOR, nFogColor);
 
 		d3d_BeginLT2AdditiveWorldModel(pObj);
 		d3d_DrawSolidWorldModel(Params, pObj);

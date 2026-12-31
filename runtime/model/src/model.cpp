@@ -570,6 +570,7 @@ Model::Model(LAlloc *pAlloc, LAlloc *pDefAlloc) :
 	m_VisRadius = DEFAULT_MODEL_VIS_RADIUS;
 	m_fLT2VisRadius = -1.0f;
 	m_fLT2GlobalRadius = -1.0f;
+	m_bLT2FadeSprite = false;
 
 	m_bShadowEnable = false;
 	m_fShadowSizeX = m_fShadowSizeY = 50.0f;
@@ -988,6 +989,10 @@ void Model::ParseCommandString()
 			{
 				m_bShadowEnable = true;
 			}
+		}
+		else if(parse.m_nArgs >= 2 && stricmp("FadeSpriteTex", parse.m_Args[0]) == 0)
+		{
+			m_bLT2FadeSprite = true;
 		}
 		else if(parse.m_nArgs == 2 && m_fLT2VisRadius >= 0.0f &&
 		        stricmp("VisRadius", parse.m_Args[0]) == 0)

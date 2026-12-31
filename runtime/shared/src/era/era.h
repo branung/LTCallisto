@@ -60,6 +60,8 @@ const EraImplSet &era_Get();
 bool era_lt1_CollideWithWorld(CollideRequest &request, CollideInfo *pInfo);
 bool era_lt1_5_CollideWithWorld(CollideRequest &request, CollideInfo *pInfo);
 bool era_lt2_CollideWithWorld(CollideRequest &request, CollideInfo *pInfo);
+bool era_lt2_MoveCylinder(CollideRequest &request, CollideInfo *pInfo, const LTVector &P0,
+	const LTVector &vOffset, LTVector &P1);
 bool era_lt1_CalcMotion(MotionInfo *pInfo, LTObject *pObj, LTVector &dr, LTVector &v, LTVector &a,
 	bool bApplyGravity, float dt);
 bool era_lt2_5_CalcMotion(MotionInfo *pInfo, LTObject *pObj, LTVector &dr, LTVector &v, LTVector &a,

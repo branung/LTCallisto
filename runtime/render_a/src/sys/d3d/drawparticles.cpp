@@ -1,4 +1,5 @@
 #include "precompile.h"
+#include "era_vars.h"
 
 //IClientShell game client shell object.
 #include "iclientshell.h"
@@ -223,6 +224,12 @@ static inline uint32 CalcParticleColor(const PSParticle* pParticle)
 
 
 
+// Bit 4 isn't rotation under LT2ParticleAdditive
+static inline bool d3d_PSUseRotation(const LTParticleSystem *pSystem)
+{
+	return (pSystem->m_psFlags & PS_USEROTATION) && !g_bLT2ParticleAdditive;
+}
+
 static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *pParticles, int nParticles)
 {
 	//make sure that the number of particles we are drawing is less than a batch,
@@ -243,7 +250,7 @@ static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *
 	uint32			nShade;
 
 	//see if we need to do rotations on these particles
-	if(pSystem->m_psFlags & PS_USEROTATION)
+	if(d3d_PSUseRotation(pSystem))
 	{
 		//we need to consider the rotation of the particles (a bit slower)
 		int nMapIndex;
@@ -472,7 +479,7 @@ void d3d_DrawParticleSystem(const ViewParams& Params, LTParticleSystem *pParticl
 
 	//now if we are rotating, we need to calculate the rotated versions and store them in
 	//the table
-	if(pParticleSystem->m_psFlags & PS_USEROTATION)
+	if(d3d_PSUseRotation(pParticleSystem))
 	{
 		//see if we can bail on caculating the vectors (can be done if the
 		//previous up and right vectors were close enough to the old ones)

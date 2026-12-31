@@ -7,6 +7,7 @@
 #include "drawobjects.h"
 #include "d3d_renderworld.h"
 #include "common_draw.h"
+#include "era_vars.h"
 
 void d3d_DrawParticleSystem(const ViewParams& Params, LTParticleSystem *pParticleSystem);
 
@@ -33,6 +34,14 @@ void d3d_TestAndDrawPS(const ViewParams& Params, LTObject *pObj)
 
 	// Change the blend mode if necessary...
 	d3d_GetBlendStates(pSystem, srcBlend, destBlend, dwFog, dwFogColor);
+	// LT2ParticleAdditive reads bit 4 as additive, and only its value 1 draws the fog black
+	if (g_bLT2ParticleAdditive && (pSystem->m_psFlags & (1 << 4)))
+	{
+		srcBlend = D3DBLEND_ONE;
+		destBlend = D3DBLEND_ONE;
+		if (g_bLT2ParticleAdditive == 1)
+			dwFogColor = 0;
+	}
 	StateSet ssSrcBlend(D3DRS_SRCBLEND, srcBlend);
 	StateSet ssDestBlend(D3DRS_DESTBLEND, destBlend);
 	StateSet ssFog(D3DRS_FOGENABLE, dwFog);

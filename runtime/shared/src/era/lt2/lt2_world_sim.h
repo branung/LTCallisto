@@ -177,6 +177,20 @@ public:
 			pInfo->m_nHits = 1;
 	}
 
+	// The cylinder move alone, for a caller that ran its own stair pass and left the box vBase above the mover (LT2Cylinder).
+	// Returns the move's end, and the hits go into pInfo
+	LTVector RunCylinder(const Node *pRoot, const LTVector &vStart, const LTVector &vEnd,
+	                     const LTVector &vBase, const LTVector &vDims, Info *pInfo)
+	{
+		m_pInfo      = pInfo;
+		m_vMoveStart = vStart;
+		m_vMoveEnd   = vEnd;
+		m_vMoveBase  = vBase;
+		m_vDims      = vDims;
+		MoveCylinder(pRoot, true);
+		return m_vMoveEnd;
+	}
+
 private:
 	// One end of the move against a plane: its corners, its sphere and the range of its distances
 	struct Project
@@ -1360,7 +1374,8 @@ private:
 
 	// Moves the cylinder in steps a little shorter than itself. A step that hits is deflected and run again, up to three times.
 	// The move ends there, or at its start when it still hits.
-	void MoveCylinder(const Node *pRoot)
+	// bTalon is Might and Magic IX's: every step is a fixed part of the radius, and a move over 5000 units isn't tested.
+	void MoveCylinder(const Node *pRoot, bool bTalon = false)
 	{
 		const uint32 nHitsAtStart = m_pInfo->m_nHits;
 		uint32 nHitsLast = m_pInfo->m_nHits;
@@ -1371,7 +1386,7 @@ private:
 		sim.m_fRadius = LTMIN(m_vDims.x, m_vDims.z);
 		sim.m_fHeight = m_vDims.y;
 
-		if (!(sim.m_fRadius >= 0.01f) || !(sim.m_fHeight >= 0.01f))
+		if (!bTalon && (!(sim.m_fRadius >= 0.01f) || !(sim.m_fHeight >= 0.01f)))
 			return;
 
 		LTVector vFrom, vTo, vAt, vDir;
@@ -1391,6 +1406,8 @@ private:
 		float fRemaining = vDir.Mag();
 		if (fRemaining == 0.0f)
 			return;
+		if (bTalon && (fRemaining > 5000.0f || !(sim.m_fRadius > 0.0f)))
+			return;
 
 		LTVector vFlat;
 		vFlat.Init(vDir.x, 0.0f, vDir.z);
@@ -1403,7 +1420,12 @@ private:
 		vDir.z = fSide * vDir.z;
 
 		float fStepShort, fStepLong;
-		if (fAbsY <= sim.m_fHeight * 1.8f && sim.m_fRadius * 0.9f >= fFlat)
+		if (bTalon)
+		{
+			fStepShort = sim.m_fRadius * 0.4f;
+			fStepLong  = sim.m_fRadius * 0.5f;
+		}
+		else if (fAbsY <= sim.m_fHeight * 1.8f && sim.m_fRadius * 0.9f >= fFlat)
 		{
 			fStepShort = fRemaining;
 			fStepLong  = fRemaining;
@@ -1425,7 +1447,7 @@ private:
 			fStepLong  = fDiag * 0.9f;
 		}
 
-		if (!(fStepShort > 0.001f))
+		if (!bTalon && !(fStepShort > 0.001f))
 			return;
 
 		sim.m_vDest = vTo;
