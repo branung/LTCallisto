@@ -278,6 +278,7 @@ extern int32 g_bLT2SoundTypeOnly;
 // Client
 extern int32 g_bLT2LocalPreLoadServerName;
 extern int32 g_bLT2ScreenPixel;
+extern int32 g_bD3DLockScreenReadOnly;
 extern int32 g_bLT2StartGameFlags;
 extern int32 g_bLT2DemoNoClearInput;
 

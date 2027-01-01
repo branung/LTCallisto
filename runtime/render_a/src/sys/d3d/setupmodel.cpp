@@ -105,12 +105,18 @@ static void LT2AddModelLight(CRelevantLightList& LightList, const LTVector& vMod
 	}
 
 	if (pLT2)
+	{
+		// Past the cap LT2 drops a light, and the fixed pipeline's list follows
+		if (pLT2->m_nLights >= nLT2Max)
+			return;
 		pLT2->AddLight(vLightPos, fRadius, vColor, nLT2Max);
+	}
 
 	if (fDist == 0.0f || fRadius <= 0.0f)
 		return;                             // no direction to light from
 
-	float fDistModel = (fModelScale > 0.0f) ? fDist / fModelScale : fDist;
+	// LT2's inverse model transform is a transpose, so the distance is multiplied by the scale
+	float fDistModel = (fModelScale > 0.0f) ? fDist * fModelScale : fDist;
 	float fRadiusSqr = fRadius * fRadius;
 	float fFalloff = (fRadiusSqr - fDistModel * fDistModel) / fRadiusSqr;
 	if (fFalloff <= 0.0f)
@@ -577,6 +583,10 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 		{
 			pLT2 = &Infos.GetLT2Lighting(pInstance->m_nRenderInfoIndex);
 			pLT2->Clear();
+
+			// LT2 drops a light past the cap and never folds one into the ambient, as Jupiter's ranking does.
+			// A draw the shader refuses takes the device's eight in the order they arrive.
+			LightList.SetArrivalOrder(true, nLT2Max);
 		}
 	}
 
@@ -737,7 +747,8 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 		{
 			// (sun - ambient) * amount by N.L on top of the ambient, so the lit side reaches the sun color.
 			// It goes negative where the grid outshines the sun, which D3D's light colors allow.
-			LTVector vSunTerm = (g_pStruct->m_GlobalLightColor - vAmbientLight) * fDirLightAmount;
+			// The scale comes from LT2's transposed inverse.
+			LTVector vSunTerm = (g_pStruct->m_GlobalLightColor - vAmbientLight) * (fDirLightAmount * pInstance->m_Scale.x);
 			RenderLight.SetupDirLight(vLT2SunDir, vSunTerm, FLAG_CASTSHADOWS);
 			LightList.InsertLight(RenderLight, g_pStruct->m_GlobalLightConvertToAmbient);
 			bLT2Sun = false;
@@ -747,7 +758,7 @@ void ModelDraw::SetupModelLight(ModelInstance* pInstance, const ModelHookData& H
 	if (bLT2Sun)
 	{
 		// No grid to read, so the ambient is zero and the lerp is the sum
-		RenderLight.SetupDirLight(vLT2SunDir, g_pStruct->m_GlobalLightColor * fDirLightAmount, FLAG_CASTSHADOWS);
+		RenderLight.SetupDirLight(vLT2SunDir, g_pStruct->m_GlobalLightColor * (fDirLightAmount * pInstance->m_Scale.x), FLAG_CASTSHADOWS);
 		LightList.InsertLight(RenderLight, g_pStruct->m_GlobalLightConvertToAmbient);
 	}
 

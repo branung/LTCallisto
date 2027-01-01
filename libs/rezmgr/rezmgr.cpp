@@ -1453,7 +1453,7 @@ BOOL CRezMgr::ReadEmulationDirectory(CRezFileDirectoryEmulation* pRezFileEmulati
   strcat(sFindPath,"*.*");
 
   // being search for everything in this directory using findfirst and findnext
-  long nFindHandle = _findfirst( sFindPath, &fileinfo );
+  intptr_t nFindHandle = _findfirst( sFindPath, &fileinfo );
   if (nFindHandle >= 0) {
 
     // loop through all entries in this directory

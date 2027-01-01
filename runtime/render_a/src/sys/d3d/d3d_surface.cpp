@@ -13,6 +13,7 @@
 #include "client_formatmgr.h"
 #include "d3d_draw.h"
 #include "rendererconsolevars.h"
+#include "era_vars.h"
 #include "render.h"
 
 #include <vector>
@@ -133,6 +134,49 @@ void d3d_UnlockSurface(HLTBUFFER hSurf)
 	pRSurface->m_pSurface->UnlockRect();
 }
 
+// GetPixel's reads of the screen come from a copy of the back buffer, taken once and kept until something draws.
+// Every lock of the back buffer waits for the GPU, and MM9's saved game picture reads it 30,000 times
+uint32 g_nD3DScreenWrites = 0;
+static std::vector<uint8> s_ScreenCopy;
+static long s_nScreenCopyPitch = 0;
+static uint32 s_nScreenCopyWidth = 0, s_nScreenCopyHeight = 0, s_nScreenCopyBytes = 0;
+static uint32 s_nScreenCopyWrites = 0;
+static bool s_bScreenCopyValid = false;
+static bool s_bScreenLockFromCopy = false;
+
+static bool d3d_LockScreenFromCopy(int left, int top, int right, int bottom, void **pData, long *pPitch)
+{
+	if (!PD3DDEVICE || g_Device.IsIn3D())
+		return false;
+	if (!s_bScreenCopyValid || s_nScreenCopyWrites != g_nD3DScreenWrites)
+	{
+		LPDIRECT3DSURFACE9 pBackBuffer = nullptr;
+		if (FAILED(PD3DDEVICE->GetBackBuffer(0,D3DBACKBUFFER_TYPE_MONO,&pBackBuffer)))	{ return false; }
+		D3DSURFACE_DESC Desc;
+		D3DLOCKED_RECT LockRect;
+		if (FAILED(pBackBuffer->GetDesc(&Desc)))										{ pBackBuffer->Release(); return false; }
+		uint32 nBytes = (Desc.Format == D3DFMT_X8R8G8B8 || Desc.Format == D3DFMT_A8R8G8B8) ? 4 :
+			(Desc.Format == D3DFMT_R5G6B5 || Desc.Format == D3DFMT_X1R5G5B5 || Desc.Format == D3DFMT_A1R5G5B5) ? 2 : 0;
+		if (!nBytes || FAILED(pBackBuffer->LockRect(&LockRect, nullptr, D3DLOCK_READONLY)))	{ pBackBuffer->Release(); return false; }
+		s_nScreenCopyPitch = LockRect.Pitch;
+		s_nScreenCopyWidth = Desc.Width;
+		s_nScreenCopyHeight = Desc.Height;
+		s_nScreenCopyBytes = nBytes;
+		s_ScreenCopy.resize((size_t)LockRect.Pitch * Desc.Height);
+		memcpy(&s_ScreenCopy[0], LockRect.pBits, s_ScreenCopy.size());
+		pBackBuffer->UnlockRect();
+		pBackBuffer->Release();
+		s_nScreenCopyWrites = g_nD3DScreenWrites;
+		s_bScreenCopyValid = true;
+	}
+	if (left < 0 || top < 0 || left >= right || top >= bottom ||
+		(uint32)right > s_nScreenCopyWidth || (uint32)bottom > s_nScreenCopyHeight)
+		return false;
+	*pData = &s_ScreenCopy[(size_t)top * s_nScreenCopyPitch + (size_t)left * s_nScreenCopyBytes];
+	*pPitch = s_nScreenCopyPitch;
+	return true;
+}
+
 bool d3d_LockScreen(int left, int top, int right, int bottom, void **pData, long *pPitch)
 {
 	if (g_bScreenLocked) return false;
@@ -140,6 +184,13 @@ bool d3d_LockScreen(int left, int top, int right, int bottom, void **pData, long
 	g_ScreenLockRect.top	= top;
 	g_ScreenLockRect.right	= right;
 	g_ScreenLockRect.bottom = bottom;
+
+	if (g_bD3DLockScreenReadOnly && d3d_LockScreenFromCopy(left, top, right, bottom, pData, pPitch))
+	{
+		s_bScreenLockFromCopy = true;
+		g_bScreenLocked = true;
+		return true;
+	}
 
 	LPDIRECT3DSURFACE9		pBackBuffer = nullptr;
 	if (FAILED(PD3DDEVICE->GetBackBuffer(0,D3DBACKBUFFER_TYPE_MONO,&pBackBuffer)))	{ return false; }
@@ -159,6 +210,13 @@ bool d3d_LockScreen(int left, int top, int right, int bottom, void **pData, long
 void d3d_UnlockScreen()
 {
 	if (!g_bScreenLocked) return;
+	if (s_bScreenLockFromCopy)
+	{
+		s_bScreenLockFromCopy = false;
+		g_bScreenLocked = false;
+		return;
+	}
+	++g_nD3DScreenWrites;
 
 	LPDIRECT3DSURFACE9		pBackBuffer = nullptr;
 	if (FAILED(PD3DDEVICE->GetBackBuffer(0,D3DBACKBUFFER_TYPE_MONO,&pBackBuffer)))	{ return; }
@@ -197,6 +255,7 @@ void d3d_BlitFromScreen(BlitRequest* pRequest)
 void d3d_ReallyBlitToScreen(BlitRequest *pRequest)
 {
 	RSurface* pRSurface = (RSurface*)pRequest->m_hBuffer;
+	++g_nD3DScreenWrites;
 
 	// Spit out a warning if we're in 3D..
 	if (g_Device.IsIn3D())
@@ -746,6 +805,7 @@ void d3d_MakeCubicEnvMap(const char* pszPrefix, uint32 nSize, const SceneDesc& I
 void d3d_SwapBuffers(uint flags)
 {
 	CSAccess cLoadRenderCSLock(&g_Device.GetLoadRenderCS());
+	++g_nD3DScreenWrites;
 
 	if (!PD3DDEVICE)
 		return;

@@ -44,19 +44,6 @@ static bool IsSmackerFile(const char *pFilename)
 }
 
 extern int32 g_CV_VideoDebug;
-extern const char *g_CV_GameDataDir;
-
-// A movie named relative to the game folder can be loose in the data folder instead
-static const char *FindMovie(const char *pFilename, char *pBuf, size_t nBuf)
-{
-	if (GetFileAttributesA(pFilename) != INVALID_FILE_ATTRIBUTES)
-		return pFilename;
-	if (!g_CV_GameDataDir || !g_CV_GameDataDir[0] || pFilename[0] == '\\' || pFilename[0] == '/' ||
-		(pFilename[0] && pFilename[1] == ':'))
-		return pFilename;
-	LTSNPrintF(pBuf, nBuf, "%s\\%s", g_CV_GameDataDir, pFilename);
-	return GetFileAttributesA(pBuf) != INVALID_FILE_ATTRIBUTES ? pBuf : pFilename;
-}
 
 #ifdef ENABLE_BINK_FFMPEG
 static bool IsBinkFile(const char *pFilename)
@@ -69,9 +56,6 @@ static bool IsBinkFile(const char *pFilename)
 LTRESULT SmackerVideoMgr::CreateScreenVideo(const char *pFilename, uint32 flags, VideoInst* &pVideo)
 {
 	pVideo = NULL;
-
-	char szInData[_MAX_PATH];
-	pFilename = FindMovie(pFilename, szInData, sizeof(szInData));
 
 #ifdef ENABLE_BINK_FFMPEG
 	// Bink 1, the LithTech 2 games' movies
@@ -101,10 +85,17 @@ LTRESULT SmackerVideoMgr::CreateScreenVideo(const char *pFilename, uint32 flags,
 #endif
 	if (g_CV_VideoDebug)
 		dsi_ConsolePrint("Smacker: asked for %s (flags %u), %s", pFilename, flags,
-						 IsSmackerFile(pFilename) ? "ours" : "to DirectShow");
+						 IsSmackerFile(pFilename) ? "ours" : "another format");
 
 	if (!IsSmackerFile(pFilename))
+	{
+#ifdef _WIN32
 		return DShowVideoMgr::CreateScreenVideo(pFilename, flags, pVideo);
+#else
+		dsi_ConsolePrint("Movie: cannot play %s", pFilename);
+		return LT_ERROR;
+#endif
+	}
 
 	SmackerVideoInst *pRet;
 	LT_MEM_TRACK_ALLOC(pRet = new SmackerVideoInst(this), LT_MEM_TYPE_MISC);
@@ -365,6 +356,47 @@ bool SmackerVideoInst::UploadFrame()
 	return true;
 }
 
+static const D3DRENDERSTATETYPE s_MovieRenderStates[] =
+	{ D3DRS_ALPHABLENDENABLE, D3DRS_FOGENABLE, D3DRS_ZENABLE, D3DRS_ZWRITEENABLE };
+static const struct { DWORD nStage; D3DTEXTURESTAGESTATETYPE eState; } s_MovieStageStates[] =
+{
+	{ 0, D3DTSS_COLOROP }, { 0, D3DTSS_COLORARG1 }, { 0, D3DTSS_ALPHAOP }, { 0, D3DTSS_ALPHAARG1 },
+	{ 1, D3DTSS_COLOROP }, { 1, D3DTSS_ALPHAOP }
+};
+static const D3DSAMPLERSTATETYPE s_MovieSamplerStates[] = { D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER };
+
+MovieDrawStates::MovieDrawStates(IDirect3DDevice9 *pDevice) : m_pDevice(pDevice)
+{
+	for (int i = 0; i < kRenderStates; ++i)
+	{
+		DWORD n = 0;
+		m_pDevice->GetRenderState(s_MovieRenderStates[i], &n);
+		m_nRender[i] = n;
+	}
+	for (int i = 0; i < kStageStates; ++i)
+	{
+		DWORD n = 0;
+		m_pDevice->GetTextureStageState(s_MovieStageStates[i].nStage, s_MovieStageStates[i].eState, &n);
+		m_nStage[i] = n;
+	}
+	for (int i = 0; i < kSamplerStates; ++i)
+	{
+		DWORD n = 0;
+		m_pDevice->GetSamplerState(0, s_MovieSamplerStates[i], &n);
+		m_nSampler[i] = n;
+	}
+}
+
+MovieDrawStates::~MovieDrawStates()
+{
+	for (int i = 0; i < kRenderStates; ++i)
+		m_pDevice->SetRenderState(s_MovieRenderStates[i], (DWORD)m_nRender[i]);
+	for (int i = 0; i < kStageStates; ++i)
+		m_pDevice->SetTextureStageState(s_MovieStageStates[i].nStage, s_MovieStageStates[i].eState, (DWORD)m_nStage[i]);
+	for (int i = 0; i < kSamplerStates; ++i)
+		m_pDevice->SetSamplerState(0, s_MovieSamplerStates[i], (DWORD)m_nSampler[i]);
+}
+
 // Fitted to the screen with its shape kept, centered and the rest black, as DShowVideoInst does.
 LTRESULT SmackerVideoInst::DrawVideo()
 {
@@ -423,31 +455,29 @@ LTRESULT SmackerVideoInst::DrawVideo()
 	Verts[2].Init(fRight, fBottom, fTexRight, fTexBottom);
 	Verts[3].Init(fLeft, fBottom, fHalfU, fTexBottom);
 
-	DWORD nMin = 0, nMag = 0;
-	pDevice->GetSamplerState(0, D3DSAMP_MINFILTER, &nMin);
-	pDevice->GetSamplerState(0, D3DSAMP_MAGFILTER, &nMag);
-	pDevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-	pDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+	{
+		MovieDrawStates Saved(pDevice);
+		pDevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+		pDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
 
-	pDevice->SetTexture(0, m_pTexture);
-	pDevice->SetVertexShader(NULL);
-	pDevice->SetFVF(SMACKERVERTEX_FVF);
-	pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-	pDevice->SetRenderState(D3DRS_FOGENABLE, FALSE);
-	pDevice->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
-	pDevice->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-	pDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-	pDevice->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-	pDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-	pDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
-	pDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-	pDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+		pDevice->SetTexture(0, m_pTexture);
+		pDevice->SetVertexShader(NULL);
+		pDevice->SetFVF(SMACKERVERTEX_FVF);
+		pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+		pDevice->SetRenderState(D3DRS_FOGENABLE, FALSE);
+		pDevice->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
+		pDevice->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+		pDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+		pDevice->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		pDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+		pDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+		pDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+		pDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
 
-	pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, Verts, sizeof(SSmackerVertex));
+		pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, Verts, sizeof(SSmackerVertex));
 
-	pDevice->SetTexture(0, NULL);
-	pDevice->SetSamplerState(0, D3DSAMP_MINFILTER, nMin);
-	pDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, nMag);
+		pDevice->SetTexture(0, NULL);
+	}
 
 	if (bSet3DState)
 		r_GetRenderStruct()->End3D();

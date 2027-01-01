@@ -588,6 +588,8 @@ int32	g_bLT2TextureAlpha = 0;
 // Client only.
 // GetPixel and SetPixel work on the screen, which MM9 reads for its saved game pictures
 int32	g_bLT2ScreenPixel = 0;
+// Not a console variable. GetPixel sets it around its screen lock, so the renderer can answer from a copy of the screen
+int32	g_bD3DLockScreenReadOnly = 0;
 // A local game's StartGame request says whether the world's own objects are loaded and run. MM9 loads a saved game without them
 int32	g_bLT2StartGameFlags = 0;
 // ClearInput does nothing while a demo plays, so a key the recording holds isn't read as a new press

@@ -126,6 +126,9 @@ public:
 
 	LTAnimTracker()
 	{
+		// No owner until it's added to a model
+		m_Link.m_pPrev = m_Link.m_pNext = NULL;
+		m_Link.m_pData = NULL;
 /*!
 Movement encoding hint.
 */

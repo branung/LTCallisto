@@ -51,6 +51,10 @@ public:
     // fn is called for each command the client's frame start packet changed, after the new state is stored
     typedef void (*CommandChangeFn)(HCLIENT hClient, int nCommand, bool bOn);
     virtual void SetCommandCallback(CommandChangeFn fn) = 0;
+
+    // The recorded client clock of the demo frame being played, in seconds.
+    // False, leaving *pfTime alone, when no demo is playing
+    virtual bool GetDemoClock(float *pfTime) = 0;
 };
 
 #endif

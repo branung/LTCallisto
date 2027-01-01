@@ -1520,7 +1520,9 @@ LTRESULT cis_GetPixel(HSURFACE hSurface, uint32 x, uint32 y, HLTCOLOR *color)
 	if(g_bLT2ScreenPixel && cis_IsScreenSurface(pSurface))
 	{
 		long nPitch = 0;
+		g_bD3DLockScreenReadOnly = 1;
 		pBuffer = (uint8*)cis_LockSurface(pSurface, nPitch);
+		g_bD3DLockScreenReadOnly = 0;
 		if(!pBuffer)
 			RETURN_ERROR(1, ILTClient::GetPixel, LT_ERROR);
 		pBuffer += y*nPitch + x*g_nScreenPixelBytes;

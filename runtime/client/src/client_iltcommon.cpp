@@ -78,6 +78,7 @@ instantiate_interface(CLTLT2WorldClient, ILTLT2World, Client);
 
 // ILTTalon over the client's world, for Might and Magic. Its world models only while a client shell is running
 #include "talon_impl.h"
+#include "mp3player.h"
 extern LTAnimTracker *g_pClientKeyTracker;		// clientmgr.cpp
 class CLTTalonClient : public CLTTalonImpl
 {
@@ -85,6 +86,16 @@ public:
     declare_interface(CLTTalonClient);
     virtual LTRESULT StopAllSounds() { return GetClientILTSoundMgrImpl()->StopAllSounds(); }
     virtual LTAnimTracker *GetKeyTracker() { return g_pClientKeyTracker; }
+    virtual void MP3Init() { GetMP3Player().Init(); }
+    virtual void MP3Play(const char *pFilename) { GetMP3Player().Play(pFilename); }
+    virtual void MP3Pause() { GetMP3Player().Pause(); }
+    virtual void MP3Resume() { GetMP3Player().Resume(); }
+    virtual void MP3Stop() { GetMP3Player().Stop(); }
+    virtual bool MP3IsPlaying() { return GetMP3Player().IsPlaying(); }
+    virtual uint16 MP3GetVolume() { return GetMP3Player().GetVolume(); }
+    virtual void MP3SetVolume(uint16 nVolume) { GetMP3Player().SetVolume(nVolume); }
+    virtual uint32 MP3GetPosition() { return GetMP3Player().GetPosition(); }
+    virtual void MP3SetPosition(int32 nMS) { GetMP3Player().SetPosition(nMS); }
 protected:
     virtual WorldTree *Tree() { return world_bsp_client->ClientTree(); }
     virtual uint32 NumModels()

@@ -66,7 +66,7 @@ public:
 
     /*!
         Talon's MP3 player, one song at a time. Volumes are 0 to 127 and positions are milliseconds.
-        Neither side has a player yet, so these play nothing and MP3IsPlaying is always false.
+        Only the client's plays. On the server these do nothing.
     */
     virtual void MP3Init() = 0;
     virtual void MP3Play(const char *pFilename) = 0;

@@ -7,6 +7,7 @@
 #include "common_stuff.h"
 #include "FixedPoint.h"
 #include "d3d_utils.h"
+#include "d3d_surface.h"
 #include "renderstruct.h"
 #include "common_draw.h"
 #include "d3d_texture.h"
@@ -308,6 +309,7 @@ void d3d_UpdateGamma()
 void d3d_Clear(LTRect *pRect, uint32 flags, LTRGBColor& ClearColor)
 {
 	CSAccess cLoadRenderCSLock(&g_Device.GetLoadRenderCS());
+	++g_nD3DScreenWrites;
 
 	D3DRECT clearRect, *pClearRect;
 	HRESULT hResult;

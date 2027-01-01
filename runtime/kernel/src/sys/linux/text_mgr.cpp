@@ -659,7 +659,7 @@ static void BlitCoverage(HSURFACE hSurface, const std::vector<uint8>& coverage,
 static HLTFONT tmgr_CreateFont(const char *pFontName, int width, int height,
                                bool bItalic, bool bUnderline, bool bBold)
 {
-    if (height <= 0) return LTNULL;
+    if (height == 0) height = 16;
 
     std::string sFile;
     if (!FindFontFile(pFontName, bBold, bItalic, sFile))
@@ -686,7 +686,9 @@ static HLTFONT tmgr_CreateFont(const char *pFontName, int width, int height,
         return LTNULL;
     }
 
-    pFont->m_ScaleY = stbtt_ScaleForPixelHeight(&pFont->m_Info, (float)height);
+    // As in Windows, a negative height is the character height without the leading
+    pFont->m_ScaleY = height > 0 ? stbtt_ScaleForPixelHeight(&pFont->m_Info, (float)height)
+                                 : stbtt_ScaleForMappingEmToPixels(&pFont->m_Info, (float)-height);
     pFont->m_ScaleX = pFont->m_ScaleY;
 
     // A width scales the font horizontally, as Windows takes it as the average
@@ -717,7 +719,7 @@ static HLTFONT tmgr_CreateFont(const char *pFontName, int width, int height,
     pFont->m_Ascent  = (int)((float)nAscent  * pFont->m_ScaleY + 0.5f);
     pFont->m_Descent = (int)((float)(-nDescent) * pFont->m_ScaleY + 0.5f);
     pFont->m_Height  = pFont->m_Ascent + pFont->m_Descent;
-    if (pFont->m_Height <= 0) pFont->m_Height = height;
+    if (pFont->m_Height <= 0) pFont->m_Height = abs(height);
 
     pFont->m_ExtraSpace = 0;
     pFont->m_bUnderline = bUnderline;

@@ -3822,10 +3822,6 @@ uint32 CUDPDriver::Thread_Listen()
 {
 	uint32 nResult = 0;
 
-	timeval cTimeout;
-	cTimeout.tv_sec = k_nListenThread_Timeout / 1000;
-	cTimeout.tv_usec = (k_nListenThread_Timeout % 1000) * 1000;
-
 	// Ok, we're starting now...
 	m_cEvent_Thread_Listen_Ready.Set();
 
@@ -3906,13 +3902,23 @@ uint32 CUDPDriver::Thread_Listen()
 				if (nSocket < 0 || nSocket >= FD_SETSIZE)
 					break;
 
-				// Reset the read state
-				fd_set aReadSet;
-				FD_ZERO(&aReadSet);
-				FD_SET(nSocket, &aReadSet);
+				// Wait in short slices, because nothing wakes select when the main thread asks for a pause, and joining a
+				// game froze for the whole timeout. The time is set for each slice, as Linux's select counts it down.
+				int status = 0;
+				for (uint32 nWaited = 0; status == 0 && nWaited < k_nListenThread_Timeout; nWaited += 50)
+				{
+					if (m_hEvent_Thread_Listen_Shutdown.IsSet() || m_hEvent_Thread_Listen_Pause.IsSet())
+						break;
 
-				// Wait...
-				int status = select(nSocket + 1, &aReadSet, NULL, NULL, &cTimeout);
+					// Reset the read state
+					fd_set aReadSet;
+					FD_ZERO(&aReadSet);
+					FD_SET(nSocket, &aReadSet);
+					timeval cTimeout;
+					cTimeout.tv_sec = 0;
+					cTimeout.tv_usec = 50 * 1000;
+					status = select(nSocket + 1, &aReadSet, NULL, NULL, &cTimeout);
+				}
 				// Did we time out?
 				if (status == 0)
 				{

@@ -3,6 +3,9 @@
 #include "iltvideomgr.h"
 #include "clientmgr.h"
 #include "sysvideo.h"
+#include "loosefile.h"
+
+extern const char *g_CV_GameDataDir;
 
 //------------------------------------------------------------------
 //------------------------------------------------------------------
@@ -50,7 +53,12 @@ LTRESULT CLTVideoMgr::StartOnScreenVideo(const char *pFilename, uint32 flags, HV
     CHECK_VIDEOMGR(CLTVideoMgr::StartOnScreenVideo);
     CHECK_PARAMS(pFilename, CLTVideoMgr::StartOnScreenVideo);
 
-    return g_pClientMgr->m_pVideoMgr->CreateScreenVideo(pFilename, flags, hVideo);
+    // A movie the game folder lacks can be loose in the data folder instead
+    const std::string sFound = FindLooseFile(pFilename, g_CV_GameDataDir);
+    if (sFound.empty())
+        dsi_ConsolePrint("Movie: no %s", pFilename);
+
+    return g_pClientMgr->m_pVideoMgr->CreateScreenVideo(sFound.empty() ? pFilename : sFound.c_str(), flags, hVideo);
 }
 
 LTRESULT CLTVideoMgr::UpdateVideo(HVIDEO hVideo) {

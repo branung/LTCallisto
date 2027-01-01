@@ -12,25 +12,38 @@
 #include "3d_ops.h"
 #include "de_objects.h"
 #include "era_vars.h"
+#include "rendererconsolevars.h"
 
 namespace
 {
-	IDirect3DVertexShader9*			s_pShader[5];		// by bones per vertex, 2..4
-	IDirect3DVertexDeclaration9*	s_pDecl[5];
-	bool							s_bFailed[5];		// creation refused once: stay on the fixed pipeline
+	// By bones per vertex, 2..4, and the same three + ENV for the chrome pass
+	enum { ENV = 5, NUM_SHADERS = 10 };
+	IDirect3DVertexShader9*			s_pShader[NUM_SHADERS];
+	IDirect3DVertexDeclaration9*	s_pDecl[NUM_SHADERS];
+	bool							s_bFailed[NUM_SHADERS];	// creation refused once: stay on the fixed pipeline
+
+	// The chrome pass's stage 0 texgen, off while the shader makes the coordinates. End puts it back.
+	bool							s_bEnvPass = false;
+	DWORD							s_nSavedTCI = 0, s_nSavedTTF = 0;
+
+	const DWORD* CodeOf(uint32 nBPV, bool bEnv)
+	{
+		if (bEnv)
+			return (const DWORD*)((nBPV == 2) ? g_LT2ModelLightVS_B2_ENV
+								: (nBPV == 3) ? g_LT2ModelLightVS_B3_ENV : g_LT2ModelLightVS_B4_ENV);
+		return (const DWORD*)((nBPV == 2) ? g_LT2ModelLightVS_B2
+							: (nBPV == 3) ? g_LT2ModelLightVS_B3 : g_LT2ModelLightVS_B4);
+	}
 
 	// The engine's indexed-blend FVF, XYZB{n} | LASTBETA_UBYTE4 | NORMAL | TEX1, as a declaration.
 	// Its stride, which Begin checks against the mesh's own, is 12 + 4 (n - 1) + 4 + 12 + 8.
-	bool Create(uint32 nBPV)
+	bool Create(uint32 nBPV, bool bEnv)
 	{
-		if (s_pShader[nBPV] && s_pDecl[nBPV])
+		const uint32 nSlot = nBPV + (bEnv ? ENV : 0);
+		if (s_pShader[nSlot] && s_pDecl[nSlot])
 			return true;
-		if (s_bFailed[nBPV])
+		if (s_bFailed[nSlot])
 			return false;
-
-		const DWORD* pCode = (nBPV == 2) ? (const DWORD*)g_LT2ModelLightVS_B2
-						   : (nBPV == 3) ? (const DWORD*)g_LT2ModelLightVS_B3
-										 : (const DWORD*)g_LT2ModelLightVS_B4;
 
 		const BYTE nWType = (BYTE)(D3DDECLTYPE_FLOAT1 + (nBPV - 2));
 		const WORD nIdx = (WORD)(12 + 4 * (nBPV - 1)), nNrm = (WORD)(nIdx + 4), nTex = (WORD)(nNrm + 12);
@@ -44,14 +57,14 @@ namespace
 			D3DDECL_END()
 		};
 
-		if (FAILED(PD3DDEVICE->CreateVertexShader(pCode, &s_pShader[nBPV])) || !s_pShader[nBPV] ||
-			FAILED(PD3DDEVICE->CreateVertexDeclaration(aElements, &s_pDecl[nBPV])) || !s_pDecl[nBPV])
+		if (FAILED(PD3DDEVICE->CreateVertexShader(CodeOf(nBPV, bEnv), &s_pShader[nSlot])) || !s_pShader[nSlot] ||
+			FAILED(PD3DDEVICE->CreateVertexDeclaration(aElements, &s_pDecl[nSlot])) || !s_pDecl[nSlot])
 		{
-			dsi_ConsolePrint("LT2ModelLights: the %u-bone shader was refused; models stay on the fixed pipeline",
-							 (unsigned)nBPV);
-			if (s_pShader[nBPV]) { s_pShader[nBPV]->Release(); s_pShader[nBPV] = NULL; }
-			if (s_pDecl[nBPV])   { s_pDecl[nBPV]->Release();   s_pDecl[nBPV] = NULL; }
-			s_bFailed[nBPV] = true;
+			dsi_ConsolePrint("LT2ModelLights: the %u-bone%s shader was refused; models stay on the fixed pipeline",
+							 (unsigned)nBPV, bEnv ? " chrome" : "");
+			if (s_pShader[nSlot]) { s_pShader[nSlot]->Release(); s_pShader[nSlot] = NULL; }
+			if (s_pDecl[nSlot])   { s_pDecl[nSlot]->Release();   s_pDecl[nSlot] = NULL; }
+			s_bFailed[nSlot] = true;
 			return false;
 		}
 		return true;
@@ -60,8 +73,9 @@ namespace
 	bool IsOne(const FourFloatColor& c)		{ return c.r == 1.0f && c.g == 1.0f && c.b == 1.0f; }
 	bool IsZero(const FourFloatColor& c)	{ return c.r == 0.0f && c.g == 0.0f && c.b == 0.0f; }
 
-	// The pass is one the shader reproduces: lit, the neutral material, and every active stage reading UV set 0 as it is
-	bool PassIsPlain(CD3DRenderStyle* pRenderStyle, uint32 iRenderPass, float* pAlpha)
+	// The pass is one the shader reproduces: lit, the neutral material, and every active stage reading UV set 0 as it is.
+	// bChrome: the pass is the environment-map style's chrome, whose stage 0 coordinates the shader makes itself
+	bool PassIsPlain(CD3DRenderStyle* pRenderStyle, uint32 iRenderPass, bool bEnvStyle, bool bChrome, float* pAlpha)
 	{
 		RenderPassOp Pass;
 		if (!pRenderStyle || !pRenderStyle->GetRenderPass(iRenderPass, &Pass) || !Pass.DynamicLight)
@@ -71,8 +85,8 @@ namespace
 			return false;
 		// Every NOLF and AVP2 model draws with the backup style, because neither game names a render style.
 		// Its material is Jupiter's (diffuse 0.8), not the game's, and LT2 has no material, so it is not reproduced.
-		// Any other style must be neutral to be drawn here.
-		if (pRenderStyle != g_RenderStateMgr.GetBackupRenderStyle())
+		// The environment-map style has the same material. Any other style must be neutral to be drawn here.
+		if (!bEnvStyle && pRenderStyle != g_RenderStateMgr.GetBackupRenderStyle())
 		{
 			if (!IsOne(Mat.Ambient) || !IsOne(Mat.Diffuse) || !IsZero(Mat.Emissive))
 				return false;
@@ -89,6 +103,8 @@ namespace
 				break;
 			PD3DDEVICE->GetTextureStageState(nStage, D3DTSS_TEXCOORDINDEX, &nTCI);
 			PD3DDEVICE->GetTextureStageState(nStage, D3DTSS_TEXTURETRANSFORMFLAGS, &nTTF);
+			if (bChrome && nStage == 0)
+				continue;
 			if (nTCI != 0 || nTTF != D3DTTFF_DISABLE)
 				return false;		// texgen, a transform or a second UV set: fixed pipeline
 		}
@@ -130,10 +146,22 @@ bool LT2ModelLight_Begin(ModelInstance* pInstance, CD3DRenderStyle* pRenderStyle
 	if (!Rec.m_bValid)
 		return false;
 
+	// LT2's chrome (LT2ModelEnvMap) is two passes, and both must compute positions the same way or the skin misses
+	// the chrome's depth. So whatever refuses one refuses both.
+	const bool bEnvStyle = g_RenderStateMgr.IsEnvMapRenderStyle(pRenderStyle);
+	const bool bChrome = bEnvStyle && iRenderPass == 0;
+	if (bEnvStyle)
+	{
+		if (!g_bLT2ModelEnvMap || nSlots > LT2MODELLIGHT_MAX_SLOTS_ENV)
+			return false;
+		if (!Create(nBonesPerVert, true))
+			return false;
+	}
+
 	float fAlpha = 1.0f;
-	if (!PassIsPlain(pRenderStyle, iRenderPass, &fAlpha))
+	if (!PassIsPlain(pRenderStyle, iRenderPass, bEnvStyle, bChrome, &fAlpha))
 		return false;
-	if (!Create(nBonesPerVert))
+	if (!Create(nBonesPerVert, false))
 		return false;
 
 	// c1-c4 view x projection, c5 view's z column, c6 fog: whatever the device holds for this draw, really-close projection included
@@ -160,15 +188,23 @@ bool LT2ModelLight_Begin(ModelInstance* pInstance, CD3DRenderStyle* pRenderStyle
 	LTVector vPos = pInstance->GetPos(), vScale = pInstance->m_Scale;
 	d3d_SetupTransformation(&vPos, (float*)&pInstance->m_Rotation, &vScale, &mModel);
 	Model* pModelDB = pInstance->GetModelDB();
+	LTMatrix mNormalRef;
+	bool bNormalRef = false;
 	if (pModelDB && pModelDB->m_bNormalRef && pModelDB->m_iNormalRefNode < pModelDB->NumNodes())
 	{
 		LTMatrix mNode;
 		if (pInstance->GetNodeTransform(pModelDB->m_iNormalRefNode, mNode, true))
+		{
 			mModel = mNode * pModelDB->m_mNormalRef;
+			mNormalRef = mModel;
+			bNormalRef = true;
+		}
 	}
 	if (pInstance->m_Flags & FLAG_REALLYCLOSE)
 		mModel = g_ViewParams.m_mInvView * mModel;
-	LTMatrix mInv = mModel.MakeInverse();
+	// LT2's inverse is a transpose, so for a model at scale s it multiplies by s where a true inverse divides.
+	// A light stands s times as far from a scaled model, and the sun's N.L is s times as long.
+	LTMatrix mInv = mModel.MakeInverseTransform();
 
 	SLT2ModelLightMS ms;
 	memset(&ms, 0, sizeof(ms));
@@ -201,8 +237,33 @@ bool LT2ModelLight_Begin(ModelInstance* pInstance, CD3DRenderStyle* pRenderStyle
 	PD3DDEVICE->SetVertexShaderConstantF(5, aViewZ + 8, 1);		// view column 2
 	PD3DDEVICE->SetVertexShaderConstantF(6, aFog, 1);
 	PD3DDEVICE->SetVertexShaderConstantF(LT2MODELLIGHT_C_FIRST, aLight, LT2MODELLIGHT_C_COUNT);
-	PD3DDEVICE->SetVertexDeclaration(s_pDecl[nBonesPerVert]);
-	PD3DDEVICE->SetVertexShader(s_pShader[nBonesPerVert]);
+	s_bEnvPass = bChrome;
+	if (bChrome)
+	{
+		// u and v are rows 0 and 1 of the basis on the model file's normal, times 0.5 / EnvScale, plus the pan.
+		// The basis is the world to camera rotation, times the reference node's transform and pose for a NormalRef model.
+		const LTMatrix& V = g_ViewParams.m_mView;
+		const float fEnvScale = (g_CV_EnvScale.m_Val != 0.0f) ? (float)g_CV_EnvScale.m_Val : 1.0f;
+		const float S = 0.5f / fEnvScale;
+		float aEnv[8];
+		for (int i = 0; i < 2; ++i)
+			for (int j = 0; j < 3; ++j)
+				aEnv[4 * i + j] = S * (bNormalRef ? V.m[i][0] * mNormalRef.m[0][j] + V.m[i][1] * mNormalRef.m[1][j] +
+													V.m[i][2] * mNormalRef.m[2][j]
+												  : V.m[i][j]);
+		aEnv[3] = 0.5f + (float)g_CV_EnvPanSpeed.m_Val * g_ViewParams.m_Pos.x;
+		aEnv[7] = 0.5f + (float)g_CV_EnvPanSpeed.m_Val * g_ViewParams.m_Pos.z;
+		PD3DDEVICE->SetVertexShaderConstantF(LT2MODELLIGHT_C_ENV, aEnv, 2);
+
+		// Under a shader the runtime wants a stage's own index and no transform
+		PD3DDEVICE->GetTextureStageState(0, D3DTSS_TEXCOORDINDEX, &s_nSavedTCI);
+		PD3DDEVICE->GetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, &s_nSavedTTF);
+		PD3DDEVICE->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+		PD3DDEVICE->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	}
+	const uint32 nShader = nBonesPerVert + (bChrome ? ENV : 0);
+	PD3DDEVICE->SetVertexDeclaration(s_pDecl[nShader]);
+	PD3DDEVICE->SetVertexShader(s_pShader[nShader]);
 	return true;
 }
 
@@ -235,11 +296,17 @@ void LT2ModelLight_End(uint32 nFVF)
 {
 	PD3DDEVICE->SetVertexShader(NULL);
 	PD3DDEVICE->SetFVF(nFVF);
+	if (s_bEnvPass)
+	{
+		PD3DDEVICE->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, s_nSavedTCI);
+		PD3DDEVICE->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, s_nSavedTTF);
+		s_bEnvPass = false;
+	}
 }
 
 void LT2ModelLight_FreeDeviceObjects()
 {
-	for (int i = 0; i < 5; ++i)
+	for (int i = 0; i < NUM_SHADERS; ++i)
 	{
 		if (s_pShader[i]) { s_pShader[i]->Release(); s_pShader[i] = NULL; }
 		if (s_pDecl[i])   { s_pDecl[i]->Release();   s_pDecl[i] = NULL; }

@@ -397,7 +397,8 @@ void CPacket_Read::ReadDataRaw(void *pData, uint32 nBytes)
 
 	while ( nBytes )
 	{
-		memcpy ( pData32, iTer.m_pChunk->m_aData, (nBytes >  nByteCap ? nByteCap : ((nBytes+3)/4)*4));
+		// Not rounded up to four, because the caller's buffer is no longer than asked
+		memcpy ( pData32, iTer.m_pChunk->m_aData, (nBytes >  nByteCap ? nByteCap : nBytes));
 
 		if ( nBytes <= nByteCap )
 			return;

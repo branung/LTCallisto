@@ -8,6 +8,7 @@
 #include "d3d_shell.h"
 #include "common_stuff.h"
 #include "d3d_utils.h"
+#include "d3d_surface.h"
 #include "renderstruct.h"
 #include "3d_ops.h"
 #include "d3d_texture.h"
@@ -751,6 +752,7 @@ bool CD3D_Device::Standby()
 bool CD3D_Device::Start3D()
 {
 	CSAccess cLoadRenderCSLock(&g_Device.GetLoadRenderCS());
+	++g_nD3DScreenWrites;
 
 	if (g_Device.m_bIn3D || !g_Device.m_pD3DDevice)
 		return false;
@@ -768,6 +770,7 @@ bool CD3D_Device::Start3D()
 bool CD3D_Device::End3D()
 {
 	CSAccess cLoadRenderCSLock(&g_Device.GetLoadRenderCS());
+	++g_nD3DScreenWrites;
 
 	if (!g_Device.m_bIn3D || !g_Device.m_pD3DDevice)
 		return false;

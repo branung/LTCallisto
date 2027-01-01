@@ -82,7 +82,8 @@ void CMapWordToPtr::RemoveAll()
 
 	m_nCount = 0;
 	m_pFreeList = LTNULL;
-	m_pBlocks->FreeDataChain();
+	if (m_pBlocks)
+		m_pBlocks->FreeDataChain();
 	m_pBlocks = LTNULL;
 }
 

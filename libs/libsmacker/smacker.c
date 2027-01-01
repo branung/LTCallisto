@@ -949,7 +949,8 @@ void smk_close(smk s)
 		if (s->video.tree[u].tree) free(s->video.tree[u].tree);
 	}
 
-	smk_free(s->video.frame);
+	/* a file that failed to open part way lacks some of these, and smk_free asserts on NULL */
+	if (s->video.frame) smk_free(s->video.frame);
 
 	/* free audio sub-components */
 	for (u = 0; u < 7; u++) {
@@ -957,15 +958,15 @@ void smk_close(smk s)
 			smk_free(s->audio[u].buffer);
 	}
 
-	smk_free(s->keyframe);
-	smk_free(s->frame_type);
+	if (s->keyframe) smk_free(s->keyframe);
+	if (s->frame_type) smk_free(s->frame_type);
 
 	if (s->mode == SMK_MODE_DISK) {
 		/* disk-mode */
 		if (s->source.file.fp)
 			fclose(s->source.file.fp);
 
-		smk_free(s->source.file.chunk_offset);
+		if (s->source.file.chunk_offset) smk_free(s->source.file.chunk_offset);
 	} else {
 		/* mem-mode */
 		if (s->source.chunk_data != NULL) {
@@ -976,7 +977,7 @@ void smk_close(smk s)
 		}
 	}
 
-	smk_free(s->chunk_size);
+	if (s->chunk_size) smk_free(s->chunk_size);
 	smk_free(s);
 }
 

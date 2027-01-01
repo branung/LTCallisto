@@ -87,6 +87,9 @@ set(exec_src
 	../kernel/src/debugging.cpp
 	src/debuggraphmgr.cpp
 	src/demoplay_lt1.cpp
+	src/loosefile.cpp
+	src/mp3player.cpp
+	src/mp3stream.cpp
 	../shared/src/dhashtable.cpp
 	../shared/src/dtxmgr.cpp
 	../shared/src/dtxmgr_lt1.cpp
@@ -271,7 +274,8 @@ else (ENABLE_DIRECTMUSIC)
     )
 endif (ENABLE_DIRECTMUSIC)
 
-if (WIN32 AND ENABLE_SMACKER)
+# They draw through D3D9, so elsewhere they need the DXVK renderer
+if ((WIN32 OR ENABLE_DXVK) AND ENABLE_SMACKER)
 	set(exec_src ${exec_src}
 		../kernel/src/sys/win/smackervideomgrimpl.cpp)
 	add_definitions(-DENABLE_SMACKER)
@@ -345,6 +349,9 @@ include_directories(src
 	../controlfilemgr
 	../server/src
 	${SDL2_INCLUDE_DIRS})
+
+# miniaudio.h, whose dr_mp3 decodes the MP3 player's songs
+set_source_files_properties(src/mp3stream.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/libs/dmusic/examples")
 
 if(WIN32)
 	include_directories(../kernel/src/sys/win

@@ -133,7 +133,7 @@ public:
         return ic_GetAnimName(hObj, (HMODELANIM)nAnim);
     }
 
-    // No MP3 player yet
+    // Only the client has a player
     virtual void MP3Init() {}
     virtual void MP3Play(const char *) {}
     virtual void MP3Pause() {}

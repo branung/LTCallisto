@@ -104,6 +104,7 @@ public:
 
 	// LT1's model environment map
 	CD3DRenderStyle*	GetEnvMapRenderStyle(bool bReallyClose);
+	bool				IsEnvMapRenderStyle(const CD3DRenderStyle* pStyle) const			{ return pStyle && (pStyle == m_pEnvMapRenderStyle || pStyle == m_pEnvMapRenderStyleRC); }
 // NOTE: The texture list needs to change to be device independent...
 
 private:

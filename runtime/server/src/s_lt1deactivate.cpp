@@ -195,6 +195,17 @@ public:
 	{
 		s_pfnLT1CommandChange = fn;
 	}
+
+	virtual bool GetDemoClock(float *pfTime)
+	{
+		extern int32 g_nDemoClockMS;
+		extern float g_fDemoClientTime;
+		if (!g_nDemoClockMS)
+			return false;
+		if (pfTime)
+			*pfTime = g_fDemoClientTime;
+		return true;
+	}
 };
 
 define_interface(CLTLT1Server, ILTLT1Server);

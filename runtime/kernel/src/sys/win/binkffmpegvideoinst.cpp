@@ -26,6 +26,11 @@ extern "C"
 #include "libavutil/error.h"
 }
 
+#ifndef _WIN32
+#define _ftelli64 ftello
+#define _fseeki64 fseeko
+#endif
+
 extern int32 g_CV_VideoDebug;
 
 namespace
@@ -504,31 +509,29 @@ LTRESULT BinkFFmpegVideoInst::DrawVideo()
 	Verts[2].Init(fRight, fBottom, fTexRight, fTexBottom);
 	Verts[3].Init(fLeft, fBottom, fHalfU, fTexBottom);
 
-	DWORD nMin = 0, nMag = 0;
-	pDevice->GetSamplerState(0, D3DSAMP_MINFILTER, &nMin);
-	pDevice->GetSamplerState(0, D3DSAMP_MAGFILTER, &nMag);
-	pDevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-	pDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+	{
+		MovieDrawStates Saved(pDevice);
+		pDevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+		pDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
 
-	pDevice->SetTexture(0, m_pTexture);
-	pDevice->SetVertexShader(NULL);
-	pDevice->SetFVF(kBinkVertexFVF);
-	pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-	pDevice->SetRenderState(D3DRS_FOGENABLE, FALSE);
-	pDevice->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
-	pDevice->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-	pDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-	pDevice->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-	pDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-	pDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
-	pDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-	pDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+		pDevice->SetTexture(0, m_pTexture);
+		pDevice->SetVertexShader(NULL);
+		pDevice->SetFVF(kBinkVertexFVF);
+		pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+		pDevice->SetRenderState(D3DRS_FOGENABLE, FALSE);
+		pDevice->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
+		pDevice->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+		pDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+		pDevice->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		pDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+		pDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+		pDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+		pDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
 
-	pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, Verts, sizeof(SBinkVertex));
+		pDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, Verts, sizeof(SBinkVertex));
 
-	pDevice->SetTexture(0, NULL);
-	pDevice->SetSamplerState(0, D3DSAMP_MINFILTER, nMin);
-	pDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, nMag);
+		pDevice->SetTexture(0, NULL);
+	}
 
 	if (bSet3DState)
 		r_GetRenderStruct()->End3D();

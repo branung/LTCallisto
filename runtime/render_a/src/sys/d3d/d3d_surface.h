@@ -57,6 +57,9 @@ struct RSurface
 
 void d3d_ReallyBlitToScreen(BlitRequest *pRequest);
 
+// Counts what can change the back buffer outside a 3D block, so d3d_LockScreen knows when its copy is stale
+extern uint32 g_nD3DScreenWrites;
+
 #endif 
 
 

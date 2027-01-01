@@ -27,6 +27,7 @@
 #include "musicdriver.h"
 
 #include "soundmgr.h"
+#include "mp3player.h"
 #include "clientmgr.h"
 #include "consolecommands.h"
 #include "console.h"
@@ -1797,6 +1798,9 @@ void CClientMgr::Term()
     memset((void*)m_SkyObjects, 0xFF, sizeof(m_SkyObjects));
 
     GetClientILTSoundMgrImpl()->Term();
+
+    // Kill the MP3 player
+    GetMP3Player().Term();
 
     // Kill the music driver...
     AppTermMusic();

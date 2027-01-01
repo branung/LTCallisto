@@ -1,40 +1,49 @@
 #include "bdefs.h"
 #include "videomgr.h"
 
-LTRESULT VideoInst::DrawVideo()
-{
-    return LT_OK;
-}
-int VideoInst::GetVideoStatus()
-{
-    return 0;
-}
-LTRESULT VideoInst::Update()
-{
-    return LT_OK;
-}
-void VideoInst::Release(){}
+#ifdef ENABLE_SMACKER
+#include "../win/smackervideomgrimpl.h"
+#endif
 
-bool VideoMgr::CreateScreenVideo(const char *,uint32, VideoInst*&) 
+extern int32 g_CV_VideoDebug;
+
+void VideoMgr::UpdateVideos()
 {
-    return true;
-}
+	uint32 nRunning = 0;
+	for (MPOS pos = m_Videos; pos; )
+	{
+		VideoInst *pVideo = m_Videos.GetNext(pos);
 
-void VideoMgr::OnRenderInit() {}
+		pVideo->Update();
 
-void VideoMgr::UpdateVideos() 
-{
-    uint32 running=0;
+		if (pVideo->GetVideoStatus() == LT_OK)
+			++nRunning;
+	}
 
-    for(MPOS pos=m_Videos; pos;)
-    {
-        VideoInst *pVideo = m_Videos.GetNext(pos);
-        pVideo->Update();
-        if(pVideo->GetVideoStatus() != 0)
-            ++running;
-    }
+	if (g_CV_VideoDebug)
+		dsi_ConsolePrint("%d videos, %d active", m_Videos.GetSize(), nRunning);
 }
 
-VideoMgr* CreateVideoMgr(const char *pName) {
-    return new VideoMgr();
+void VideoMgr::OnRenderInit()
+{
+	for (MPOS pos = m_Videos; pos; )
+		m_Videos.GetNext(pos)->OnRenderInit();
+}
+
+void VideoMgr::OnRenderTerm()
+{
+	for (MPOS pos = m_Videos; pos; )
+		m_Videos.GetNext(pos)->OnRenderTerm();
+}
+
+// NULL in a build with no movie player. ILTVideoMgr then answers an error, and the games go on without the movie
+VideoMgr* CreateVideoMgr(const char *)
+{
+#ifdef ENABLE_SMACKER
+	VideoMgr *pMgr;
+	LT_MEM_TRACK_ALLOC(pMgr = new SmackerVideoMgr(), LT_MEM_TYPE_MISC);
+	return pMgr;
+#else
+	return NULL;
+#endif
 }

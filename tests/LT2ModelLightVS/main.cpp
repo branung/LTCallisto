@@ -15,15 +15,18 @@
 //   skinning  A random palette of eight 4x3 matrices and random weights and indices. Each vertex is solved
 //             backwards so that, if the shader blends the palette as the fixed pipeline's indexed vertex
 //             blending does, it lands on a chosen pixel. The pixel must be lit.
+//   chrome    The _ENV variants: a 256 x 256 texture whose texel (x, y) is the color (x, y, 0), so the pixel says
+//             which coordinates the shader made from the vertex's own normal.
 //
-// With a wrong shader (the light term's sign flipped, or the last bone's weight taken as the first's) it fails.
-// --calibrate runs both.
+// With a wrong shader (the light term's sign flipped, the last bone's weight taken as the first's, or the chrome's
+// u and v swapped) it fails. --calibrate runs all three.
 
 #ifdef _WIN32
 #include <windows.h>
 #else
 #include <SDL.h>
 #endif
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -50,7 +53,7 @@ struct Vtx
 unsigned g_seed = 12345;
 // --calibrate: 1 expects the light term with its sign flipped, 2 solves the
 // skin with the last bone's weight given to the first index. Both are wrong, and
-// both must make their check fail.
+// both must make their check fail. 3 swaps the chrome's u and v.
 int g_nCalibrate = 0;
 float Rand01() { g_seed = g_seed * 1664525u + 1013904223u; return (g_seed >> 8) * (1.0f / 16777216.0f); }
 float Rand(float a, float b) { return a + (b - a) * Rand01(); }
@@ -380,6 +383,74 @@ int CheckSkinning(IDirect3DDevice9 *dev, int bpv, bool bQuiet)
 	return missing ? 1 : 0;
 }
 
+// Chrome: u = row0 . N + pan, v = row1 . N + pan, on the bind-pose normal.
+int CheckChrome(IDirect3DDevice9 *dev, int bpv, bool bQuiet)
+{
+	IDirect3DTexture9 *tex = nullptr;
+	if (FAILED(dev->CreateTexture(256, 256, 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_MANAGED, &tex, nullptr)) || !tex)
+	{ printf("  bpv %d chrome: no texture\n", bpv); return 1; }
+	D3DLOCKED_RECT lr;
+	if (FAILED(tex->LockRect(0, &lr, nullptr, 0))) { tex->Release(); return 1; }
+	for (int y = 0; y < 256; ++y)
+		for (int x = 0; x < 256; ++x)
+			((unsigned *)((unsigned char *)lr.pBits + y * lr.Pitch))[x] = (x << 16) | (y << 8);
+	tex->UnlockRect(0);
+
+	float id[4][4] = { {1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {0,0,0,1} }, pal[12], consts[LT2MODELLIGHT_C_COUNT * 4];
+	LT2PackColumns(id, 3, pal);
+	dev->SetVertexShaderConstantF(LT2MODELLIGHT_C_PALETTE, pal, 3);
+	SLT2ModelLightMS m = {};
+	m.m_fAlpha = 1;
+	LT2PackModelLight(m, consts);
+	dev->SetVertexShaderConstantF(LT2MODELLIGHT_C_FIRST, consts, LT2MODELLIGHT_C_COUNT);
+
+	float env[8], r0[3], r1[3];
+	RandUnit(r0); RandUnit(r1);
+	for (int k = 0; k < 3; ++k) { env[k] = 0.4f * r0[k]; env[4 + k] = 0.4f * r1[k]; }
+	env[3] = Rand(0.45f, 0.55f); env[7] = Rand(0.45f, 0.55f);
+	dev->SetVertexShaderConstantF(LT2MODELLIGHT_C_ENV, env, 2);
+	dev->SetTexture(0, tex);
+	dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+	dev->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+	dev->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+
+	std::vector<Vtx> v;
+	for (int gy = STEP / 2; gy < H; gy += STEP)
+		for (int gx = STEP / 2; gx < W; gx += STEP)
+		{
+			Vtx t = {};
+			ClipOf(gx, gy, t.pos);
+			RandUnit(t.nrm);
+			t.uv[0] = Rand(0, 1); t.uv[1] = Rand(0, 1);		// must not be what is read
+			for (int k = 0; k < bpv - 1; ++k) t.w[k] = Rand(0.0f, 1.0f / bpv);
+			v.push_back(t);
+		}
+	std::vector<unsigned> px;
+	const bool bDrawn = Draw(dev, v, bpv, px);
+	dev->SetTexture(0, nullptr);
+	tex->Release();
+	if (!bDrawn) { printf("  bpv %d chrome: draw failed\n", bpv); return 1; }
+
+	int bad = 0, missing = 0;
+	size_t i = 0;
+	for (int gy = STEP / 2; gy < H; gy += STEP)
+		for (int gx = STEP / 2; gx < W; gx += STEP, ++i)
+		{
+			unsigned got;
+			if (!FindPoint(px, gx, gy, &got)) { ++missing; continue; }
+			const float *n = v[i].nrm;
+			double u = env[3], w = env[7];
+			for (int k = 0; k < 3; ++k) { u += (double)env[k] * n[k]; w += (double)env[4 + k] * n[k]; }
+			if (g_nCalibrate == 3) std::swap(u, w);
+			if (abs((int)((got >> 16) & 0xFF) - (int)floor(u * 256)) > 1 ||
+				abs((int)((got >> 8) & 0xFF) - (int)floor(w * 256)) > 1)
+				++bad;
+		}
+	if (!bQuiet)
+		printf("  bpv %d chrome: %zu vertices, %d off by more than one texel, %d not drawn\n", bpv, v.size(), bad, missing);
+	return (bad || missing) ? 1 : 0;
+}
+
 }  // namespace
 
 int main(int argc, char **argv)
@@ -415,18 +486,25 @@ int main(int argc, char **argv)
 	if (FAILED(d3d->CreateDevice(0, D3DDEVTYPE_HAL, hWnd, D3DCREATE_MIXED_VERTEXPROCESSING, &pp, &dev)))
 	{ printf("FAIL CreateDevice\n"); return 1; }
 
-	const unsigned *code[3] = { g_LT2ModelLightVS_B2, g_LT2ModelLightVS_B3, g_LT2ModelLightVS_B4 };
+	const unsigned *code[6] = { g_LT2ModelLightVS_B2, g_LT2ModelLightVS_B3, g_LT2ModelLightVS_B4,
+								g_LT2ModelLightVS_B2_ENV, g_LT2ModelLightVS_B3_ENV, g_LT2ModelLightVS_B4_ENV };
 	const bool bCalibrate = argc > 1 && strcmp(argv[1], "--calibrate") == 0;
 	int fails = 0;
-	for (int pass = bCalibrate ? 1 : 0; pass <= (bCalibrate ? 2 : 0); ++pass)
-	for (int bpv = 2; bpv <= 4; ++bpv)
+	const char *kind[4] = { "", "light sign", "last bone", "chrome u/v" };
+	int checks = 0;
+	for (int pass = bCalibrate ? 1 : 0; pass <= (bCalibrate ? 3 : 0); ++pass)
+	for (int s = 0; s < 6; ++s)
 	{
+		const int bpv = 2 + s % 3;
+		const bool bEnv = s >= 3;
+		if (bCalibrate && (pass == 3) != bEnv)
+			continue;
 		g_nCalibrate = pass;
 		g_seed = 12345 + bpv;
 		IDirect3DVertexShader9 *vs = nullptr;
-		if (FAILED(dev->CreateVertexShader((const DWORD *)code[bpv - 2], &vs)) || !vs)
+		if (FAILED(dev->CreateVertexShader((const DWORD *)code[s], &vs)) || !vs)
 		{
-			printf("FAIL bpv %d: CreateVertexShader refused the bytecode\n", bpv);
+			printf("FAIL bpv %d%s: CreateVertexShader refused the bytecode\n", bpv, bEnv ? " chrome" : "");
 			++fails;
 			continue;
 		}
@@ -435,20 +513,26 @@ int main(int argc, char **argv)
 		dev->SetVertexShader(vs);
 		dev->SetVertexDeclaration(decl);
 		SetCommon(dev);
-		const int a = (!bCalibrate || pass == 1) ? CheckLighting(dev, bpv, bCalibrate) : 0;
-		const int b = (!bCalibrate || pass == 2) ? CheckSkinning(dev, bpv, bCalibrate) : 0;
+		// The chrome variants are held to the same law and the same skin.
+		int bad = 0;
+		if (!bCalibrate || pass == 1) { bad += CheckLighting(dev, bpv, bCalibrate); ++checks; }
+		if (!bCalibrate || pass == 2) { bad += CheckSkinning(dev, bpv, bCalibrate); ++checks; }
+		if (bEnv)                     { bad += CheckChrome(dev, bpv, bCalibrate); ++checks; }
 		if (bCalibrate)
-			printf("  calibration %s, bpv %d: the check %s\n", pass == 1 ? "light sign" : "last bone", bpv,
-				   (a + b) ? "FAILED, as it must" : "PASSED A WRONG SHADER");
-		fails += bCalibrate ? !(a + b) : a + b;
+			printf("  calibration %s, bpv %d: the check %s\n", kind[pass], bpv,
+				   bad ? "FAILED, as it must" : "PASSED A WRONG SHADER");
+		fails += bCalibrate ? !bad : bad;
 		dev->SetVertexShader(nullptr);
 		decl->Release();
 		vs->Release();
 	}
 	if (bCalibrate)
-		printf(fails ? "CALIBRATION FAILED: %d check(s) passed a wrong expectation\n" : "calibrated: 6 wrong expectations, 6 failures\n", fails);
-	else
-		printf(fails ? "FAILED: %d check(s)\n" : "passed: 6 checks\n", fails);
+	{
+		if (fails) printf("CALIBRATION FAILED: %d check(s) passed a wrong expectation\n", fails);
+		else printf("calibrated: %d wrong expectations, %d failures\n", checks, checks);
+	}
+	else if (fails) printf("FAILED: %d check(s)\n", fails);
+	else printf("passed: %d checks\n", checks);
 	dev->Release();
 	d3d->Release();
 #ifdef _WIN32

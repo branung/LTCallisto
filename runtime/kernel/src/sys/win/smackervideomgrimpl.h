@@ -7,12 +7,18 @@
 #ifndef __VIDEOMGR_H__
 #include "videomgr.h"
 #endif
+#ifdef _WIN32
 #include "dshowvideomgrimpl.h"
+typedef DShowVideoMgr SmackerVideoMgrBase;
+#else
+typedef VideoMgr SmackerVideoMgrBase;		// No DirectShow, so any other format is refused
+#endif
 
+struct IDirect3DDevice9;
 struct IDirect3DTexture9;
 struct smk_t;
 
-class SmackerVideoMgr : public DShowVideoMgr
+class SmackerVideoMgr : public SmackerVideoMgrBase
 {
 public:
 	// A .smk, and with ENABLE_BINK_FFMPEG a .bik, is played here, and anything else goes to DirectShow
@@ -59,6 +65,25 @@ private:
 
 	IDirect3DTexture9	*m_pTexture;
 	uint32				m_nTexWidth, m_nTexHeight;
+};
+
+// Saves the device states a movie's picture changes and puts them back when it goes out of scope.
+// Left changed, the first menu after a movie draws its transparent parts solid.
+class MovieDrawStates
+{
+public:
+	explicit MovieDrawStates(IDirect3DDevice9 *pDevice);
+	~MovieDrawStates();
+
+private:
+	MovieDrawStates(const MovieDrawStates &);
+	MovieDrawStates &operator=(const MovieDrawStates &);
+
+	enum { kRenderStates = 4, kStageStates = 6, kSamplerStates = 2 };
+	IDirect3DDevice9	*m_pDevice;
+	unsigned long		m_nRender[kRenderStates];
+	unsigned long		m_nStage[kStageStates];
+	unsigned long		m_nSampler[kSamplerStates];
 };
 
 #endif
