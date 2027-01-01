@@ -353,7 +353,9 @@ int32	g_bLT2_5ModeDepth24 = 0;
 int32	g_bLT2ModelAlphaRef = 0;
 
 // An opaque model carrying FLAG2_LT2CHROMAKEY is drawn after the other solid models, alpha-tested GREATER
-// against its skin's AlphaRef or 0, as LT2 draws AVP2's aliens
+// against its skin's AlphaRef or 0, as LT2 draws AVP2's aliens.
+// 2 is NOLF's: a skin whose DTX flags name no alpha format is not cut, as LT2 loads it without its alpha,
+// and a skin with no AlphaRef is cut at 96 instead of 0.
 int32	g_bLT2ModelChromaKey = 0;
 
 // The chroma-key model pass also blends SRCALPHA / INVSRCALPHA, as Die Hard's engine does, so a keyed skin's

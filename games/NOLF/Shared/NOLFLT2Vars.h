@@ -19,6 +19,10 @@ static const LT2Var g_aNOLFLT2Vars[] =
     // A model piece with no render style takes its texture's alpha test reference, as the world does
     { "LT2ModelAlphaRef",          "1", LT2_CLIENT },
 
+    // A model whose Chromakey flag is set is cut out by its texture even if the skin misspells AlphaRef, as the cattails' does.
+    // 2 cuts such a skin at 96, and leaves one with no alpha format whole.
+    { "LT2ModelChromaKey",         "2", LT2_CLIENT },
+
     // A model piece with no render style blends by its object alpha and Additive flag
     { "LT2ModelBlend",             "1", LT2_CLIENT },
 

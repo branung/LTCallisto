@@ -177,15 +177,22 @@ bool CD3DRenderStateMgr::SetRenderStyleTextures(CD3DRenderStyle* pRenderStyle, u
 		(RenderPass.AlphaTestMode == RENDERSTYLE_NOALPHATEST))
 	{
 		uint32 nTexAlphaRef = ALPHAREF_NONE;
+		bool bNamesNoAlpha = false;
 		if (pTextureList && pTextureList[0] && pTextureList[0]->m_pRenderData)
+		{
 			nTexAlphaRef = ((RTexture*)pTextureList[0]->m_pRenderData)->m_AlphaRef;
+			bNamesNoAlpha = ((RTexture*)pTextureList[0]->m_pRenderData)->m_bNamesNoAlpha;
+		}
 
 		if (m_bLT2ChromaKeyPass)
 		{
 			// LT 2.5's chroma-key bracket: the test is on, GREATER against the skin's reference
-			// or 0, which cuts exactly the alpha-0 texels
-			nAlphaRef = (nTexAlphaRef != ALPHAREF_NONE) ? nTexAlphaRef : 0;
-			PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+			// or 0, which cuts exactly the alpha-0 texels. At 2 a skin that names no alpha format
+			// is left whole, or NOLF's rocks, which hold alpha 0 on every texel, would vanish.
+			// A skin with no reference is cut at 96 there. LT2 keeps the last one used, which in NOLF is
+			// nearly always 96, and at 0 a distant reed is a solid card because its small mips have few alpha-0 texels.
+			nAlphaRef = (nTexAlphaRef != ALPHAREF_NONE) ? nTexAlphaRef : ((g_bLT2ModelChromaKey >= 2) ? 96 : 0);
+			PD3DDEVICE->SetRenderState(D3DRS_ALPHATESTENABLE, ((g_bLT2ModelChromaKey >= 2) && bNamesNoAlpha) ? FALSE : TRUE);
 			PD3DDEVICE->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
 
 			// Die Hard's bracket blends as well as testing, even for an opaque model

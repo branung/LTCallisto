@@ -133,6 +133,7 @@ public:
 		m_DetailTextureAngleS		= 0.0f;
 		m_iStartMipmap				= 0;
 		m_AlphaRef					= 0;
+		m_bNamesNoAlpha				= false;
 		m_fMipMapBias				= 0.0f;
 		m_Link.Init();
 	}
@@ -167,6 +168,7 @@ public:
 	uint8				m_Flags;					// Combination of RT_ flags.
 	uint8				m_iStartMipmap;				// The Shared texture may have more mips than the RTexture (this is the offset into shared texture's array)...
 	uint16				m_AlphaRef;					// ALPHAREF_NONE if none.
+	bool				m_bNamesNoAlpha;			// An uncompressed DTX whose flags name no alpha format. LT2 loads it as 565, without its alpha.
 
 	//the mipmap offset to use for this texture (to give artists more control over how sharp some textures stay, etc)
 	float				m_fMipMapBias;

@@ -588,6 +588,10 @@ RTexture* CTextureManager::CreateRTexture(SharedTexture* pSharedTexture, Texture
 		pRTexture->m_AlphaRef = ALPHAREF_NONE;
 	}
 
+	// Read by the chroma-key model pass (LT2ModelChromaKey 2)
+	pRTexture->m_bNamesNoAlpha = (iFormat != D3DFMT_DXT1) && (iFormat != D3DFMT_DXT3) && (iFormat != D3DFMT_DXT5) &&
+		!(pTextureData->m_Header.m_IFlags & (DTX_PREFER5551 | DTX_PREFER4444 | DTX_FULLBRITE | DTX_CUBEMAP));
+
 	//read in the mipmap offset value
 	cParse.Init(pTextureData->m_Header.m_CommandString);
 	if (cParse.ParseFind("MipMapBias", false, 1))
