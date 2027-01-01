@@ -45,6 +45,56 @@ void d3d_CalcLightAdd(LTObject *pObject, LTVector *pLightAdd)
 	}
 }
 
+// The really close projection for PVModelSceneFOV, the scene's own FOV scale and shear with reallyclose_near and far.
+// For a model with its own field of view LT2 adds the offsets to the scene's angles, limits them to 10 to 170 degrees
+// and scales by the tangent of the half angle, so a bigger offset draws a bigger model.
+// The widescreen factor is taken out of the angle first and narrows the result, which keeps the model's 4:3 shape.
+void d3d_SetReallyCloseFOV(const Model* pModel)
+{
+	if(!g_CV_PVModelSceneFOV.m_Val)
+		return;
+
+	const ViewBoxDef& vb = g_ViewParams.m_ViewBox;
+
+	LTMatrix mShear;
+	mShear.Init(
+		1.0f, 0.0f, -vb.m_COP.x / vb.m_COP.z, 0.0f,
+		0.0f, 1.0f, -vb.m_COP.y / vb.m_COP.z, 0.0f,
+		0.0f, 0.0f, 1.0f, 0.0f,
+		0.0f, 0.0f, 0.0f, 1.0f);
+
+	float fScaleX = vb.m_COP.z / vb.m_WindowSize[0];
+	float fScaleY = vb.m_COP.z / vb.m_WindowSize[1];
+
+	if(pModel && pModel->m_bFovOffset)
+	{
+		extern float g_fWidescreenFOVScale;
+		const float fMin = MATH_DEGREES_TO_RADIANS(10.0f);
+		const float fMax = MATH_DEGREES_TO_RADIANS(170.0f);
+
+		float fFovX = 2.0f * (float)atan(1.0f / (fScaleX * g_fWidescreenFOVScale)) + pModel->m_fFovXOffset;
+		float fFovY = 2.0f * (float)atan(1.0f / fScaleY) + pModel->m_fFovYOffset;
+		fFovX = LTCLAMP(fFovX, fMin, fMax);
+		fFovY = LTCLAMP(fFovY, fMin, fMax);
+
+		fScaleX = (float)tan(fFovX * 0.5f) / g_fWidescreenFOVScale;
+		fScaleY = (float)tan(fFovY * 0.5f);
+	}
+
+	LTMatrix mFOVScale;
+	mFOVScale.Init(
+		fScaleX, 0.0f, 0.0f, 0.0f,
+		0.0f, fScaleY, 0.0f, 0.0f,
+		0.0f, 0.0f, 1.0f, 0.0f,
+		0.0f, 0.0f, 0.0f, 1.0f);
+
+	LTMatrix mPerspective;
+	d3d_SetupPerspectiveMatrix(&mPerspective, g_CV_ModelNear.m_Val, g_CV_ModelFar.m_Val);
+
+	LTMatrix mProj = mPerspective * mFOVScale * mShear;
+	d3d_SetD3DMat(D3DTS_PROJECTION, &mProj);
+}
+
 // Setup the renderer for really close drawing
 void d3d_SetReallyClose(CReallyCloseData* pData)
 {
@@ -75,28 +125,7 @@ void d3d_SetReallyClose(CReallyCloseData* pData)
 	// This rebuilds what d3d_InitFrustum2 builds for the world from the view box
 	if(g_CV_PVModelSceneFOV.m_Val)
 	{
-		const ViewBoxDef& vb = g_ViewParams.m_ViewBox;
-
-		LTMatrix mShear;
-		mShear.Init(
-			1.0f, 0.0f, -vb.m_COP.x / vb.m_COP.z, 0.0f,
-			0.0f, 1.0f, -vb.m_COP.y / vb.m_COP.z, 0.0f,
-			0.0f, 0.0f, 1.0f, 0.0f,
-			0.0f, 0.0f, 0.0f, 1.0f);
-
-		LTMatrix mFOVScale;
-		mFOVScale.Init(
-			vb.m_COP.z / vb.m_WindowSize[0], 0.0f, 0.0f, 0.0f,
-			0.0f, vb.m_COP.z / vb.m_WindowSize[1], 0.0f, 0.0f,
-			0.0f, 0.0f, 1.0f, 0.0f,
-			0.0f, 0.0f, 0.0f, 1.0f);
-
-		LTMatrix mPerspective;
-		d3d_SetupPerspectiveMatrix(&mPerspective, g_CV_ModelNear.m_Val, g_CV_ModelFar.m_Val);
-
-		LTMatrix mProj = mPerspective * mFOVScale * mShear;
-
-		d3d_SetD3DMat(D3DTS_PROJECTION, &mProj);
+		d3d_SetReallyCloseFOV(NULL);
 		PD3DDEVICE->SetTransform(D3DTS_VIEW, &mIdentity);
 		return;
 	}

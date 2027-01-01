@@ -49,6 +49,7 @@ RCONVAR(g_CV_PVModelFOV, "PVModelFOV", float, 75.0f);
 // hidden by the world; 1.0 lets really-close objects sort against ordinary ones by their actual Z
 RCONVAR(g_CV_ReallyCloseMaxZ, "reallyclose_maxz", float, 0.1f);
 RCONVAR(g_CV_PVModelAspect, "PVModelAspect", float, 0.0f);
+RCONVAR(g_CV_LT2ModelFovOffset, "LT2ModelFovOffset", int, 0); // With PVModelSceneFOV, a really close model naming FovXOffset or FovYOffset draws through its own field of view
 RCONVAR(g_CV_PVModelSceneFOV, "PVModelSceneFOV", int, 0); // Project really close models through the scene's own projection as LT1 does, with only near and far changed
 RCONVAR(g_CV_PVModelEnvmapVelocity, "PVModelEnvmapVelocity", float, 128.0f);
 RCONVAR(g_CV_PVModelEnvmapScale, "PVModelEnvmapScale", float, 0.4f);

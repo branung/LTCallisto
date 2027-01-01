@@ -141,6 +141,23 @@ static void EndRenderableModelPiece(CDIModelDrawable* pRPiece)
 }
 
 
+// Switches the really close projection when this piece's model has another field of view than the last one's
+static void UpdateReallyCloseFOV(ModelInstance* pInstance, bool bInReallyClose, const Model*& pPrevFovModel)
+{
+	if(!bInReallyClose || !g_CV_LT2ModelFovOffset.m_Val)
+		return;
+
+	const Model* pModel = pInstance->GetModelDB();
+	if(pModel && !pModel->m_bFovOffset)
+		pModel = NULL;
+
+	if(pModel != pPrevFovModel)
+	{
+		d3d_SetReallyCloseFOV(pModel);
+		pPrevFovModel = pModel;
+	}
+}
+
 //handles checking the to be installed render style and determining if it should be updated to accomodate
 //for environment map panning. Note that I am fully aware that this is probably the worst way possible
 //to handle this, but I just pulled this from the original model rendering pipeline. Returns if it was
@@ -510,6 +527,9 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 	bool bInReallyClose = false;
 	CReallyCloseData ReallyCloseData;
 
+	//the model whose own field of view the really close projection is set to, NULL for the scene's
+	const Model* pPrevFovModel = NULL;
+
 	//the previous object's settings
 	CDIModelDrawable*		pPrevRPiece			= NULL;
 	CDeviceLightList*		pPrevLightList		= NULL;
@@ -679,6 +699,7 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 					bInReallyClose = Piece.m_bReallyClose;
 					IncFrameStat(eFS_ModelRender_ReallyCloseSets, 1);
 				}
+				UpdateReallyCloseFOV(Piece.m_pInstance, bInReallyClose, pPrevFovModel);
 
 				if(pPrevRPiece != Piece.m_pRenderPiece)
 				{
@@ -845,6 +866,7 @@ void CRenderModelPieceList::RenderPieceList(float fAlpha)
 						bInReallyClose = Piece.m_bReallyClose;
 						IncFrameStat(eFS_ModelRender_ReallyCloseSets, 1);
 					}
+					UpdateReallyCloseFOV(Piece.m_pInstance, bInReallyClose, pPrevFovModel);
 
 					if(pPrevRPiece != Piece.m_pRenderPiece)
 					{

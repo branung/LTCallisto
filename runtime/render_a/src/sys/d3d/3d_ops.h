@@ -76,6 +76,8 @@ public:
 	float tu, tv;
 };
 
+class Model;
+
 //class to hold information about the really close state change
 class CReallyCloseData
 {
@@ -105,6 +107,9 @@ void d3d_CalcLightAdd(LTObject *pObject, LTVector *pLightAdd);
 
 // Setup the renderer for really close drawing
 void d3d_SetReallyClose(CReallyCloseData* pData);
+
+// Inside really close drawing, switch to the model's own field of view, or back to the scene's for NULL
+void d3d_SetReallyCloseFOV(const Model* pModel);
 
 //unsets the renderer from really close rendering
 void d3d_UnsetReallyClose(CReallyCloseData* pData);

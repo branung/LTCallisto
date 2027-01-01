@@ -51,6 +51,10 @@ static const LT2Var g_aNOLFLT2Vars[] =
     { "reallyclose_near",          "0.01", LT2_CLIENT },
     { "reallyclose_far",           "1000.0", LT2_CLIENT },
 
+    // A really close model that names its own field of view draws through it, as every player-view weapon does.
+    // Without it the guns are too small and too near the middle of the screen.
+    { "LT2ModelFovOffset",         "1", LT2_CLIENT },
+
     // A vertex animated model's stream is dynamic, because rewriting a static one every frame stalls on the GPU
     { "VAMeshDynamicVB",           "1", LT2_CLIENT },
 

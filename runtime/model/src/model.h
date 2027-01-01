@@ -1098,6 +1098,11 @@ public:
 	uint32			m_iNormalRefNode;
 	LTMatrix		m_mNormalRef;
 
+	// LT2's "FovXOffset <deg>" and "FovYOffset <deg>", in radians. A model naming either draws through the scene's
+	// field of view plus these, as every NOLF player-view weapon does.
+	bool			m_bFovOffset;
+	float			m_fFovXOffset, m_fFovYOffset;
+
 	// LT2's own VisRadius for a model read from an LT2 ABC (v12 and on), -1 for any other model.
 	// LT2 keeps it at 50 unless the command string names "VisRadius <r>", where the LTB slot carries the converter's
 	// vertex-extent radius. LT2's model lighting reads it, and the culling keeps the LTB's.

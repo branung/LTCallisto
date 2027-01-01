@@ -579,6 +579,8 @@ Model::Model(LAlloc *pAlloc, LAlloc *pDefAlloc) :
 	m_bNormalRef = false;
 	m_iNormalRefNode = 0;
 	m_mNormalRef.Identity();
+	m_bFovOffset = false;
+	m_fFovXOffset = m_fFovYOffset = 0.0f;
 	m_CommandString = "";
 
 	m_pRootNode = &m_DefaultRootNode;
@@ -981,6 +983,16 @@ void Model::ParseCommandString()
 				m_fShadowLightDist = fValue;
 			else if(stricmp("ShadowProjectLength", parse.m_Args[0]) == 0)
 				m_fShadowProjectLength = fValue;
+			else if(stricmp("FovXOffset", parse.m_Args[0]) == 0)
+			{
+				m_fFovXOffset = MATH_DEGREES_TO_RADIANS(fValue);
+				m_bFovOffset = true;
+			}
+			else if(stricmp("FovYOffset", parse.m_Args[0]) == 0)
+			{
+				m_fFovYOffset = MATH_DEGREES_TO_RADIANS(fValue);
+				m_bFovOffset = true;
+			}
 		}
 
 		if(parse.m_nArgs == 1)

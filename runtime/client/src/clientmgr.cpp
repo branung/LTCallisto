@@ -2321,10 +2321,14 @@ void CClientMgr::RemoveClientObject(LTObject *pObj)
 
 // Widens the horizontal FOV by aspect/4:3 and leaves the vertical alone, so a 4:3 window renders pixel identical.
 // Uses the narrower of the target's and the camera rect's aspect, so a letterbox is a crop and a 4:3 inset is left alone
+// g_fWidescreenFOVScale keeps the factor for d3d_SetReallyCloseFOV, 1 when nothing was widened
+float g_fWidescreenFOVScale = 1.0f;
+
 static void wide_CorrectSceneFOV(float &xFov, uint32 nTargetW, uint32 nTargetH,
                                  uint32 nRectW, uint32 nRectH)
 {
 	extern int32 g_bWidescreenFOV;
+	g_fWidescreenFOVScale = 1.0f;
 	if (!g_bWidescreenFOV || nTargetW == 0 || nTargetH == 0)
 		return;
 
@@ -2342,6 +2346,7 @@ static void wide_CorrectSceneFOV(float &xFov, uint32 nTargetW, uint32 nTargetH,
 	if (fAspect <= fBase + 0.001f)
 		return;
 
+	g_fWidescreenFOVScale = fAspect / fBase;
 	xFov = 2.0f * (float)atan(tan(xFov * 0.5f) * (fAspect / fBase));
 }
 
