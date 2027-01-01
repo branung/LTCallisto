@@ -48,6 +48,16 @@ void d3d_ProcessWorldModel(LTObject *pObject)
 	}
 }
 
+extern bool g_bLT2WorldModelAdditiveBlend;
+
+// LT1 and LT2 draw a translucent WorldModel's faces back to front. These models write no depth, so in
+// any other order a brush's far side can cover its near one. One face or an additive blend needs no order.
+static bool d3d_IsBackToFrontWorldModel(const LTObject *pObj)
+{
+	return g_bLT1WorldCull && !g_bLT2WorldModelAdditiveBlend && d3d_IsLT1TranslucentWorldModel(pObj) &&
+		(((const WorldModelInstance*)pObj)->GetOriginalBsp()->m_nPolies > 1);
+}
+
 void d3d_DrawSolidWorldModel(const ViewParams& Params, LTObject *pObj)
 {
 	CountAdder cTicks_WorldModel(g_pSceneDesc->m_pTicks_Render_WorldModels);
@@ -92,6 +102,13 @@ void d3d_DrawSolidWorldModel(const ViewParams& Params, LTObject *pObj)
 			{
 				d3d_SetD3DMat(D3DTS_WORLD, &pInstance->m_Transform);
 				NewParams.m_mInvWorld = pInstance->m_BackTransform;
+				if (d3d_IsBackToFrontWorldModel(pObj))
+				{
+					// The faces turned away first, then the ones turned to the eye
+					PD3DDEVICE->SetRenderState(D3DRS_CULLMODE, D3DCULL_CW);
+					pWorldModel->Draw(NewParams, true);
+					PD3DDEVICE->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
+				}
 				pWorldModel->Draw(NewParams, true);
 				d3d_SetD3DMat(D3DTS_WORLD, &NewParams.m_mIdentity);
 				NewParams.m_mInvWorld.Identity();
