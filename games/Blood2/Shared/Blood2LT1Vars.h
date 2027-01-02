@@ -35,6 +35,9 @@ static const LT1Var g_aBlood2LT1Vars[] =
     // response resets it instead. On a frame the move manager's 0.1 gate skips, gravity builds and carries a slow
     // glide on the next, where the clear stopped the player dead. Read by MoveMgr.cpp
     { "LT1FloorResponse",      "1",    LT1_CLIENT },
+
+    // A world model object binds to the last model of its name, compared with case, as LT1 does (both sides).
+    { "LT1WorldModelLast",     "1",    LT1_BOTH },
 };
 
 // The walkers' last three arguments: the set's name, the table and its length
