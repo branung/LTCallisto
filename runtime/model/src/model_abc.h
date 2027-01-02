@@ -113,8 +113,11 @@ struct ABCPieceMaterial
 // *pfGlobalRadius, when given, gets an LT2 model's own radius from its header, or -1.
 // *ppMaterials, when given, gets one material per image piece in image order, for a compiled LT 2.5 .ltb only.
 // Every other model leaves it NULL. The caller delete[]s it.
+// *ppRelations, when given, gets an LT2 model's ChildModels transforms, 7 floats for each node of
+// each child model, in order. NULL for v6. The caller delete[]s it.
 LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize,
                            bool *pbLT2 = LTNULL, float *pfGlobalRadius = LTNULL,
-                           ABCPieceMaterial **ppMaterials = LTNULL, uint32 *pnMaterials = LTNULL);
+                           ABCPieceMaterial **ppMaterials = LTNULL, uint32 *pnMaterials = LTNULL,
+                           float **ppRelations = LTNULL);
 
 #endif  // __MODEL_ABC_H__
