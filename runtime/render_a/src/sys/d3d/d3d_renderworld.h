@@ -11,7 +11,9 @@ class ViewParams;
 #include "erendershader.h"
 #include "memstats_world.h"
 
+#include <functional>
 #include <map>
+#include <string>
 
 class SharedTexture;
 class IAggregateShader;
@@ -112,9 +114,6 @@ private:
 	// Build the occluder list for the current frame
 	void GetFrameOccluders(const ViewParams& pParams);
 
-	// Get a worldmodel name hash ID
-	uint32 GetWMNameHash(const char *pName);
-
 private:
 	uint32 m_nRenderBlockCount;
 	CD3D_RenderBlock *m_pRenderBlocks;
@@ -145,9 +144,8 @@ private:
 	CRenderShader *m_aShaders[k_eShader_Num + 2];
 
 	// The world model containment structure
-	// Note : This is not a hash_map because I'm assuming that the worldmodel
-	// key (which is its name) is going to be hashed to a unique value.
-	typedef std::map<uint32, CD3D_RenderWorld *> TWorldModelMap;
+	// Keyed by name, with case, as two names can share a hash (Blood 2's 21_LABORATORY drew its lift "up" as the brush "w2").
+	typedef std::map<std::string, CD3D_RenderWorld *, std::less<> > TWorldModelMap;
 	TWorldModelMap m_aWorldModels;
 
 	// Memory statistics tracking variables

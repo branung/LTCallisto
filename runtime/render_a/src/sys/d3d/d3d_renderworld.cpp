@@ -97,11 +97,6 @@ void CD3D_RenderWorld::Release()
 	m_bBlocksDirty = true;
 }
 
-uint32 CD3D_RenderWorld::GetWMNameHash(const char *pName)
-{
-	return st_GetHashCode(pName);
-}
-
 const CD3D_RenderBlock *CD3D_RenderWorld::GetRenderBlock(uint32 nIndex) const
 {
 	return &m_pRenderBlocks[nIndex];
@@ -109,7 +104,7 @@ const CD3D_RenderBlock *CD3D_RenderWorld::GetRenderBlock(uint32 nIndex) const
 
 CD3D_RenderWorld *CD3D_RenderWorld::FindWorldModel(const char *pName)
 {
-	TWorldModelMap::iterator iWorldModel = m_aWorldModels.find(GetWMNameHash(pName));
+	TWorldModelMap::iterator iWorldModel = m_aWorldModels.find(pName);
 	if (iWorldModel == m_aWorldModels.end())
 		return 0;
 
@@ -156,7 +151,6 @@ bool CD3D_RenderWorld::Load(ILTStream *pStream)
 	pStream->Read(&nNumWorldModels, sizeof(uint32));
 
 	m_aWorldModels.clear();
-	std::map<uint32, std::string> aWMNames;	// LT1WorldModelLast's same name test
 
 	for (uint32 nCurWorldModel = 0; nCurWorldModel < nNumWorldModels; ++nCurWorldModel)
 	{
@@ -172,27 +166,23 @@ bool CD3D_RenderWorld::Load(ILTStream *pStream)
 			return false;
 		}
 
-		uint32 nNameHash = GetWMNameHash(sWMName);
-		TWorldModelMap::iterator iFindWMNameHash = m_aWorldModels.find(nNameHash);
+		TWorldModelMap::iterator iFindWM = m_aWorldModels.find(sWMName);
 		// LT1WorldModelLast: a name two models share binds to the LAST of them, so that one is drawn.
-		// Only for the same name, as a hash two names share stays a conflict.
-		if (iFindWMNameHash != m_aWorldModels.end() && g_bLT1WorldModelLast &&
-			aWMNames[nNameHash] == sWMName)
+		if (iFindWM != m_aWorldModels.end() && g_bLT1WorldModelLast)
 		{
-			delete iFindWMNameHash->second;
-			m_aWorldModels.erase(iFindWMNameHash);
-			iFindWMNameHash = m_aWorldModels.end();
+			delete iFindWM->second;
+			m_aWorldModels.erase(iFindWM);
+			iFindWM = m_aWorldModels.end();
 		}
-		if (iFindWMNameHash != m_aWorldModels.end())
+		if (iFindWM != m_aWorldModels.end())
 		{
-			ASSERT(!"World model name hash conflict detected!");
-			dsi_ConsolePrint("Error loading world model %s due to name hash conflict", sWMName);
+			// Not an error: every object of the name binds to the first model, so the second is never asked for.
+			dsi_ConsolePrint("World model name %s is used twice; drawing the first", sWMName);
 			delete pNewWorldModel;
 			continue;
 		}
 
-		LT_MEM_TRACK_ALLOC(m_aWorldModels[nNameHash] = pNewWorldModel, LT_MEM_TYPE_RENDER_WORLD);
-		aWMNames[nNameHash] = sWMName;
+		LT_MEM_TRACK_ALLOC(m_aWorldModels[sWMName] = pNewWorldModel, LT_MEM_TYPE_RENDER_WORLD);
 	}
 
 	return bResult;
