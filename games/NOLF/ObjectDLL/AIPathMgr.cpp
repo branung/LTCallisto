@@ -401,7 +401,9 @@ void CAIPathMgr::BuildPath(CAI* pAI, CAIPath* pPath, CAIVolume* pVolume, const L
 				bCorner = LTTRUE;
 			}
 
-			if ( fT < fRadius )
+			// A leg along the connection line divides 0 by 0 above.
+			// The original counts that as too small, so it clamps too.
+			if ( !(fT >= fRadius) )
 			{
 				// TODO: jitter away from corner
 				fT = fRadius;
