@@ -162,12 +162,14 @@ static const LT2Var g_aDieHardLT2Vars[] =
     // A MoveObject to the object's own position is a real move
     { "LT2MoveInPlace",            "1", LT2_CLIENT },
 
-    // The mover collides every candidate, its stair pass walks on after a lift, and its push back keeps stale ends
+    // The mover collides every candidate, and its stair pass walks on after a lift
     { "LT2_5CollideAll",           "1", LT2_BOTH },
     { "LT2_5StairPass",            "1", LT2_BOTH },
     // A ramp already walked off doesn't throw the player back
     { "LT2StairOverPoly",          "1", LT2_BOTH },
-    { "LT2_5PushbackStale",        "1", LT2_BOTH },
+    // A player who brushes an angled wall is moved out along it, not thrown 50 units back
+    { "LT1IntersectPushback",      "1", LT2_BOTH },
+    { "LT1SetupBoxCheck",          "1", LT2_BOTH },
     // Die Hard's polygon test: a fan of triangles against the first one's normal
     { "LT2_5PolyTest",             "1", LT2_BOTH },
 

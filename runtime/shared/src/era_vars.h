@@ -305,7 +305,6 @@ extern int32 g_bLT2_5MoverX87;
 extern int32 g_bLT2_5NoWorldBlockers;
 extern int32 g_bLT2_5PBlockCollide;
 extern int32 g_bLT2_5PolyTest;
-extern int32 g_bLT2_5PushbackStale;
 extern int32 g_bLT2_5StairBand;
 extern int32 g_bLT2_5StairPass;
 

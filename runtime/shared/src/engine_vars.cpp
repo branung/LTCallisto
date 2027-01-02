@@ -307,12 +307,10 @@ int32	g_bLT2MoveInPlace = 0;
 // Four more rules of Die Hard's mover, each set on both sides.
 // LT2_5CollideAll: every candidate the movement box finds is collided, with no overlap test before the move.
 // LT2_5PolyTest: a polygon is tested as a fan of triangles. LT2_5StairPass: a stair pass can climb two steps,
-// keeps both ends raised and counts its lift only on a move's first try. LT2_5PushbackStale: a box that starts
-// inside a polygon ends its walk 50 steps back along its move, because the loop never rebuilds the box
+// keeps both ends raised and counts its lift only on a move's first try.
 int32	g_bLT2_5CollideAll = 0;
 int32	g_bLT2_5PolyTest = 0;
 int32	g_bLT2_5StairPass = 0;
-int32	g_bLT2_5PushbackStale = 0;
 
 // A model piece with its own D3D material, from a compiled LT 2.5 .ltb, is lit with it when it draws with the backup render style,
 // rather than with the style's ambient 1, diffuse 0.8 and no emissive.
@@ -1012,7 +1010,6 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2_5CollideAll", &g_bLT2_5CollideAll),
 	EV_LONG("LT2_5PolyTest", &g_bLT2_5PolyTest),
 	EV_LONG("LT2_5StairPass", &g_bLT2_5StairPass),
-	EV_LONG("LT2_5PushbackStale", &g_bLT2_5PushbackStale),
 	EV_LONG("LT2_5PieceMaterial", &g_bLT2_5PieceMaterial),
 	EV_LONG("LT2_5ModelBlend", &g_bLT2_5ModelBlend),
 	EV_LONG("LT2_5SpriteBiasNear", &g_bLT2_5SpriteBiasNear),

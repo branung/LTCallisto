@@ -1015,20 +1015,21 @@ static bool ClipBoxIntoTree2
 
 						// LT2_5PushbackStale: Die Hard tests the box SetupBox wrote once, so an embedded box stays embedded.
 						// Both ends step back together and P0 isn't restored, so the walk ends 50 steps back with P1 = P0
-						if (g_bLT2_5PushbackStale)
-						{
-							for (count = 0; count < MAX_INTERSECT_PUSHBACK_ITERATIONS; count++)
-							{
-								P0 += moveDir;
-								P1 += moveDir;
-								const LTVector v = P1 - P0;
-								if (v.Dot(v) < 0.0001f)
-									return false;
-							}
-							P1 = P0;
-							return false;
-						}
-						
+						// *Currently commented out in favor of LT1 Pushback for Die Hard. Left here in case needed.
+						// if (g_bLT2_5PushbackStale)
+						// {
+						// 	for (count = 0; count < MAX_INTERSECT_PUSHBACK_ITERATIONS; count++)
+						// 	{
+						// 		P0 += moveDir;
+						// 		P1 += moveDir;
+						// 		const LTVector v = P1 - P0;
+						// 		if (v.Dot(v) < 0.0001f)
+						// 			return false;
+						// 	}
+						// 	P1 = P0;
+						// 	return false;
+						// }
+
 						// We have to change P0 while moving back so we can actually
 						// get into a nonintersecting position.
 						vOriginalPos = P0;
