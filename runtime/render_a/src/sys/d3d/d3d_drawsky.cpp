@@ -133,14 +133,14 @@ void d3d_DrawSkyObjects(const ViewParams& SkyParams)
 						if (g_bLT2SkyNoSaturate)
 							g_CV_Saturate.m_Val = 0;
 
+						// Set explicitly as CD3D_RenderWorld::Draw only forces a cull mode for the main world,
+						// so a sky WorldModel would inherit whatever drew last
+						StateSet ssCull(D3DRS_CULLMODE, D3DCULL_CCW);
+
 						// LT1 transforms each sky polygon by the object's own matrix before drawing it.
 						// A sky WorldModel with a Rotation property draws unrotated without this
 						if (g_bLT1SkyObjectTransform)
 						{
-							// Set explicitly as CD3D_RenderWorld::Draw only forces a cull mode for the main world,
-							// so a sky WorldModel would inherit whatever drew last
-							StateSet ssCull(D3DRS_CULLMODE, D3DCULL_CCW);
-
 							ViewParams ModelParams = SkyParams;
 							MatMul(&ModelParams.m_FullTransform,
 								&SkyParams.m_FullTransform, &pInstance->m_Transform);
