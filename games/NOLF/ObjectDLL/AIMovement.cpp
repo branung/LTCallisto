@@ -913,55 +913,64 @@ void CAIMovementHelicopter::Clear()
 }
 
 
+// An animation ends 1 ms late, so GetMovementData also reads one value past a table.
+// In the original that was the next table's first value, and it is written out here as each table's extra entry.
+
 // RifleShuffle right
 
 static const float s_afRifleShuffleRight[] =
 {
 	-2.58677f,	-2.04298f,	-1.37323f,	-0.63065f,	0.08594f,	0.69256f,	1.19011f,	1.70074f,	2.40847f,	3.44513f,	4.88284f,	6.80605f,	9.74947f,	12.96782f,	16.73251f,	20.82189f,	25.02526f,	29.24168f,	33.48183f,	37.79868f,	42.17708f,	46.51535f,	50.71457f,	54.71620f,	58.47446f,	61.97756f,	65.29379f,	68.57496f,	72.03972f,	75.84077f,	79.86050f,	83.72023f,	87.05025f,	90.34274f,	92.35349f,	93.86630f,	94.97566f,	95.80882f,	96.50298f,	97.15607f,	97.80641f,	98.44386f,	99.03345f,	99.54718f,	99.98080f,	100.34099f,	100.63007f,	100.84789f,	101.00281f,	101.09798f,	101.16562f,
+	101.15652f,	// Past the end
 };
 
-static const uint32 s_cRifleShuffleRight = sizeof(s_afRifleShuffleRight)/sizeof(float)-1;
+static const uint32 s_cRifleShuffleRight = sizeof(s_afRifleShuffleRight)/sizeof(float)-2;
 
 // RifleShuffleleft
 
 static const float s_afRifleShuffleLeft[] =
 {
 	101.15652f,	101.04591f,	100.79019f,	100.35840f,	99.76102f,	99.05505f,	98.29828f,	97.49557f,	96.59892f,	95.52159f,	94.11938f,	92.18712f,	89.53058f,	86.07195f,	81.61387f,	76.82784f,	72.13411f,	67.82264f,	63.89642f,	60.16787f,	56.43960f,	52.58870f,	48.58325f,	44.44801f,	40.23312f,	36.01221f,	31.85164f,	27.76637f,	23.73511f,	19.76532f,	15.94035f,	12.42359f,	9.42171f,	6.21202f,	4.665256f,	3.54889f,	2.66999f,	1.8826f,	1.13548f,	.39620f,	-0.32050f,	-1.00034f,	-1.63052f,	-2.20382f,	-2.58677f,
+	-2.58677f,	// Past the end
 };
 
-static const uint32 s_cRifleShuffleLeft = sizeof(s_afRifleShuffleLeft)/sizeof(float)-1;
+static const uint32 s_cRifleShuffleLeft = sizeof(s_afRifleShuffleLeft)/sizeof(float)-2;
 
 // Roll
 
 static const float s_afRollRight[] =
 {
 	-2.58677f,	-1.05411f,	-0.50062f,	0.08164f,	0.66668f,	1.21275f,	1.71052f,	2.21330f,	2.73243f,	3.27255f,	3.96484f,	5.01079f,	6.51230f,	8.68588f,	10.86285f,	13.76299f,	17.30281f,	21.21400f,	25.19958f,	29.11634f,	33.08895f,	37.28885f,	41.62320f,	45.87148f,	49.91018f,	53.73429f,	57.38433f,	60.90445f,	64.23492f,	67.26196f,	70.02837f,	72.66505f,	75.66505f,	78.01341f,	81.14968f,	84.73879f,	88.66139f,	92.62641f,	97.37313f,	101.95501f,	106.32404f,	110.43221f,	114.23151f,	117.59987f,	120.28310f,	122.32729f,	123.80409f,	124.83375f,	125.56044f,	126.11384f,	126.62363f,	127.21949f,	128.03110f,	129.18813f,	130.51361f,	131.72852f,	132.84647f,	133.85156f,	134.71022f,	135.41513f,	135.99207f,	136.47003f,	137.87523f,	137.22069f,	137.50121f,	137.70134f,	137.87825f,	138.01938f,	138.15750f,	138.30399f,	138.83000f,
+	-2.58677f,	// Past the end
 };
 
-static const uint32 s_cRollRight = sizeof(s_afRollRight)/sizeof(float)-1;
+static const uint32 s_cRollRight = sizeof(s_afRollRight)/sizeof(float)-2;
 
 static const float s_afRollLeft[] =
 {
 	-2.58677f,	-1.05411f,	-0.50062f,	0.08164f,	0.66668f,	1.21275f,	1.71052f,	2.21330f,	2.73243f,	3.27255f,	3.96484f,	5.01079f,	6.51230f,	8.68588f,	10.86285f,	13.76299f,	17.30281f,	21.21400f,	25.19958f,	29.11634f,	33.08895f,	37.28885f,	41.62320f,	45.87148f,	49.91018f,	53.73429f,	57.73429f,	60.90445f,	64.23492f,	67.26196f,	70.02837f,	72.66505f,	75.27989f,	78.01341f,	81.14968f,	84.73879f,	88.66139f,	92.62641f,	97.37313f,	101.95501f,	106.32404f,	110.43221f,	114.23151f,	117.59987f,	120.28310f,	122.32729f,	123.80409f,	124.83375f,	125.56044f,	126.11384f,	126.62363f,	127.21949f,	128.03110f,	129.18813f,	130.51361f,	131.72852f,	132.84647f,	133.85156f,	134.71022f,	135.41513f,	135.99207f,	136.47003f,	136.87523f,	137.22069f,	137.50121f,	137.70134f,	137.87825f,	138.01938f,	138.15650f,	138.30399f,	138.83000f,
+	0.03154f,	// Past the end
 };
 
-static const uint32 s_cRollLeft = sizeof(s_afRollLeft)/sizeof(float)-1;
+static const uint32 s_cRollLeft = sizeof(s_afRollLeft)/sizeof(float)-2;
 
 // Pistol Shuffle
 
 static const float s_afPistolShuffleRight[] =
 {
 	0.03154f,	0.0892f,	0.23267f,	0.54432f,	1.06839f,	1.77181f,	2.51579f,	3.09704f,	3.35766f,	3.34385f,	3.29661f,	3.49178f,	4.02887f,	4.93203f,	6.34870f,	8.40081f,	11.13366f,	14.60731f,	18.81635f,	23.54594f,	28.46383f,	33.28133f,	37.97231f,	42.69059f,	47.41882f,	52.01084f,	56.37925f,	60.48458f,	64.35699f,	68.10705f,	71.85678f,	75.62117f,	79.54272f,	83.76704f,	88.00031f,	91.78079f,	94.84579f,	97.285f,	99.24916f,	100.80707f,	102.07299f,	103.16069f,	104.11472f,	104.94994f,	105.68188f,	106.30534f,	106.81147f,	107.22027f,	107.56163f,	107.85602f,	108.10308f,	108.29517f,	108.45020f,	108.58701f,	108.68716f,
+	0.03154f,	// Past the end
 };
 
-static const uint32 s_cPistolShuffleRight = sizeof(s_afPistolShuffleRight)/sizeof(float)-1;
+static const uint32 s_cPistolShuffleRight = sizeof(s_afPistolShuffleRight)/sizeof(float)-2;
 
 static const float s_afPistolShuffleLeft[] =
 {
 	0.03154f,	-0.1479f,	-0.21239f,	-0.4481f,	-0.91128f,	-1.54214f,	-2.17966f,	-2.71942f,	-3.24384f,	-3.90465f,	-4.81158f,	-6.05905f,	-7.77509f,	-10.07225f,	-13.04281f,	-16.72463f,	-21.24632f,	-26.20777f,	-31.13487f,	-35.73532f,	-39.97106f,	-44.06811f,	-48.18864f,	-52.30674f,	-56.3407f,	-60.39785f,	-64.70624f,	-69.21637f,	-73.6417f,	-77.76669f,	-81.57611f,	-85.28284f,	-89.03584f,	-92.68587f,	-96.01494f,	-98.87726f,	-101.17763f,	-102.14931f,	-103.04597f,	-103.86969f,	-104.62256f,	-105.30664f,	-105.92404f,	-106.47682f,	-106.96707f,	-107.3969f,	-107.76834f,	-108.0835f,	-108.34447f,	-108.55331f,	-108.71213f,	-108.82298f,	-108.88797f,	-108.90918f,
+	-3.07106f,	// Past the end
 };
 
-static const uint32 s_cPistolShuffleLeft = sizeof(s_afPistolShuffleLeft)/sizeof(float)-1;
+static const uint32 s_cPistolShuffleLeft = sizeof(s_afPistolShuffleLeft)/sizeof(float)-2;
 
 // Rifle Corner
 
@@ -998,9 +1007,10 @@ static const float s_afRifleCornerRight[] =
 	41.78825f,
 	42.60575f,
 	42.89124f,
+	3.07106f,	// Past the end
 };
 
-static const uint32 s_cRifleCornerRight = sizeof(s_afRifleCornerRight)/sizeof(float)-1;
+static const uint32 s_cRifleCornerRight = sizeof(s_afRifleCornerRight)/sizeof(float)-2;
 
 static const float s_afRifleCornerLeft[] =
 {
@@ -1030,9 +1040,10 @@ static const float s_afRifleCornerLeft[] =
 	43.99033f,
 	46.03304f,
 	46.77671f,
+	-0.11059f,	// Past the end
 };
 
-static const uint32 s_cRifleCornerLeft = sizeof(s_afRifleCornerLeft)/sizeof(float)-1;
+static const uint32 s_cRifleCornerLeft = sizeof(s_afRifleCornerLeft)/sizeof(float)-2;
 
 // Pistol Corner
 
@@ -1067,9 +1078,10 @@ static const float s_afPistolCornerRight[] =
 	44.19381f,
 	44.80532f,
 	45.25275f,
+	0.11059f,	// Past the end
 };
 
-static const uint32 s_cPistolCornerRight = sizeof(s_afPistolCornerRight)/sizeof(float)-1;
+static const uint32 s_cPistolCornerRight = sizeof(s_afPistolCornerRight)/sizeof(float)-2;
 
 static const float s_afPistolCornerLeft[] =
 {
@@ -1100,9 +1112,10 @@ static const float s_afPistolCornerLeft[] =
 	51.33215f,
 	51.35233f,
 	51.39236f,
+	51.39236f,	// Past the end (not a number in the original, so the last value again)
 };
 
-static const uint32 s_cPistolCornerLeft = sizeof(s_afPistolCornerLeft)/sizeof(float)-1;
+static const uint32 s_cPistolCornerLeft = sizeof(s_afPistolCornerLeft)/sizeof(float)-2;
 
 LTFLOAT GetMovementData(const float* afData, const uint32 cData, float fTimePrev, float fTime)
 {
