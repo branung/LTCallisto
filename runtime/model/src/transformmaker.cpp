@@ -26,6 +26,15 @@ static inline void TMMatMul(LTMatrix *pOut, LTMatrix *pA, LTMatrix *pB)
 		MatMul(pOut, pA, pB);
 }
 
+// LT2: into the space of the model the animation came from, before node control and the children
+static inline void TMApplyRelation(LTMatrix *pGlobal, const LTMatrix *pRelation, uint32 iNode)
+{
+	if (!pRelation)
+		return;
+	LTMatrix mNode = *pGlobal, mRelation = pRelation[iNode];
+	TMMatMul(pGlobal, &mNode, &mRelation);
+}
+
 #define MAX_MODELPATH_LEN	64
 
 
@@ -154,6 +163,9 @@ bool TransformMaker::SetupCall()
 		m_pAnimPrev[i]	= m_pModel->GetAnim(m_Anims[i].m_Prev.m_iAnim);
 		m_pAnimCur[i]	= m_pModel->GetAnim(m_Anims[i].m_Cur.m_iAnim);
 	}
+
+	// One relation serves the whole pose: LT2 takes it from the first tracker's previous animation
+	m_pRelation = m_pModel->GetAnimRelation(m_Anims[0].m_Prev.m_iAnim);
 
 	return LTTRUE;
 }
@@ -307,6 +319,7 @@ void TransformMaker::Recurse(uint32 iNode, LTMatrix *pParentT)
 		}
 
 		TMMatMul(pMyGlobal, pParentT, &m_mTemp);
+		TMApplyRelation(pMyGlobal, m_pRelation, iNode);
 
 		if(m_pInstance && m_pInstance->HasNodeControlFn(iNode))
 		{
@@ -404,6 +417,7 @@ void TransformMaker::RecurseWithPath(uint32 iNode, LTMatrix *pParentT)
 
 		// final global pos = parent transform * local-evaluated-animation
 		TMMatMul(pMyGlobal, pParentT, &m_mTemp);
+		TMApplyRelation(pMyGlobal, m_pRelation, iNode);
 
 		// tell node we've evaluated it.  Mark it done before the nodecontrolfn
 		// since it could end up calling back into this model to update it's transforms

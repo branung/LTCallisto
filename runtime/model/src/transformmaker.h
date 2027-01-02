@@ -28,6 +28,7 @@ private:
 						m_pStartMat = LTNULL;
 						m_pOutput	= LTNULL;
 						m_pInstance = LTNULL;
+						m_pRelation = LTNULL;
 						m_nAnims	= 0;
 						m_iMoveHintNode = 0xFFFFFFFF;
 					}
@@ -91,6 +92,9 @@ private:
 	// Local cache for the timeref prev/cur anims
 	ModelAnim		*m_pAnimPrev[MAX_GVP_ANIMS];
 	ModelAnim		*m_pAnimCur[MAX_GVP_ANIMS];
+
+	// The playing animation's ChildInfo::m_pRelation, set by SetupCall. NULL when it has none.
+	const LTMatrix	*m_pRelation;
 };
 
 

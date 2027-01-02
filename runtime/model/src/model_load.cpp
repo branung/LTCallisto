@@ -800,6 +800,14 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 		~SPieceMaterials() { delete[] m_p; }
 	} PieceMaterials;
 
+	// An LT2 model's ChildModels transforms, for ChildInfo::SetRelation
+	struct SRelations
+	{
+		float *m_p;
+		SRelations() : m_p(LTNULL) {}
+		~SRelations() { delete[] m_p; }
+	} Relations;
+
 	// So is an LT 2.5 licensee's .ltb, a section container of ABC v13 sections.
 	// It has the same extension as Jupiter's own LTB, so it is recognized by its content.
 	const bool bSectionedLTB = pFilename && pRequest->m_pFile &&
@@ -812,7 +820,7 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 		uint32 nImageSize = 0;
 
 		if (abc_BuildLTBImage(pRequest->m_pFile, &pImage, &nImageSize, &bLT2ABC, &fLT2GlobalRadius,
-		                      &PieceMaterials.m_p, &PieceMaterials.m_n) != LT_OK)
+		                      &PieceMaterials.m_p, &PieceMaterials.m_n, &Relations.m_p) != LT_OK)
 		{
 			setLoadErrorMsg(bSectionedLTB ? " unable to read sectioned (LT 2.5) .ltb model.\n"
 			                              : " unable to read LithTech 1.0 .abc model.\n");
@@ -1068,6 +1076,9 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 					{error_val = 19 ; goto Error;}
 			}
 		}
+
+		if(Relations.m_p)
+			pChildModel->SetRelation(Relations.m_p + (size_t)i * NumNodes() * 7, NumNodes());
 	}
 
 	// Load animations.

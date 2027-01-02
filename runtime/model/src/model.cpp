@@ -271,6 +271,7 @@ ChildInfo::ChildInfo()
 {
 	m_AnimOffset = 0;
 	m_pModel = NULL;
+	m_pRelation = NULL;
 }
 
 ChildInfo::~ChildInfo()
@@ -281,6 +282,31 @@ ChildInfo::~ChildInfo()
 void ChildInfo::Term()
 {
 	m_pModel = NULL;
+	delete[] m_pRelation;
+	m_pRelation = NULL;
+}
+
+void ChildInfo::SetRelation(const float *pData, uint32 nNodes)
+{
+	delete[] m_pRelation;
+	m_pRelation = NULL;
+
+	// Most files store the identity for every node
+	bool bIdentity = true;
+	for (uint32 i = 0; i < nNodes * 7 && bIdentity; i++)
+		bIdentity = pData[i] == ((i % 7) == 6 ? 1.0f : 0.0f);
+	if (bIdentity)
+		return;
+
+	LT_MEM_TRACK_ALLOC(m_pRelation = new LTMatrix[nNodes], LT_MEM_TYPE_MODEL);
+	if (!m_pRelation)
+		return;
+	for (uint32 i = 0; i < nNodes; i++, pData += 7)
+	{
+		LTRotation rRot(pData[3], pData[4], pData[5], pData[6]);
+		rRot.ConvertToMatrix(m_pRelation[i]);
+		m_pRelation[i].SetTranslation(LTVector(pData[0], pData[1], pData[2]));
+	}
 }
 
 // ------------------------------------------------------------------------ //
@@ -1088,6 +1114,18 @@ bool Model::VerifyChildModelTree(Model *pChild, ModelNode* &pErrNode)
 
 
 
+
+const LTMatrix* Model::GetAnimRelation(uint32 iAnim) const
+{
+	for (uint32 i = 1; i < m_nChildModels; i++)
+	{
+		const ChildInfo *pInfo = m_ChildModels[i];
+		if (pInfo && pInfo->m_pModel && iAnim >= pInfo->m_AnimOffset &&
+		    iAnim - pInfo->m_AnimOffset < pInfo->m_pModel->NumAnims())
+			return pInfo->m_pRelation;
+	}
+	return m_SelfChildModel.m_pRelation;
+}
 
 ChildInfo* Model::AddChildModel(Model *pChild, 
 								const char *pFilename, 

@@ -532,6 +532,13 @@ public:
 
 	// The child model itself.  This will be NULL if the child model couldn't be loaded.
 	Model			*m_pModel;
+
+	// An LT2 model's correction for each of the parent's nodes, applied to the node while one of
+	// this model's animations plays. NULL when the file has none, which is most models.
+	LTMatrix		*m_pRelation;
+
+	// pData holds a position and a rotation for each node, as the file stores them.
+	void			SetRelation(const float *pData, uint32 nNodes);
 };
 
 
@@ -1023,6 +1030,9 @@ public:
 
 	// Returns if the child model's tree is valid.
 	bool			VerifyChildModelTree(Model *pChild, ModelNode* &pErrNode);
+
+	// The relation of the child model that animation iAnim came from, or NULL
+	const LTMatrix*	GetAnimRelation(uint32 iAnim) const;
 
 	// Used by ModelEdit.. shouldn't be used at runtime.  Adds a new ChildModel
 	// with the specified info.

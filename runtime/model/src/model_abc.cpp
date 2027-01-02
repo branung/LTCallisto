@@ -1926,6 +1926,7 @@ struct ABCV12Model
 		delete[] pSockets;
 		delete[] pNodes;
 		delete[] pBindGlobals;
+		delete[] pRelations;
 	}
 
 	uint32    nVersion;
@@ -1965,6 +1966,9 @@ struct ABCV12Model
 
 	ABCV12Child  *pChildren;     // At least one, [0] is the model itself
 	uint32        nChildren;
+
+	// 7 floats for each child's nodes, position then rotation (ChildInfo::SetRelation)
+	float        *pRelations;
 };
 
 }  // namespace
@@ -3520,8 +3524,7 @@ static bool abcv12_ParseSockets(const uint8 *pData, uint32 len, ABCV12Model &m)
 
 
 // ChildModels and AnimBindings, read together because AnimBindings holds one count and array
-// per child model. The child's own bind pose in ChildModels is skipped, because Jupiter takes
-// it from the child's file.
+// per child model. The transforms in ChildModels are kept for ChildInfo::m_pRelation.
 static bool abcv12_ParseChildren(const uint8 *pData, uint32 len, ABCV12Model &m)
 {
 	const uint32 offC = abc_FindSection(pData, len, "ChildModels");
@@ -3542,12 +3545,17 @@ static bool abcv12_ParseChildren(const uint8 *pData, uint32 len, ABCV12Model &m)
 	memset(m.pChildren, 0, sizeof(ABCV12Child) * nChildren);
 	m.nChildren = nChildren;
 
+	LT_MEM_TRACK_ALLOC(m.pRelations = new float[(size_t)nChildren * m.nNodes * 7], LT_MEM_TYPE_MODEL);
+	if (!m.pRelations)
+		return false;
+
 	for (uint32 i = 0; i < nChildren; i++)
 	{
 		if (i > 0)
 			r.Str(m.pChildren[i].szName, sizeof(m.pChildren[i].szName));
 		r.U32();                          // Build number
-		r.Skip(28 * m.nNodes);            // The child's own bind pose
+		for (uint32 k = 0; k < m.nNodes * 7; k++)
+			m.pRelations[(size_t)i * m.nNodes * 7 + k] = r.F32();
 		if (r.Bad())
 			return false;
 	}
@@ -3626,7 +3634,7 @@ bool abc_IsSectionedLTB(ILTStream *pStream)
 
 LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSize,
                            bool *pbLT2, float *pfGlobalRadius,
-                           ABCPieceMaterial **ppMaterials, uint32 *pnMaterials)
+                           ABCPieceMaterial **ppMaterials, uint32 *pnMaterials, float **ppRelations)
 {
 	*ppImage = LTNULL;
 	*pImageSize = 0;
@@ -3636,6 +3644,8 @@ LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSi
 		*ppMaterials = LTNULL;
 	if (pnMaterials)
 		*pnMaterials = 0;
+	if (ppRelations)
+		*ppRelations = LTNULL;
 	if (pbLT2)
 		*pbLT2 = false;
 
@@ -3682,6 +3692,11 @@ LTRESULT abc_BuildLTBImage(ILTStream *pStream, uint8 **ppImage, uint32 *pImageSi
 				dResult = LT_OK;
 				if (pfGlobalRadius)
 					*pfGlobalRadius = model.fInternalRadius;
+				if (ppRelations)
+				{
+					*ppRelations = model.pRelations;
+					model.pRelations = LTNULL;
+				}
 
 				// The pieces' own materials in the image's piece order, when the file carries them
 				uint32 nEmit = 0;
