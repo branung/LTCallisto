@@ -140,6 +140,9 @@ static const LT2Var g_aNOLFLT2Vars[] =
     { "LT1ModelAnimNoRestart",     "1", LT2_SERVER },
     // LT1SoundStep: the server updates sounds by the game step
     { "LT1SoundStep",              "1", LT2_SERVER },
+    // LT2OwnChildModels: a save carries no list of a model's child models. With one, the normal suit kept the scuba suit's
+    // animations from the level before, and jittered in shallow water
+    { "LT2OwnChildModels",         "1", LT2_SERVER },
     // LT2SoundTimer: a sound is over when its own timer is, so the lines of a conversation follow each other on time
     { "LT2SoundTimer",             "1", LT2_SERVER },
     // LT1ClientIDFromOne: client ids start at 1, and 0 is no player

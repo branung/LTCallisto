@@ -70,6 +70,8 @@ static const LT2Var g_aDieHardLT2Vars[] =
 
     // Setting a model's filenames to the model it already has keeps its animation
     { "LT2SameModelKeepsAnim",     "1", LT2_BOTH },
+    // A loaded save leaves a model with the child models its own file names
+    { "LT2OwnChildModels",         "1", LT2_SERVER },
 
     // Every light that reaches a model is a D3D point light, attenuation 0.7 + (2 / r^2) d^2, range r^2
     { "LT2_5ModelLightLaw",        "1", LT2_CLIENT },

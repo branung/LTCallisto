@@ -498,6 +498,9 @@ int32	g_bLT2_5TrackerSend = 0;
 // Giving a model the model it already has keeps its animation, as LT2 restarts only a tracker that is invalid or on
 // another model. Jupiter restarts every tracker on animation 0
 int32	g_bLT2SameModelKeepsAnim = 0;
+// A model restored from a save has only the child models its own file names, as LT2 saves no list of them. Jupiter adds
+// the saved list to whatever model the game creates the object with
+int32	g_bLT2OwnChildModels = 0;
 
 // The rest of this group is the engine Might and Magic IX and Legends of Might and Magic share, LithTech's Talon branch.
 
@@ -1060,6 +1063,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2_5AnimShare", &g_bLT2_5AnimShare),
 	EV_LONG("LT2_5TrackerSend", &g_bLT2_5TrackerSend),
 	EV_LONG("LT2SameModelKeepsAnim", &g_bLT2SameModelKeepsAnim),
+	EV_LONG("LT2OwnChildModels", &g_bLT2OwnChildModels),
 	EV_LONG("LT2WorldBoxGate", &g_bLT2WorldBoxGate),
 	EV_LONG("LT2BoxStatus", &g_bLT2BoxStatus),
 	EV_LONG("LT2BoxFloorTie", &g_bLT2BoxFloorTie),

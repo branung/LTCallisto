@@ -686,6 +686,9 @@ static LTRESULT sm_CreateNextObject(ILTStream *pStream,
 		for( i = 1 ; i < MAX_CHILD_MODELS ; i++ )
 		{
 			pStream->ReadString(createStruct.m_Filenames[i], MAX_CS_FILENAME_LEN);
+			// LT2 has no such list. The model's own file names its child models
+			if (g_bLT2OwnChildModels)
+				createStruct.m_Filenames[i][0] = '\0';
 		}
         for (i=0; i < MAX_MODEL_TEXTURES; i++)
 		{

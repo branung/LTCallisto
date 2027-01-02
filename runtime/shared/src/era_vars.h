@@ -249,6 +249,7 @@ extern int32 g_bLT2TextureAlpha;
 extern int32 g_bLT2AnimTransition;
 extern int32 g_bLT2AnimTransitionBit7;
 extern int32 g_bLT2SameModelKeepsAnim;
+extern int32 g_bLT2OwnChildModels;
 extern int32 g_bLT2CurAnim;
 extern int32 g_bLT2CurAnimTime;
 extern int32 g_bLT2KeyTracker;
