@@ -217,6 +217,7 @@ extern int32 g_bLT2StairQuarterBand;
 extern int32 g_bLT2StairHitFirstWalk;
 extern int32 g_bLT2StairSteep;
 extern int32 g_bLT2StairFlat;
+extern int32 g_bLT2StairOverPoly;
 extern int32 g_bLT2RayBoxPhysics;
 extern int32 g_bLT2TerrainNode;
 

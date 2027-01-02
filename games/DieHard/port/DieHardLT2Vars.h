@@ -165,6 +165,8 @@ static const LT2Var g_aDieHardLT2Vars[] =
     // The mover collides every candidate, its stair pass walks on after a lift, and its push back keeps stale ends
     { "LT2_5CollideAll",           "1", LT2_BOTH },
     { "LT2_5StairPass",            "1", LT2_BOTH },
+    // A ramp already walked off doesn't throw the player back
+    { "LT2StairOverPoly",          "1", LT2_BOTH },
     { "LT2_5PushbackStale",        "1", LT2_BOTH },
     // Die Hard's polygon test: a fan of triangles against the first one's normal
     { "LT2_5PolyTest",             "1", LT2_BOTH },

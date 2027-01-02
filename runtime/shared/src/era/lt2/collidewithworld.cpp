@@ -90,6 +90,7 @@ bool era_lt2_CollideWithWorld(CollideRequest &request, CollideInfo *pInfo)
 
 	JupiterWorld world(request);
 	LT2WorldSim<JupiterWorld> sim(world);
+	sim.SetStairOverPoly(g_bLT2StairOverPoly != 0);
 	sim.Run(request.m_OriginalPos, request.m_NewPos, request.m_Dims,
 	        bStairStep, fStepHeight, request.m_bSlide != 0,
 	        (request.m_pObject->m_Flags2 & FLAG2_PLAYERCOLLIDE) != 0,

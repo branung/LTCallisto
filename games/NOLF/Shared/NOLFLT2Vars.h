@@ -113,6 +113,8 @@ static const LT2Var g_aNOLFLT2Vars[] =
     { "LT1ZeroMoveSkip",           "1", LT2_BOTH },
     // LT2CollideWithWorld: LT 2.2's own collision with walls, stairs and slopes, in place of Jupiter's
     { "LT2CollideWithWorld",       "1", LT2_BOTH },
+    // LT2StairOverPoly: a ramp already walked off doesn't throw the player back
+    { "LT2StairOverPoly",          "1", LT2_BOTH },
     // LT2FilePlanes: polygon planes come from the world file, as LT 2.2 reads them. Read when the level loads.
     { "LT2FilePlanes",             "1", LT2_BOTH },
     // LT1RaySolidOnly: only solid polys stop a ray.

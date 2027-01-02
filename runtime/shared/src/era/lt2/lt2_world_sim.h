@@ -23,6 +23,7 @@
 #define __ERA_LT2_WORLD_SIM_H__
 
 #include <math.h>
+#include "era/lt2/poly_top.h"
 
 namespace lt2sim
 {
@@ -72,7 +73,10 @@ public:
 	typedef typename W::Info	Info;
 
 	explicit LT2WorldSim(W &w)
-		: m_W(w), m_pInfo(0), m_bPushOut(false), m_fBoxRadius(0.0f), m_nContacts(0) {}
+		: m_W(w), m_pInfo(0), m_bPushOut(false), m_bStairOverPoly(false), m_fBoxRadius(0.0f), m_nContacts(0) {}
+
+	// LT2StairOverPoly, off unless the caller asks
+	void SetStairOverPoly(bool b) { m_bStairOverPoly = b; }
 
 	// Moves a box of half extents vDims from vStart to vEnd.
 	// fStepHeight is the stair height, half of vDims.y when it is negative.
@@ -221,6 +225,7 @@ private:
 	W						&m_W;
 	Info					*m_pInfo;
 	bool					m_bPushOut;
+	bool					m_bStairOverPoly;
 
 	// The center of the swept box from the object's
 	LTVector				m_vMoveBase;
@@ -783,11 +788,36 @@ private:
 							}
 						}
 
+						// LT2StairOverPoly: the plane goes on past the polygon, so a ramp already walked off would still lift the box.
+						// Lift straight up onto the part under the feet, or not at all
+						bool bStraightUp = false;
+						if (m_bStairOverPoly && fBest < 0.0f && pPlane->m_Normal.y >= lt2sim::STEP_SLOPE_LIMIT)
+						{
+							const LTVector *pFeet = m_SweepPoints[1];
+							LTVector vLo = pFeet[0], vHi = pFeet[0];
+							for (int nPoint = 1; nPoint < 4; nPoint++)
+							{
+								vLo.x = LTMIN(vLo.x, pFeet[nPoint].x);
+								vLo.z = LTMIN(vLo.z, pFeet[nPoint].z);
+								vHi.x = LTMAX(vHi.x, pFeet[nPoint].x);
+								vHi.z = LTMAX(vHi.z, pFeet[nPoint].z);
+							}
+
+							float fTop = 0.0f;
+							const int nOver = lt2_PolyTopOver(W::NumVerts(pPoly),
+								[pPoly](uint32 i) { return W::Vert(pPoly, i); }, vLo.x, vHi.x, vLo.z, vHi.z, fTop);
+							if (nOver >= 0)
+							{
+								fBest = (nOver && fTop > vLo.y) ? vLo.y - fTop : 0.0f;
+								bStraightUp = true;
+							}
+						}
+
 						m_W.HitObjectAndPoly(pNode);
 
 						if (fBest < 0.0f)
 						{
-							const LTVector vFlat = hit.m_Normal;
+							const LTVector vFlat = bStraightUp ? LTVector(0.0f, 1.0f, 0.0f) : hit.m_Normal;
 							const LTVector vPush = vFlat * -fBest;
 
 							if (W::NoStep(pPoly) && fRise < vPush.y)

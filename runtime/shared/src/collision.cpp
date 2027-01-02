@@ -25,6 +25,7 @@
 #include "iltphysics.h"
 #include "era_vars.h"
 #include "era/era.h"
+#include "era/lt2/poly_top.h"
 
 // Diagnostic: the next N hits of the LT1 stair step
 extern int32 g_StairTrace;
@@ -2683,12 +2684,28 @@ static bool DH_StairStep
 					}
 				}
 
+				// LT2StairOverPoly: onto the part of the polygon under the box, straight up, or not at all
+				LTVector vPushDir = push_plane.m_Normal;
+				if (g_bLT2StairOverPoly && (fMinDist < 0.0f) && (pPlane->m_Normal.y >= 0.7071f))
+				{
+					const WorldPoly *pPoly = pRoot->m_pPoly;
+					float fTop = 0.0f;
+					const int nOver = lt2_PolyTopOver(pPoly->GetNumVertices(),
+						[pPoly](uint32 i) { return pPoly->GetVertex(i); },
+						box.Min.x, box.Max.x, box.Min.z, box.Max.z, fTop);
+					if (nOver >= 0)
+					{
+						fMinDist = (nOver && (fTop > box.Min.y)) ? box.Min.y - fTop : 0.0f;
+						vPushDir.Init(0.0f, 1.0f, 0.0f);
+					}
+				}
+
 				request.m_pCollisionInfo->m_hObject = request.m_pWorldObj;
 				request.m_pCollisionInfo->m_hPoly = request.m_pWorld->MakeHPoly(pRoot);
 
 				if (fMinDist < 0.0f)
 				{
-					const LTVector toAdd = -push_plane.m_Normal * fMinDist;
+					const LTVector toAdd = -vPushDir * fMinDist;
 
 					if ((pRoot->m_pPoly->GetSurface()->GetFlags() & SURF_NOTASTEP) && (fDownRemaining < toAdd.y))
 					{

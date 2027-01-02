@@ -539,6 +539,9 @@ int32	g_bLT2StairHitFirstWalk = 0;
 int32	g_bLT2StairSteep = 0;
 // With LT2_5StairPass, a plane steeper than 45 degrees turns the velocity by the flattened plane it pushes along, not the polygon's own
 int32	g_bLT2StairFlat = 0;
+// A stair pass lifts the box straight up onto the part of a walkable polygon that is under it. Off, it lifts to the polygon's
+// plane wherever the box is, so a ramp already walked off throws the player back. For LT2CollideWithWorld and LT2_5StairPass, both sides
+int32	g_bLT2StairOverPoly = 0;
 // A ray tests a world model or container with FLAG_BOXPHYSICS as its box, not polygon by polygon
 int32	g_bLT2RayBoxPhysics = 0;
 // A terrain section goes on the world tree node it was cut for, so a ray in one cell doesn't meet its neighbors too
@@ -1081,6 +1084,7 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("LT2StairHitFirstWalk", &g_bLT2StairHitFirstWalk),
 	EV_LONG("LT2StairSteep", &g_bLT2StairSteep),
 	EV_LONG("LT2StairFlat", &g_bLT2StairFlat),
+	EV_LONG("LT2StairOverPoly", &g_bLT2StairOverPoly),
 	EV_LONG("LT2RayBoxPhysics", &g_bLT2RayBoxPhysics),
 	EV_LONG("LT2TerrainNode", &g_bLT2TerrainNode),
 	EV_LONG("LT2SendNeedsVisible", &g_bLT2SendNeedsVisible),
