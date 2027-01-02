@@ -515,6 +515,19 @@ void CAIHumanStateLookAt::HandleNameValuePair(char *szName, char *szValue)
 
 // ----------------------------------------------------------------------- //
 
+// A second look kept no route to go back to, so the AI stood idle after it
+LTBOOL CAIHumanStateLookAt::CanReturn()
+{
+	return m_hstrReturn != LTNULL;
+}
+
+HSTRING CAIHumanStateLookAt::CreateReturnString()
+{
+	return g_pLTServer->CopyString(m_hstrReturn);
+}
+
+// ----------------------------------------------------------------------- //
+
 void CAIHumanStateLookAt::Update()
 {
 	super::Update();
@@ -524,7 +537,8 @@ void CAIHumanStateLookAt::Update()
 		GetAI()->PlaySound(aisDisturb);
 	}
 
-	if ( !m_bFirstUpdate && !GetAnimationContext()->IsLocked() )
+	// A second look to the same side never ended in the original
+	if ( !m_bFirstUpdate && (!GetAnimationContext()->IsLocked() || GetAnimationContext()->IsLockStuck(m_aniLook)) )
 	{
 		ReturnOr("IDLE");
 

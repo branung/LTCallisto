@@ -204,6 +204,11 @@ class CAIHumanStateLookAt : DEFINE_FACTORY_CLASS(CAIHumanStateLookAt), public CA
 		void Update();
 		void UpdateAnimation();
 
+		// Return query
+
+		LTBOOL CanReturn();
+		HSTRING CreateReturnString();
+
 		// Handlers
 
 		void HandleNameValuePair(char *szName, char *szValue);

@@ -211,6 +211,9 @@ class CAnimationContext
 		void Lock();
 		void Unlock();
 		LTBOOL IsLocked() { return m_bLocked; }
+#ifndef _CLIENTBUILD
+		LTBOOL IsLockStuck(const CAnimationProp& Prop) const;
+#endif // _CLIENTBUILD
 
 		void ClearProps() { m_Props.Clear(); }
 		void SetProp(const CAnimationProp& Prop) { m_Props.Set(Prop); }

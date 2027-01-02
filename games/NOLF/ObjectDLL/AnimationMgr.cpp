@@ -176,6 +176,14 @@ void CAnimationContext::Unlock()
 	}
 }
 
+// Locked again onto an animation that was already playing, which has since finished.
+// Nothing else would ever clear such a lock
+LTBOOL CAnimationContext::IsLockStuck(const CAnimationProp& Prop) const
+{
+	return m_bLocked && m_eState == eStateNormal && IsPropSet(Prop) &&
+		(MS_PLAYDONE & g_pLTServer->GetModelPlaybackState(m_hObject));
+}
+
 LTBOOL CAnimationContext::IsPropSet(const CAnimationProp& Prop) const
 {
 	if ( m_eState == eStateNormal || m_eState == eStateLock )
